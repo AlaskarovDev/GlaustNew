@@ -74,13 +74,31 @@ class DealPaymentController extends Controller
     /** We pay the seller: invoice currency, bank's rate when the account differs, bank fee as an expense. */
     private function paySupplier(Request $request, Deal $deal): RedirectResponse
     {
+        $p = app(\App\Services\SupplierPaymentService::class)->pay($deal, $this->supplierPaymentData($request));
+
+        return redirect()->route('deals.show', [$deal, 'tab' => 'income'])->with('success', __('Satıcıya ödəniş: ').$this->supplierPaymentSummary($p));
+    }
+
+    /** Editing a payment to the seller: recalculated from scratch (rates, fee, bank movement, fee expense). */
+    public function updateSupplierPayment(Request $request, Deal $deal, \App\Models\SupplierPayment $supplierPayment): RedirectResponse
+    {
+        $this->authorize('bank.update');
+        abort_unless($supplierPayment->deal_id === $deal->id, 404);
+        $p = app(\App\Services\SupplierPaymentService::class)->update($supplierPayment, $deal, $this->supplierPaymentData($request));
+
+        return redirect()->route('deals.show', [$deal, 'tab' => 'income'])->with('success', __('Satıcıya ödəniş yeniləndi: ').$this->supplierPaymentSummary($p));
+    }
+
+    private function supplierPaymentData(Request $request): array
+    {
         $request->merge([
             'amount' => parse_number($request->input('amount')),
             'bank_rate' => parse_number($request->input('bank_rate')),
             'fee_amount' => parse_number($request->input('fee_amount')),
             'fee_bank_rate' => parse_number($request->input('fee_bank_rate')),
         ]);
-        $data = $request->validate([
+
+        return $request->validate([
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'currency' => ['required', Rule::in(config('glaust.currencies'))],
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
@@ -92,14 +110,15 @@ class DealPaymentController extends Controller
             'reference' => ['nullable', 'string', 'max:80'],
             'purpose' => ['nullable', 'string', 'max:255'],
         ], [], ['payment_date' => __('Tarix'), 'currency' => __('Valyuta'), 'amount' => __('Məbləğ'), 'bank_account_id' => __('Bank hesabı'), 'bank_rate' => __('Bankın kursu'), 'fee_amount' => __('Bank komissiyası'), 'fee_account_id' => __('Komissiya hesabı'), 'fee_bank_rate' => __('Komissiya üçün bankın kursu')]);
+    }
 
-        $p = app(\App\Services\SupplierPaymentService::class)->pay($deal, $data);
-
-        return redirect()->route('deals.show', [$deal, 'tab' => 'income'])->with('success', __('Satıcıya ödəniş: ').money($p->amount, $p->currency)
+    private function supplierPaymentSummary(\App\Models\SupplierPayment $p): string
+    {
+        return money($p->amount, $p->currency)
             .__(' · hesabdan silindi: ').money($p->totalDebit(), $p->account_currency)
             .((float) $p->fee_account_amount ? ($p->feeFromOtherAccount()
                 ? __(' · komissiya :v1 ayrıca hesabdan', ['v1' => money($p->fee_account_amount, $p->feeCurrency())])
-                : __(' (komissiya :v1 daxil)', ['v1' => money($p->fee_account_amount, $p->account_currency)])) : '').'.');
+                : __(' (komissiya :v1 daxil)', ['v1' => money($p->fee_account_amount, $p->account_currency)])) : '').'.';
     }
 
     public function destroySupplierPayment(Deal $deal, \App\Models\SupplierPayment $supplierPayment): RedirectResponse

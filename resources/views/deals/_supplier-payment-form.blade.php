@@ -1,34 +1,46 @@
 {{-- We pay the seller: amount in the invoice currency, from any account (bank's rate when it differs), bank fee as an expense. --}}
 @php
+    $list = $deal->supplierPayments;
+    // ?edit_sp=<id>: the same form, filled with that payment, saves it again (recalculated) instead of adding one
+    $editing = request('edit_sp') && auth()->user()->can('bank.update') ? $list->firstWhere('id', (int) request('edit_sp')) : null;
     $mine = old('direction') === 'out';
     $sellerDue = \App\Support\DealObligations::for($deal)['seller']['due'];
-    $payCur = $mine ? old('currency') : (array_key_first($sellerDue) ?? ($deal->invoices->where('type', 'supplier')->first()?->currency ?? 'EUR'));
-    $payAmount = $mine ? old('amount') : ($sellerDue[$payCur] ?? '');
+    $payCur = $mine ? old('currency') : ($editing?->currency ?? array_key_first($sellerDue) ?? ($deal->invoices->where('type', 'supplier')->first()?->currency ?? 'EUR'));
+    $payAmount = $mine ? old('amount') : ($editing ? (string) (float) $editing->amount : ($sellerDue[$payCur] ?? ''));
     $fees = \App\Models\BankFeeRule::timeline();
-    $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'bank' => \App\Models\BankFeeRule::bankKey($a->bank_name), 'currency' => $a->currency, 'balance' => $a->currentBalance()])->values();
-    $list = $deal->supplierPayments;
+    // while editing, the account balances shown get back what this payment took from them
+    $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'bank' => \App\Models\BankFeeRule::bankKey($a->bank_name), 'currency' => $a->currency,
+        'balance' => round($a->currentBalance() + ($editing && (int) $editing->bank_account_id === $a->id ? (float) $editing->account_amount : 0)
+            + ($editing && (int) ($editing->fee_account_id ?? $editing->bank_account_id) === $a->id ? (float) $editing->fee_account_amount : 0), 2)])->values();
+    $autoPurpose = $editing && str_starts_with((string) $editing->purpose, 'Trade '.$deal->code.' üzrə satıcıya ödəniş: ');
+    $ed = fn (string $k, $v) => $mine ? old($k, '') : ($editing ? $v : '');
 @endphp
-@can('bank.create')
-<section class="card mb-6" x-data="{ open: {{ ($mine && $errors->any()) || $list->isEmpty() ? 'true' : 'false' }} }">
+@canany(['bank.create', 'bank.update'])
+@if($editing || auth()->user()->can('bank.create'))
+<section id="sp-form" class="card mb-6" x-data="{ open: {{ ($mine && $errors->any()) || $list->isEmpty() || $editing ? 'true' : 'false' }} }">
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4" :class="open && 'border-b border-line'">
         <div>
-            <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="arrow-up-right" class="size-5 text-danger"/> {{ __('Satıcıya ödəniş') }}</h2>
+            <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="arrow-up-right" class="size-5 text-danger"/> {{ $editing ? __('Satıcıya ödənişi redaktə et') : __('Satıcıya ödəniş') }}</h2>
             <p class="text-xs text-muted">{{ __('Köçürmə tarixinə görə CBAR kursu, bankın kursu və bank komissiyası (həmin tarixdə qüvvədə olan qayda ilə)') }}</p>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" @click="open = !open"><span x-text="open ? {{ \Illuminate\Support\Js::from(__('Bağla')) }} : {{ \Illuminate\Support\Js::from(__('Ödəniş et')) }}"></span></button>
+        @if($editing)
+            <a href="{{ route('deals.show', [$deal, 'tab' => 'income']) }}" class="btn btn-secondary btn-sm">{{ __('Redaktədən çıx') }}</a>
+        @else
+            <button type="button" class="btn btn-secondary btn-sm" @click="open = !open"><span x-text="open ? {{ \Illuminate\Support\Js::from(__('Bağla')) }} : {{ \Illuminate\Support\Js::from(__('Ödəniş et')) }}"></span></button>
+        @endif
     </header>
-    <form method="POST" action="{{ route('deals.payments.store', $deal) }}" x-show="open" x-collapse class="p-5" @if($list->isNotEmpty() && ! ($mine && $errors->any())) x-cloak @endif
+    <form method="POST" action="{{ $editing ? route('deals.supplier-payments.update', [$deal, $editing]) : route('deals.payments.store', $deal) }}" x-show="open" x-collapse class="p-5" @if($list->isNotEmpty() && ! ($mine && $errors->any()) && ! $editing) x-cloak @endif
           x-data="{
-            date: @js($mine ? old('payment_date') : today()->toDateString()),
+            date: @js($mine ? old('payment_date') : ($editing?->payment_date?->toDateString() ?? today()->toDateString())),
             cur: @js($payCur),
             amount: @js((string) $payAmount),
             accounts: @js($accountsData),
-            account: @js((string) ($mine ? old('bank_account_id', '') : '')),
-            feeAccount: @js((string) ($mine ? old('fee_account_id', '') : '')), feeAccountTouched: {{ $mine && old('fee_account_id') ? 'true' : 'false' }},
-            bankRate: @js((string) ($mine ? old('bank_rate', '') : '')),
-            fee: @js((string) ($mine ? old('fee_amount', '') : '')), feeTouched: {{ $mine && old('fee_amount') !== null ? 'true' : 'false' }},
+            account: @js((string) $ed('bank_account_id', $editing?->bank_account_id)),
+            feeAccount: @js((string) $ed('fee_account_id', $editing?->fee_account_id)), feeAccountTouched: {{ ($mine && old('fee_account_id')) || (! $mine && $editing?->feeFromOtherAccount()) ? 'true' : 'false' }},
+            bankRate: @js((string) $ed('bank_rate', $editing && $editing->currency !== $editing->account_currency ? (float) $editing->bank_rate : '')),
+            fee: @js((string) $ed('fee_amount', $editing ? (float) $editing->fee_amount : '')), feeTouched: {{ ($mine && old('fee_amount') !== null) || (! $mine && $editing) ? 'true' : 'false' }},
             fees: @js($fees),
-            feeByBank: {{ $mine && old('fee_bank_rate') ? 'true' : 'false' }}, feeRate: @js((string) ($mine ? old('fee_bank_rate', '') : '')),
+            feeByBank: {{ ($mine && old('fee_bank_rate')) || (! $mine && $editing?->fee_bank_rate) ? 'true' : 'false' }}, feeRate: @js((string) $ed('fee_bank_rate', $editing?->fee_bank_rate ? (float) $editing->fee_bank_rate : '')),
             rate: { cur: null, acc: null, fee: null }, loading: false, error: '',
             num(v) { return parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')) || 0; },
             acc() { return this.accounts.find(a => String(a.id) === String(this.account)); },
@@ -69,7 +81,7 @@
             total() { if (this.accBank() === null) return null; if (this.feeSeparate()) return this.accBank(); return this.feeAcc() !== null ? Math.round((this.accBank() + this.feeAcc()) * 100) / 100 : null; },
             fmt: (v) => glaustFmt.fmt(v, 2), rf: (v) => glaustFmt.fmtRate(v),
           }" x-init="if (!account && accounts.length) { const m = accounts.find(a => a.currency === cur); account = String((m || accounts[0]).id); } load(); $watch('date', () => load()); $watch('cur', () => load()); $watch('account', () => { if (!feeAccountTouched) feeAccount = account; load(); }); $watch('feeAccount', () => load()); if (!feeAccount) feeAccount = account; $watch('amount', () => { if (!feeTouched) fee = ''; })">
-        @csrf
+        @csrf @if($editing) @method('PUT') @endif
         <input type="hidden" name="direction" value="out">
         <div class="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
             <div class="space-y-5 min-w-0">
@@ -97,8 +109,8 @@
                             {{ __('Qalıq:') }} <span class="font-mono" x-text="acc() && fmt(acc().balance)"></span> → <span class="font-mono" x-text="acc() && total() !== null && fmt(acc().balance - total())"></span> <span x-text="accCur()"></span></p>
                     </x-field>
                     <div class="grid grid-cols-2 gap-4">
-                        <x-field :label="__('İstinad / ödəniş tapşırığı №')" name="reference"><input name="reference" value="{{ $mine ? old('reference') : '' }}" class="input font-mono"></x-field>
-                        <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $mine ? old('purpose') : '' }}" placeholder="{{ __('Trade :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
+                        <x-field :label="__('İstinad / ödəniş tapşırığı №')" name="reference"><input name="reference" value="{{ $ed('reference', $editing?->reference) }}" class="input font-mono"></x-field>
+                        <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $ed('purpose', $autoPurpose ? '' : $editing?->purpose) }}" placeholder="{{ __('Trade :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
                     </div>
                 </div>
             </div>
@@ -164,10 +176,12 @@
                     </div>
                 </div>
                 <div class="p-4">
-                    <button class="btn btn-primary w-full" :disabled="total() === null || feeAcc() === null || !num(amount)"><x-icon name="check" class="size-4"/> {{ __('Ödənişi icra et') }}</button>
+                    <button class="btn btn-primary w-full" :disabled="total() === null || feeAcc() === null || !num(amount)"><x-icon name="check" class="size-4"/> {{ $editing ? __('Dəyişikliyi saxla') : __('Ödənişi icra et') }}</button>
+                    @if($editing)<p class="text-[11px] text-muted mt-2">{{ __('Kurslar, komissiya, bank əməliyyatı və komissiya xərci yeni rəqəmlərlə yenidən hesablanır.') }}</p>@endif
                 </div>
             </div>
         </div>
     </form>
 </section>
-@endcan
+@endif
+@endcanany

@@ -111,6 +111,19 @@ class SupplierPaymentService
         });
     }
 
+    /**
+     * Edits a payment: the old one is reversed (bank movement, fee expense) and the new figures are booked in the
+     * same DB transaction, so a failed validation (no rate, no bank rate) leaves the old payment untouched.
+     */
+    public function update(SupplierPayment $p, Deal $deal, array $d): SupplierPayment
+    {
+        return DB::transaction(function () use ($p, $deal, $d) {
+            $this->delete($p);
+
+            return $this->pay($deal, $d);
+        });
+    }
+
     public function delete(SupplierPayment $p): void
     {
         DB::transaction(function () use ($p) {

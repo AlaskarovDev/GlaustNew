@@ -147,6 +147,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::delete('/deals/{deal}', [DealController::class, 'destroy'])->name('deals.destroy');
         Route::post('/deals/{deal}/payments', [DealPaymentController::class, 'store'])->name('deals.payments.store');
         Route::delete('/deals/{deal}/payments/{payment}', [DealPaymentController::class, 'destroy'])->name('deals.payments.destroy');
+        Route::put('/deals/{deal}/supplier-payments/{supplierPayment}', [DealPaymentController::class, 'updateSupplierPayment'])->name('deals.supplier-payments.update');
         Route::delete('/deals/{deal}/supplier-payments/{supplierPayment}', [DealPaymentController::class, 'destroySupplierPayment'])->name('deals.supplier-payments.destroy');
         Route::post('/deals/{deal}/logistics-acts', [LogisticsActController::class, 'store'])->name('deals.logistics-acts.store');
         Route::post('/deals/{deal}/logistics-acts/{act}/pay', [LogisticsActController::class, 'pay'])->name('deals.logistics-acts.pay');

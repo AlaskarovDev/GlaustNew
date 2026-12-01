@@ -158,4 +158,40 @@ class SupplierPaymentTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame(1, $this->inTenant($admin, fn () => Expense::count()));
     }
+
+    /** Editing a payment recalculates it: the old bank movement and fee expense go, the new ones are booked. */
+    public function test_editing_a_supplier_payment(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $deal = $this->inTenant($admin, fn () => Deal::find($inv->deal_id));
+        $eurAcc = $this->inTenant($admin, fn () => BankAccount::create(['name' => 'EUR', 'bank_name' => 'ABB', 'currency' => 'EUR', 'opening_balance' => 250000, 'is_active' => true]));
+        $day = today()->toDateString();
+
+        $this->actingAs($admin)->post(route('deals.payments.store', $deal), ['direction' => 'out', 'payment_date' => $day, 'currency' => 'EUR', 'amount' => '50000', 'bank_account_id' => $eurAcc->id])
+            ->assertSessionHasNoErrors();
+        $old = $this->inTenant($admin, fn () => SupplierPayment::firstOrFail());
+
+        $this->get(route('deals.show', [$deal, 'tab' => 'income', 'edit_sp' => $old->id]))->assertOk()
+            ->assertSee('Satıcıya ödənişi redaktə et')->assertSee(route('deals.supplier-payments.update', [$deal, $old]), false);
+
+        $this->put(route('deals.supplier-payments.update', [$deal, $old]), ['direction' => 'out', 'payment_date' => $day, 'currency' => 'EUR', 'amount' => '40 000', 'bank_account_id' => $eurAcc->id, 'fee_amount' => '50', 'reference' => 'PT-7'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('deals.show', [$deal, 'tab' => 'income']));
+
+        $this->inTenant($admin, function () use ($old, $eurAcc) {
+            $this->assertSame(1, SupplierPayment::count());
+            $this->assertSoftDeleted($old);
+            $p = SupplierPayment::firstOrFail();
+            $this->assertSame([40000.0, 50.0, 'PT-7'], [(float) $p->amount, (float) $p->fee_amount, $p->reference]);
+            $this->assertSame(1, BankTransaction::where('direction', 'out')->count(), 'only the new bank movement is left');
+            $this->assertSame(1, Expense::count(), 'only the new fee expense is left');
+            $this->assertSame(round(250000 - 40000 - 50, 2), BankAccount::find($eurAcc->id)->balance());
+        });
+
+        // a failed edit (no bank rate for a foreign-currency account) leaves the payment as it was
+        $aznAcc = $this->inTenant($admin, fn () => BankAccount::create(['name' => 'AZN', 'bank_name' => 'ABB', 'currency' => 'AZN', 'opening_balance' => 500000, 'is_active' => true]));
+        $p = $this->inTenant($admin, fn () => SupplierPayment::firstOrFail());
+        $this->put(route('deals.supplier-payments.update', [$deal, $p]), ['direction' => 'out', 'payment_date' => $day, 'currency' => 'EUR', 'amount' => '1000', 'bank_account_id' => $aznAcc->id])
+            ->assertSessionHasErrors('bank_rate');
+        $this->assertSame(40000.0, $this->inTenant($admin, fn () => (float) SupplierPayment::findOrFail($p->id)->amount));
+    }
 }

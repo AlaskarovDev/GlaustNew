@@ -129,6 +129,22 @@ class AtfImportTest extends TestCase
             $this->assertContains('Trade '.$late->code.' · logistikaya avans', array_column($bal['assets']['61']['items'], 't'));
             $this->assertContains('Trade '.$late->code.' · alıcıdan avans', array_column($bal['liabilities']['64']['items'], 't'));
             $this->assertNotContains('Trade '.$late->code.' · logistikaya borc', array_column($bal['liabilities']['60']['items'], 't'));
+            // every figure opens into the operations it is made of — dated, adding up to it
+            $opened = 0;
+            foreach (['assets', 'liabilities'] as $side) {
+                foreach ($bal[$side] as $code => $l) {
+                    foreach ($l['items'] as $it) {
+                        if (! empty($it['d'])) {
+                            $opened++;
+                            $this->assertEqualsWithDelta($it['a'], array_sum(array_column($it['d'], 'a')), 0.011, "{$code}: {$it['t']}");
+                        }
+                    }
+                }
+            }
+            $this->assertGreaterThan(3, $opened);
+            $avans = collect($bal['assets']['61']['items'])->firstWhere('t', 'Trade '.$late->code.' · logistikaya avans');
+            $this->assertStringContainsString('Logistikaya ödəniş', collect($avans['d'])->pluck('t')->implode(' | '));
+            $this->assertStringContainsString('Akt hələ yoxdur', collect($avans['d'])->pluck('t')->implode(' | '));
             // no act, no sale in MZ — the logistics invoice's day does not stand in for the act
             $pl = (new \App\Support\Reports\ProfitLossReport)->build('2026-06', '2026-07');
             $this->assertSame([0.0, 0.0], [$pl['lines']['217.2']['total'], $pl['lines']['232.1']['total']]);

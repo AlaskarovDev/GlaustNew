@@ -37,27 +37,38 @@ class BalanceReport
             '62' => $line(__('Alıcılar və sifarişçilərlə hesablaşmalar'))];
         $liab = ['60' => $line(__('Malsatan və podratçılarla hesablaşmalar')), '64' => $line(__('Alınmış avanslar üzrə hesablaşmalar')),
             '80' => $line(__('Mənfəət və zərər')), '88' => $line(__('Bölüşdürülməmiş mənfəət (ödənilməmiş zərər)'))];
-        $put = function (array &$side, string $code, float $amount, string $cur, string $text, ?string $url = null) use ($rate) {
+        // $det: the operations the figure is made of — [date, text, amount in $cur, url?], adding up to $amount
+        $put = function (array &$side, string $code, float $amount, string $cur, string $text, ?string $url = null, array $det = []) use ($rate) {
             if (abs($amount) < 0.005) {
                 return;
             }
             $r = $rate($cur);
             $azn = $r === null ? 0.0 : round($amount * $r, 2);
             $side[$code]['value'] += $azn;
-            $side[$code]['items'][] = ['t' => $text, 'c' => num($amount).' '.$cur.($cur === 'AZN' ? '' : ' × '.($r ? rate_fmt($r) : '?').' CBAR'), 'v' => $azn, 'u' => $url];
+            $side[$code]['items'][] = ['t' => $text, 'c' => num($amount).' '.$cur.($cur === 'AZN' ? '' : ' × '.($r ? rate_fmt($r) : '?').' CBAR'), 'v' => $azn, 'u' => $url,
+                'cur' => $cur, 'a' => round($amount, 2), 'd' => array_values(array_map(fn ($x) => ['d' => $x[0] ? azdate($x[0]) : '', 't' => $x[1], 'a' => round((float) $x[2], 2), 'u' => $x[3] ?? null],
+                    array_filter($det, fn ($x) => abs((float) $x[2]) >= 0.005 || $x[0] === null)))];
         };
+        // the same operations turned round (an amount owed shown as an advance, or back)
+        $flip = fn (array $det) => array_map(fn ($x) => [$x[0], $x[1], -$x[2], $x[3] ?? null], $det);
 
         // the money on the accounts
         foreach (BankAccount::orderBy('bank_name')->orderBy('name')->get() as $a) {
-            $moves = (float) BankTransaction::where('bank_account_id', $a->id)->where('transaction_date', '<=', $date.' 23:59:59')
-                ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) as s")->value('s');
-            $bal = ($a->opening_date === null || $a->opening_date->toDateString() <= $date ? (float) $a->opening_balance : 0.0) + $moves;
+            $txs = BankTransaction::with('counterparty:id,name')->where('bank_account_id', $a->id)->where('transaction_date', '<=', $date.' 23:59:59')
+                ->orderBy('transaction_date')->orderBy('id')->get(['id', 'transaction_date', 'direction', 'amount', 'counterparty_id', 'purpose', 'deal_id']);
+            $opening = $a->opening_date === null || $a->opening_date->toDateString() <= $date ? (float) $a->opening_balance : 0.0;
+            $bal = $opening + (float) $txs->sum(fn ($t) => $t->direction === 'in' ? (float) $t->amount : -(float) $t->amount);
+            $det = abs($opening) >= 0.005 ? [[$a->opening_date ?? '', __('Açılış qalığı'), $opening]] : [];
+            foreach ($txs as $t) {
+                $det[] = [$t->transaction_date, trim(($t->counterparty?->name ? $t->counterparty->name.' · ' : '').(string) $t->purpose, ' ·'),
+                    $t->direction === 'in' ? (float) $t->amount : -(float) $t->amount, $t->deal_id ? route('deals.show', $t->deal_id) : null];
+            }
             $cash = mb_stripos($a->bank_name.' '.$a->name, 'kassa') !== false;   // the cash desk is a line of its own (50)
-            $put($assets, $cash ? '50' : ($a->currency === 'AZN' ? '51' : '52'), round($bal, 2), $a->currency, $a->bank_name.' · '.$a->name);
+            $put($assets, $cash ? '50' : ($a->currency === 'AZN' ? '51' : '52'), round($bal, 2), $a->currency, $a->bank_name.' · '.$a->name, route('bank.accounts.statement', $a), $det);
         }
 
         // the Trades: what was paid and received by the day against what has come (the act) by it
-        $deals = Deal::with(['supplierPayments', 'payments', 'logisticsActs.payments'])->get();
+        $deals = Deal::with(['supplierPayments', 'payments', 'logisticsActs.payments', 'logisticsActs.counterparty', 'supplier', 'counterparty'])->get();
         $rows = collect(app(TradeReport::class)->rows($deals, $date))->groupBy(fn ($r) => $r['deal']->id);
         foreach ($deals as $deal) {
             $rs = $rows->get($deal->id);
@@ -71,32 +82,49 @@ class BalanceReport
             $tag = 'Trade '.$deal->code;
             $url = route('deals.show', $deal);
 
-            // the seller
+            // the seller — its invoices (once every act is in) against the payments, each with its day
             $owed = (float) $rs->sum('D');
-            $paid = (float) $deal->supplierPayments->filter(fn ($p) => $p->payment_date->toDateString() <= $date)->sum('amount');
+            $paidList = $deal->supplierPayments->filter(fn ($p) => $p->payment_date->toDateString() <= $date)->sortBy('payment_date');
+            $paid = (float) $paidList->sum('amount');
+            $seller = $deal->supplier?->name;
+            $payDet = $paidList->map(fn ($p) => [$p->payment_date, __('Satıcıya ödəniş').($seller ? ' · '.$seller : '').($p->reference ? ' · '.$p->reference : ''), (float) $p->amount, $url])->values()->all();
+            $invDet = $rs->map(fn ($r) => [$r['seller_date'], __('Satıcının fakturası').' № '.$r['seller_no'].($seller ? ' · '.$seller : ''), (float) $r['D'], route('invoices.show', $r['invoice'])])->values()->all();
             if ($done) {
                 $left = round($owed - $paid, 2);
-                $left > 0 ? $put($liab, '60', $left, $cur, $tag.' · '.__('satıcıya borc'), $url) : $put($assets, '61', -$left, $cur, $tag.' · '.__('satıcıya artıq ödəniş'), $url);
+                $det = array_merge($invDet, $flip($payDet));   // owed − paid
+                $left > 0 ? $put($liab, '60', $left, $cur, $tag.' · '.__('satıcıya borc'), $url, $det) : $put($assets, '61', -$left, $cur, $tag.' · '.__('satıcıya artıq ödəniş'), $url, $flip($det));
             } else {
-                $put($assets, '61', $paid, $cur, $tag.' · '.__('satıcıya avans'), $url);
+                $put($assets, '61', $paid, $cur, $tag.' · '.__('satıcıya avans'), $url, array_merge($payDet, [[null, __('Akt hələ yoxdur — ödəniş avans sayılır'), 0]]));
             }
 
-            // the buyer
+            // the buyer — our invoices (once every act is in) against what came in
             $sold = (float) $rs->sum('H');
-            $got = (float) $deal->payments->where('currency', $saleCur)->filter(fn ($t) => $t->transaction_date->toDateString() <= $date)->sum('amount');
+            $gotList = $deal->payments->where('currency', $saleCur)->filter(fn ($t) => $t->transaction_date->toDateString() <= $date)->sortBy('transaction_date');
+            $got = (float) $gotList->sum('amount');
+            $buyer = $deal->counterparty?->name;
+            $gotDet = $gotList->map(fn ($t) => [$t->transaction_date, __('Alıcıdan daxilolma').($buyer ? ' · '.$buyer : '').($t->purpose ? ' · '.$t->purpose : ''), (float) $t->amount, $url])->values()->all();
+            $saleDet = $rs->filter(fn ($r) => $r['H'] !== null)->map(fn ($r) => [$r['buyer_date'], __('Alıcıya faktura').($r['buyer_no'] ? ' № '.$r['buyer_no'] : '').($buyer ? ' · '.$buyer : ''), (float) $r['H'], route('invoices.show', $r['invoice'])])->values()->all();
             if ($done) {
                 $left = round($sold - $got, 2);
-                $left > 0 ? $put($assets, '62', $left, $saleCur, $tag.' · '.__('alıcının borcu'), $url) : $put($liab, '64', -$left, $saleCur, $tag.' · '.__('alıcıdan artıq daxilolma'), $url);
+                $det = array_merge($saleDet, $flip($gotDet));   // sold − received
+                $left > 0 ? $put($assets, '62', $left, $saleCur, $tag.' · '.__('alıcının borcu'), $url, $det) : $put($liab, '64', -$left, $saleCur, $tag.' · '.__('alıcıdan artıq daxilolma'), $url, $flip($det));
             } else {
-                $put($liab, '64', $got, $saleCur, $tag.' · '.__('alıcıdan avans'), $url);
+                $put($liab, '64', $got, $saleCur, $tag.' · '.__('alıcıdan avans'), $url, array_merge($gotDet, [[null, __('Akt hələ yoxdur — daxilolma avans sayılır'), 0]]));
             }
 
             // logistics: each act against its act's day — paid before the act, the money is an advance to the carrier (61), as 1C has it
             foreach ($deal->logisticsActs as $act) {
                 $billed = ($act->act_date?->toDateString() ?? '9999') <= $date ? (float) $act->amount : 0.0;
-                $paidAct = (float) $act->payments->filter(fn ($p) => $p->payment_date->toDateString() <= $date)->sum('act_amount');
+                $actPays = $act->payments->filter(fn ($p) => $p->payment_date->toDateString() <= $date)->sortBy('payment_date');
+                $paidAct = (float) $actPays->sum('act_amount');
                 $left = round($billed - $paidAct, 2);
-                $left > 0 ? $put($liab, '60', $left, $act->currency, $tag.' · '.__('logistikaya borc'), $url) : $put($assets, '61', -$left, $act->currency, $tag.' · '.__('logistikaya avans'), $url);
+                $carrier = $act->counterparty?->name;
+                $inv = $act->logistics_invoice_number ? ' · '.__('invoys').' '.$act->logistics_invoice_number : '';
+                $det = array_merge(
+                    $billed ? [[$act->act_date, __('Logistika aktı').($act->act_number ? ' № '.$act->act_number : '').$inv.($carrier ? ' · '.$carrier : ''), $billed, $url]]
+                        : [[null, __('Akt hələ yoxdur').$inv.' — '.__('ödəniş avans sayılır'), 0]],
+                    $actPays->map(fn ($p) => [$p->payment_date, __('Logistikaya ödəniş').($carrier ? ' · '.$carrier : '').' · '.num($p->amount).' '.$p->currency, -(float) $p->act_amount, $url])->values()->all());
+                $left > 0 ? $put($liab, '60', $left, $act->currency, $tag.' · '.__('logistikaya borc'), $url, $det) : $put($assets, '61', -$left, $act->currency, $tag.' · '.__('logistikaya avans'), $url, $flip($det));
             }
         }
 

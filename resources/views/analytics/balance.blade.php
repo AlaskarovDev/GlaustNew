@@ -19,7 +19,9 @@
 
     <p class="text-[11px] text-muted -mt-3 mb-5">{{ __('Valyuta qalıqları, avanslar və borclar :v1 tarixinin CBAR kursu ilə.', ['v1' => azdate($data['date'])]) }}</p>
 
-    <div class="grid lg:grid-cols-2 gap-6 items-start" x-data="{ open: null, why: @js($why), show(k) { if (this.why[k]) this.open = k; } }">
+    <div class="grid lg:grid-cols-2 gap-6 items-start" x-data="{ open: null, why: @js($why), exp: {}, show(k) { if (this.why[k]) { this.open = k; this.exp = this.why[k].rows.length === 1 ? { 0: true } : {}; } },
+        all() { const on = !Object.values(this.exp).some(Boolean); this.exp = {}; if (on) this.why[this.open].rows.forEach((r, i) => { if (r.d && r.d.length) this.exp[i] = true; }); },
+        f(v) { return (v < 0 ? '−' : '') + glaustFmt.fmt(Math.abs(v), 2); } }">
         @foreach(['a' => [__('AKTİVLƏR'), $data['assets'], $data['assetsTotal']], 'l' => [__('PASSİVLƏR'), $data['liabilities'], $data['liabilitiesTotal']]] as $side => [$heading, $ls, $total])
             <section class="card overflow-hidden">
                 <table class="table-g text-[13px]">
@@ -56,19 +58,46 @@
                 <div class="relative card w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
                     <header class="flex items-start justify-between gap-4 px-5 py-4 border-b border-line">
                         <div class="min-w-0"><div class="text-[11px] uppercase tracking-wider text-muted" x-text="why[open].s"></div><h3 class="text-lg font-semibold" x-text="why[open].h"></h3></div>
-                        <button type="button" class="btn btn-ghost btn-icon" @click="open = null" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-5"/></button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" class="btn btn-secondary btn-sm" x-show="why[open].rows.some(r => r.d && r.d.length)" @click="all()"><span x-text="Object.values(exp).some(Boolean) ? {{ \Illuminate\Support\Js::from(__('Hamısını bağla')) }} : {{ \Illuminate\Support\Js::from(__('Əməliyyatları aç')) }}"></span></button>
+                            <button type="button" class="btn btn-ghost btn-icon" @click="open = null" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-5"/></button>
+                        </div>
                     </header>
                     <div class="overflow-auto flex-1">
                         <table class="table-g text-[13px]">
-                            <tbody>
                                 <template x-for="(r, i) in why[open].rows" :key="i">
-                                    <tr>
-                                        <td><template x-if="r.u"><a :href="r.u" class="hover:text-brand-ink underline decoration-dotted underline-offset-2" x-text="r.t"></a></template><span x-show="!r.u" x-text="r.t"></span></td>
-                                        <td class="font-mono text-[12px] text-muted" x-text="r.c || ''"></td>
-                                        <td class="num font-semibold whitespace-nowrap" :class="r.v < 0 ? 'text-danger' : ''" x-text="(r.v < 0 ? '−' : '') + glaustFmt.fmt(Math.abs(r.v), 2)"></td>
-                                    </tr>
+                                    <tbody>
+                                        <tr :class="r.d && r.d.length ? 'cursor-pointer hover:bg-surface-2' : ''" @click="if (r.d && r.d.length) exp[i] = !exp[i]">
+                                            <td>
+                                                <span class="inline-flex items-start gap-1.5">
+                                                    <span x-show="r.d && r.d.length" class="text-muted transition-transform mt-0.5" :class="exp[i] && 'rotate-90'"><x-icon name="chevron-right" class="size-3.5"/></span>
+                                                    <span><span x-text="r.t"></span>
+                                                        <template x-if="r.u"><a :href="r.u" @click.stop class="ml-1 text-[11px] text-brand-ink underline decoration-dotted underline-offset-2">{{ __('aç') }}</a></template>
+                                                        <span x-show="r.d && r.d.length" class="ml-1 text-[11px] text-faint" x-text="'· ' + r.d.filter(x => x.a).length + ' {{ __('əməliyyat') }}'"></span></span>
+                                                </span>
+                                            </td>
+                                            <td class="font-mono text-[12px] text-muted" x-text="r.c || ''"></td>
+                                            <td class="num font-semibold whitespace-nowrap" :class="r.v < 0 ? 'text-danger' : ''" x-text="f(r.v)"></td>
+                                        </tr>
+                                        <template x-if="exp[i] && r.d && r.d.length">
+                                            <tr><td colspan="3" class="!p-0 bg-surface-2/60">
+                                                <table class="w-full text-[12px]">
+                                                    <template x-for="(x, j) in r.d" :key="j">
+                                                        <tr class="border-t border-line/60">
+                                                            <td class="pl-10 pr-3 py-1.5 font-mono text-muted whitespace-nowrap w-24" x-text="x.d"></td>
+                                                            <td class="px-3 py-1.5"><template x-if="x.u"><a :href="x.u" class="hover:text-brand-ink underline decoration-dotted underline-offset-2" x-text="x.t"></a></template><span x-show="!x.u" :class="!x.a && 'italic text-muted'" x-text="x.t"></span></td>
+                                                            <td class="px-4 py-1.5 text-right font-mono whitespace-nowrap" :class="x.a < 0 ? 'text-danger' : ''" x-text="x.a ? f(x.a) + ' ' + r.cur : ''"></td>
+                                                        </tr>
+                                                    </template>
+                                                    <tr class="border-t border-line font-semibold">
+                                                        <td></td><td class="px-3 py-1.5 text-right text-muted">{{ __('Cəmi') }}</td>
+                                                        <td class="px-4 py-1.5 text-right font-mono whitespace-nowrap" x-text="f(r.d.reduce((s, x) => s + x.a, 0)) + ' ' + r.cur"></td>
+                                                    </tr>
+                                                </table>
+                                            </td></tr>
+                                        </template>
+                                    </tbody>
                                 </template>
-                            </tbody>
                         </table>
                     </div>
                     <footer class="flex justify-end px-5 py-3 border-t border-line bg-surface-2 text-sm font-semibold">{{ __('Cəmi') }}: <span class="font-mono ml-1" x-text="(why[open].v < 0 ? '−' : '') + glaustFmt.fmt(Math.abs(why[open].v), 2) + ' ₼'"></span></footer>

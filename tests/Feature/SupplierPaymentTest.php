@@ -182,7 +182,8 @@ class SupplierPaymentTest extends TestCase
             $this->assertSoftDeleted($old);
             $p = SupplierPayment::firstOrFail();
             $this->assertSame([40000.0, 50.0, 'PT-7'], [(float) $p->amount, (float) $p->fee_amount, $p->reference]);
-            $this->assertSame(1, BankTransaction::where('direction', 'out')->count(), 'only the new bank movement is left');
+            $this->assertNull(BankTransaction::find($old->transaction_id), 'the old bank movement is gone');
+            $this->assertSame(2, BankTransaction::where('direction', 'out')->count(), 'only the new payment and its fee are left');
             $this->assertSame(1, Expense::count(), 'only the new fee expense is left');
             $this->assertSame(round(250000 - 40000 - 50, 2), BankAccount::find($eurAcc->id)->balance());
         });

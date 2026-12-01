@@ -17,6 +17,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DealController;
 use App\Http\Controllers\DealPaymentController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FounderController;
 use App\Http\Controllers\InvoiceApprovalController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LogisticsActController;
@@ -220,6 +221,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('/expenses/categories/{category}', [ExpenseController::class, 'updateCategory'])->name('expenses.categories.update');
         Route::delete('/expenses/categories/{category}', [ExpenseController::class, 'destroyCategory'])->name('expenses.categories.destroy');
         Route::resource('expenses', ExpenseController::class)->except(['show']);
+    });
+    Route::middleware('can:bank.view')->group(function () {
+        Route::resource('founders', FounderController::class)->except(['show', 'create']);
     });
 
     Route::middleware('can:bank.view')->prefix('bank')->name('bank.')->group(function () {

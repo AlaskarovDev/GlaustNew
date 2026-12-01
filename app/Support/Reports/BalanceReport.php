@@ -178,6 +178,20 @@ class BalanceReport
                 }
             }
         }
+        // 75: the founders' money in (owed to them) and back out (Təsisçi qoyuluşu) — after the latest 1C figure of 75, which stands for what came before
+        $after = isset($given['75']) ? $given['75']->last()->entry_date->toDateString() : null;
+        $founderEntries = \App\Models\FounderEntry::where('entry_date', '<=', $date.' 23:59:59')->when($after, fn ($q) => $q->where('entry_date', '>', $after.' 23:59:59'))
+            ->with('account')->orderBy('entry_date')->orderBy('id')->get();
+        foreach ($founderEntries->groupBy(fn ($e) => $e->founder.'|'.$e->currency) as $group) {
+            $liab['75'] ??= $line(__(\App\Models\BalanceEntry::LINES['75'] ?? 'Təsisçilərlə hesablaşmalar'));
+            $any = true;
+            $first = $group->first();
+            $put($liab, '75', round((float) $group->sum(fn ($e) => $e->signed()), 2), $first->currency, __('Təsisçi').' · '.$first->founder.($after ? ' · '.__('1C qalığından sonra') : ''),
+                route('founders.index', ['founder' => $first->founder, 'from' => '2000-01-01']),
+                $group->map(fn ($e) => [$e->entry_date, ($e->direction === 'in' ? __('Mədaxil') : __('Məxaric')).' · '.$e->account?->bank_name.' · '.$e->account?->name.($e->description ? ' · '.$e->description : ''),
+                    $e->signed(), route('founders.edit', $e)])->values()->all());
+        }
+
         if ($any) {   // in the sheet's order: 1, 2, 41, 50 … / 60, 64, 68 …, 80, 85, 88
             uksort($assets, fn ($a, $b) => (float) $a <=> (float) $b);
             uksort($liab, fn ($a, $b) => (float) $a <=> (float) $b);

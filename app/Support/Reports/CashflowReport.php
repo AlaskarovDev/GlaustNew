@@ -373,7 +373,7 @@ class CashflowReport
         }
         // any other money out (not a seller / logistics payment, not an expense)
         foreach ($txs->where('direction', 'out')->whereNotIn('id', array_merge($handled, $expenseTx)) as $t) {
-            [$key, $label, $url] = $party($t->counterparty) ?? ['out-other', __('Digər ödənişlər'), null];
+            [$key, $label, $url] = $party($t->counterparty) ?? ($t->category ? ['out-cat-'.$t->category_id, $t->category->name, null] : ['out-other', __('Digər ödənişlər'), null]);
             $this->add($this->out, $key, $label, 'party', $t->transaction_date, (float) $t->cbar_amount_azn, 1, $url,
                 ['t' => __('Bank məxarici').($t->purpose ? ' · '.$t->purpose : '').($t->reference ? ' · '.$t->reference : ''), 'c' => self::calc($t->amount, $t->currency, $t->cbar_rate)]);
         }

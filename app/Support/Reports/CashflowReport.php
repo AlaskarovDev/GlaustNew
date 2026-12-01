@@ -60,15 +60,20 @@ class CashflowReport
      *                             at CBAR of the last day the balance moved (the company's «Cash Flow» sheet); 'cbar' — at
      *                             CBAR of the month end itself (IAS 21, the balance sheet)
      */
-    /** $projectId / $dealId — only that project's / Trade's money (no account balances: they belong to the whole company). */
-    public function __construct(private ?int $projectId = null, private string $valuation = 'cbar', private ?int $dealId = null) {}
+    /** $projectId / $dealId — only that project's / those Trades' money (no account balances: they belong to the whole company). */
+    private array $dealIds;
+
+    public function __construct(private ?int $projectId = null, private string $valuation = 'cbar', array|int|null $dealId = null)
+    {
+        $this->dealIds = array_values(array_filter(array_map('intval', (array) $dealId)));
+    }
 
     public const VALUATIONS = ['bank', 'cbar'];
 
     /** The whole company: no project or Trade filter (the accounts and their revaluation count). */
     private function whole(): bool
     {
-        return $this->projectId === null && $this->dealId === null;
+        return $this->projectId === null && ! $this->dealIds;
     }
 
     /**
@@ -302,22 +307,22 @@ class CashflowReport
         }
         $this->collected = true;
         $p = $this->projectId;
-        $dl = $this->dealId;
+        $dl = $this->dealIds;
         $supplier = SupplierPayment::with('deal.supplier', 'deal:id,code,supplier_id,project_id')->when($p, fn ($q) => $q->whereHas('deal', fn ($d) => $d->where('project_id', $p)))
-            ->when($dl, fn ($q) => $q->where('deal_id', $dl))->get();
+            ->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get();
         $logistics = LogisticsPayment::with('act.counterparty', 'act.deal:id,code')->when($p, fn ($q) => $q->whereHas('act.deal', fn ($d) => $d->where('project_id', $p)))
-            ->when($dl, fn ($q) => $q->whereHas('act', fn ($a) => $a->where('deal_id', $dl)))->get();
+            ->when($dl, fn ($q) => $q->whereHas('act', fn ($a) => $a->whereIn('deal_id', $dl)))->get();
         $handled = $supplier->pluck('transaction_id')->merge($logistics->pluck('transaction_id'))->filter()->all();
         $transferFees = $supplier->pluck('fee_expense_id')->merge($logistics->pluck('fee_expense_id'))->filter()->all();
         // a filter's expenses: booked on it, and the fees of its payments
         $expenses = Expense::with('category', 'counterparty')->where('status', 'paid')
-            ->when($dl, fn ($q) => $q->where(fn ($w) => $w->where('deal_id', $dl)->orWhereIn('id', $transferFees)))
+            ->when($dl, fn ($q) => $q->where(fn ($w) => $w->whereIn('deal_id', $dl)->orWhereIn('id', $transferFees)))
             ->when($p && ! $dl, fn ($q) => $q->where(fn ($w) => $w->where('project_id', $p)->orWhereIn('id', $transferFees)))->get();
         $expenseTx = $expenses->pluck('bank_transaction_id')->filter()->all();
         $party = fn ($c) => $c ? ['cp-'.$c->id, $c->name, route('counterparties.show', $c)] : null;
 
         // money in, at CBAR of the day
-        $txs = BankTransaction::with('counterparty', 'category')->where('kind', 'regular')->when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->where('deal_id', $dl))->get();
+        $txs = BankTransaction::with('counterparty', 'category')->where('kind', 'regular')->when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get();
         foreach ($txs->where('direction', 'in') as $t) {
             // by counterparty; money without one by its category (e.g. «Faiz gəlirləri»), else «Digər daxilolmalar»
             [$key, $label, $url] = $party($t->counterparty) ?? ($t->category ? ['in-cat-'.$t->category_id, $t->category->name, null] : ['in-other', __('Digər daxilolmalar'), null]);
@@ -383,7 +388,7 @@ class CashflowReport
         }
 
         // currency bought / sold: the bank against CBAR (+ loss, − gain)
-        foreach (CurrencyExchange::when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->where('deal_id', $dl))->get() as $x) {
+        foreach (CurrencyExchange::when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get() as $x) {
             $this->add($this->out, 'fx', __(self::FX), 'fx', $x->exchange_date, (float) $x->difference_azn, 9, null,
                 ['t' => ($x->direction === 'sell' ? __('Valyuta satışı') : __('Valyuta alışı')).' · '.num((float) $x->amount).' '.$x->currency.($x->reference ? ' · '.$x->reference : ''),
                     'c' => num((float) $x->amount).' '.$x->currency.' × '.($x->direction === 'sell'

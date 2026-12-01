@@ -23,10 +23,11 @@ class FounderReport
 {
     private ?int $projectId = null;
 
-    private ?int $dealId = null;
+    private array $dealId = [];
 
-    public function build(string $from, string $to, ?int $projectId = null, ?int $dealId = null): array
+    public function build(string $from, string $to, ?int $projectId = null, array|int|null $dealId = null): array
     {
+        $dealId = array_values(array_filter(array_map('intval', (array) $dealId)));   // one Trade or several
         $this->projectId = $projectId;
         $this->dealId = $dealId;
         $deals = Deal::with(['project:id,code,name', 'supplier:id,name', 'counterparty:id,name'])

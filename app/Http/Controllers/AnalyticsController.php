@@ -79,11 +79,17 @@ class AnalyticsController extends Controller
         });
     }
 
+    /** The Trades picked in a report's filter: deal_id=5 or deal_id[]=5&deal_id[]=7 — [] for every Trade. */
+    private static function dealIds(Request $request): array
+    {
+        return collect((array) $request->query('deal_id', []))->map(fn ($v) => (int) $v)->filter(fn ($v) => $v > 0)->unique()->values()->all();
+    }
+
     /** Cash flow by month (AZN): money in per counterparty, money out per counterparty / expense, fees and exchange results. */
     private function cashflow(Request $request, array $page): View|Response
     {
         $projectId = $request->integer('project_id') ?: null;
-        $dealId = $request->integer('deal_id') ?: null;
+        $dealId = self::dealIds($request);   // one Trade or several (deal_id[])
         // the currency on the bank at a month end: as the bank statement values it (default — the company's sheet) or at CBAR of the month end
         $valuation = in_array($request->query('valuation'), \App\Support\Reports\CashflowReport::VALUATIONS, true) ? $request->query('valuation') : 'cbar';   // the month end's CBAR, as the company's 2026 Cash Flow sheet
         $report = new \App\Support\Reports\CashflowReport($projectId, $valuation, $dealId);
@@ -134,7 +140,7 @@ class AnalyticsController extends Controller
             }
             $cols[] = Column::make(__('Cəmi'), 'total', 'money');
             $filters = array_filter([__('Dövr').': '.$label($from).' — '.$label($to), $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null,
-                $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->value('code') : null]);
+                $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null]);
 
             return app(SpreadsheetExporter::class)->download('Cash flow', $cols, $rows, 'cash-flow-'.$from.'-'.$to.'.xlsx', array_values($filters));
         }
@@ -161,7 +167,7 @@ class AnalyticsController extends Controller
             [$from, $to] = [$to, $from];
         }
         $projectId = $request->integer('project_id') ?: null;
-        $dealId = $request->integer('deal_id') ?: null;
+        $dealId = self::dealIds($request);   // one Trade or several (deal_id[])
 
         return view('analytics.founders', $page + [
             'data' => (new \App\Support\Reports\FounderReport)->build($from, $to, $projectId, $dealId),
@@ -184,7 +190,7 @@ class AnalyticsController extends Controller
             $from = \Carbon\Carbon::createFromFormat('!Y-m', $to)->subMonthsNoOverflow(23)->format('Y-m');
         }
         $projectId = $request->integer('project_id') ?: null;
-        $dealId = $request->integer('deal_id') ?: null;
+        $dealId = self::dealIds($request);   // one Trade or several (deal_id[])
         $data = (new \App\Support\Reports\ProfitLossReport)->build($from, $to, $projectId, $dealId);
         $label = fn ($m) => \Carbon\Carbon::createFromFormat('!Y-m', $m)->locale(app()->getLocale())->isoFormat('MMM YY');
 
@@ -219,7 +225,7 @@ class AnalyticsController extends Controller
             $cols[] = Column::make(__('Cəmi'), 'total', 'money');
 
             return app(SpreadsheetExporter::class)->download(__('Mənfəət və zərər'), $cols, $rows, 'mz-'.$from.'-'.$to.'.xlsx', array_values(array_filter([__('Dövr').': '.$label($from).' — '.$label($to),
-                $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null, $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->value('code') : null])));
+                $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null, $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null])));
         }
 
         return view('analytics.profit', $page + ['data' => $data, 'from' => $from, 'to' => $to, 'label' => $label, 'projectId' => $projectId, 'dealId' => $dealId,
@@ -407,7 +413,7 @@ class AnalyticsController extends Controller
         $projects = Project::whereHas('deals')->orderByDesc('start_date')->orderByDesc('id')->get(['id', 'code', 'name']);
         $dealList = Deal::with('counterparty:id,name', 'supplier:id,name')->orderByDesc('deal_date')->orderByDesc('id')->get(['id', 'project_id', 'code', 'title', 'counterparty_id', 'supplier_id']);
         $projectId = $request->integer('project_id') ?: null;
-        $dealId = $request->integer('deal_id') ?: null;
+        $dealId = self::dealIds($request);   // one Trade or several (deal_id[])
         // month-end valuation of unfinished Trades: the last 12 month ends up to today
         // month-end valuation of unfinished Trades: the user picks a month (Y-m), the system takes its last day
         $lastMonth = today()->endOfMonth()->lte(today()) ? today()->format('Y-m') : today()->subMonthNoOverflow()->format('Y-m');   // the latest month already over
@@ -480,7 +486,7 @@ class AnalyticsController extends Controller
             }
             $filters = array_filter([
                 $projectId ? __('Layihə').': '.($projects->firstWhere('id', $projectId)?->name ?? '') : null,
-                $dealId ? 'Trade: '.($dealList->firstWhere('id', $dealId)?->code ?? '') : null,
+                $dealId ? 'Trade: '.$dealList->whereIn('id', $dealId)->pluck('code')->sort()->implode(', ') : null,
                 $asOf ? __('Bitməyən Trade-lər :v1 (ay sonu) kursu ilə', ['v1' => azdate($asOf)]) : null,
                 $forecast ? __('Proqnoz üzrə: bütün kurslar hesab verilən günün proqnozu') : null,
             ]);

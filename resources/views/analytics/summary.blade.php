@@ -35,21 +35,18 @@
 
     {{-- choose the project / Trade --}}
     <form method="GET" action="{{ route('analytics.show', 'summary') }}" class="card p-4 mb-6 flex flex-wrap items-end gap-3"
-          x-data="{ project: @js((string) ($projectId ?? '')), deal: @js((string) ($dealId ?? '')), deals: @js($dealList->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.' · '.($d->supplier?->name ?? '—').' → '.($d->counterparty?->name ?? '—')])) }">
+          x-data="{ project: @js((string) ($projectId ?? '')) }">
         <label class="min-w-[240px] flex-1">
             <span class="field-label">{{ __('Layihə') }}</span>
-            <select name="project_id" class="input" x-model="project" @change="deal = ''">
+            <select name="project_id" class="input" x-model="project">
                 <option value="">{{ __('Bütün layihələr') }}</option>
                 @foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->code }} · {{ $p->name }}</option>@endforeach
             </select>
         </label>
-        <label class="min-w-[260px] flex-1">
+        <div class="min-w-[260px] flex-1">
             <span class="field-label">Trade</span>
-            <select name="deal_id" class="input" x-model="deal">
-                <option value="">{{ __('Bütün Trade-lər') }}</option>
-                <template x-for="d in deals.filter(d => !project || String(d.p) === project)" :key="d.id"><option :value="String(d.id)" x-text="d.label" :selected="String(d.id) === deal"></option></template>
-            </select>
-        </label>
+            <x-trade-picker :items="$dealList->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.' · '.($d->supplier?->name ?? '—').' → '.($d->counterparty?->name ?? '—')])" :selected="$dealId"/>
+        </div>
         <label class="min-w-[200px]">
             <span class="field-label">{{ __('Bitməyən Trade-lər') }}</span>
             <input type="month" name="as_month" value="{{ $month }}" max="{{ $lastMonth }}" class="input font-mono @if($monthError) is-invalid @endif" aria-describedby="as-month-hint">

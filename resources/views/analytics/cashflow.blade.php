@@ -104,13 +104,10 @@
                 @foreach($projects as $p)<option value="{{ $p->id }}" @selected($projectId === $p->id)>{{ $p->code }} · {{ $p->name }}</option>@endforeach
             </select>
         </label>
-        <label class="min-w-[200px]">
+        <div class="min-w-[260px]">
             <span class="field-label">Trade</span>
-            <select name="deal_id" class="input">
-                <option value="">{{ __('Bütün Trade-lər') }}</option>
-                @foreach($deals as $d)<option value="{{ $d->id }}" @selected($dealId === $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 30) : '' }}</option>@endforeach
-            </select>
-        </label>
+            <x-trade-picker :items="$deals->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.($d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 50) : '')])" :selected="$dealId"/>
+        </div>
         <label class="min-w-[230px]">
             <span class="field-label">{{ __('Valyuta qalığının dəyəri') }}</span>
             <select name="valuation" class="input" title="{{ __('Bank çıxarışı kimi: qalıq son hərəkət gününün CBAR kursu ilə (şirkətin Cash Flow cədvəli). Ay sonu CBAR: ayın son gününün kursu ilə (IAS 21, balans).') }}">

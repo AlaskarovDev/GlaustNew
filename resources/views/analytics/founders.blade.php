@@ -10,8 +10,8 @@
         $margin = $d['margin'];
         $avg = $d['tradeCount'] ? $d['profit'] / max(1, $d['tradeCount']) : null;
         $project = $projectId ? $projects->firstWhere('id', $projectId) : null;
-        $deal = $dealId ? $dealList->firstWhere('id', $dealId) : null;
-        $scope = $deal ? 'Trade '.$deal->code : ($project ? $project->name : __('Bütün şirkət'));
+        $deal = count($dealId) === 1 ? $dealList->firstWhere('id', $dealId[0]) : null;
+        $scope = $deal ? 'Trade '.$deal->code : (count($dealId) > 1 ? count($dealId).' Trade' : ($project ? $project->name : __('Bütün şirkət')));
 
         $today = today();
         $q = fn ($a, $b) => ['from' => $a->toDateString(), 'to' => $b->toDateString()];
@@ -69,8 +69,7 @@
 
     {{-- the filter: one tap on a phone, open on a wide screen --}}
     <form method="GET" action="{{ route('analytics.show', 'founders') }}" class="card mb-5"
-          x-data="{ open: false, project: @js((string) ($projectId ?? '')), deal: @js((string) ($dealId ?? '')),
-                    deals: @js($dealList->map(fn ($x) => ['id' => $x->id, 'p' => $x->project_id, 'label' => $x->code.' · '.($x->supplier?->name ?? '—').' → '.($x->counterparty?->name ?? '—')])) }">
+          x-data="{ open: false, project: @js((string) ($projectId ?? '')) }">
         <button type="button" class="lg:hidden w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left" @click="open = !open" :aria-expanded="open">
             <span class="min-w-0">
                 <span class="block text-[11px] uppercase tracking-wider text-muted">{{ __('Filtr') }}</span>
@@ -81,15 +80,12 @@
         <div class="px-4 pb-4 lg:pt-4 space-y-3" :class="open ? 'block' : 'hidden lg:block'">
             <div class="grid grid-cols-2 lg:grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-3 items-end">
                 <label class="col-span-2 lg:col-span-1"><span class="field-label">{{ __('Layihə') }}</span>
-                    <select name="project_id" class="input" x-model="project" @change="deal = ''">
+                    <select name="project_id" class="input" x-model="project">
                         <option value="">{{ __('Bütün layihələr') }}</option>
                         @foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach
                     </select></label>
-                <label class="col-span-2 lg:col-span-1"><span class="field-label">Trade</span>
-                    <select name="deal_id" class="input" x-model="deal">
-                        <option value="">{{ __('Bütün Trade-lər') }}</option>
-                        <template x-for="x in deals.filter(x => !project || String(x.p) === project)" :key="x.id"><option :value="String(x.id)" x-text="x.label" :selected="String(x.id) === deal"></option></template>
-                    </select></label>
+                <div class="col-span-2 lg:col-span-1"><span class="field-label">Trade</span>
+                    <x-trade-picker :items="$dealList->map(fn ($x) => ['id' => $x->id, 'p' => $x->project_id, 'label' => $x->code.' · '.($x->supplier?->name ?? '—').' → '.($x->counterparty?->name ?? '—')])" :selected="$dealId"/></div>
                 <button class="btn btn-primary col-span-2 lg:col-span-1 justify-center"><x-icon name="filter" class="size-4"/> {{ __('Göstər') }}</button>
             </div>
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1">

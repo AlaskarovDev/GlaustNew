@@ -114,10 +114,12 @@ class ProfitLossReport
      *               in: array<string, float>, out: array<string, float>, result: array<string, float>, tax: array<string, float>, taxTotal: float}
      */
     /** $projectId / $dealId — only that project's / Trade's figures: its Trades, its expenses and money, its exchange results (no company-wide MZ düzəlişi). */
-    public function build(string $from, string $to, ?int $projectId = null, ?int $dealId = null): array
+    public function build(string $from, string $to, ?int $projectId = null, array|int|null $dealId = null): array
     {
-        if ($dealId) {
-            $projectId = Deal::whereKey($dealId)->value('project_id') ?? $projectId;
+        $dealId = array_values(array_filter(array_map('intval', (array) $dealId)));   // one Trade or several; [] — every Trade
+        if ($dealId) {   // the Trades decide; a project matters only when they are all of one
+            $ps = Deal::whereKey($dealId)->pluck('project_id')->unique();
+            $projectId = $ps->count() === 1 ? $ps->first() : null;
         }
         $filtered = $projectId || $dealId;
         $months = [];
@@ -138,9 +140,9 @@ class ProfitLossReport
         };
         $end = \Carbon\Carbon::createFromFormat('!Y-m', $to)->endOfMonth()->toDateString();
         $deals = Deal::query()->when($projectId, fn ($q) => $q->where('project_id', $projectId))->when($dealId, fn ($q) => $q->whereKey($dealId))->get();
-        $dealUrl = $dealId ? route('deals.show', $dealId) : null;
+        $dealUrls = array_map(fn ($id) => route('deals.show', $id), $dealId);
         // expenses and money in of the filter: the Trade's, or the project's (booked on it or on one of its Trades)
-        $scope = fn ($q) => $q->when($dealId, fn ($w) => $w->where('deal_id', $dealId))
+        $scope = fn ($q) => $q->when($dealId, fn ($w) => $w->whereIn('deal_id', $dealId))
             ->when($projectId && ! $dealId, fn ($w) => $w->where(fn ($o) => $o->where('project_id', $projectId)->orWhereIn('deal_id', $deals->pluck('id'))));
 
         // the Trades: one pass per year — the act-date amounts and the 1C postings of the year (1 January → its end)
@@ -167,7 +169,7 @@ class ProfitLossReport
             if ($g['kind'] === 'fx') {
                 foreach ($g['details'] as $items) {
                     foreach ($items as $i) {
-                        if ($dealUrl && ($i['u'] ?? null) !== $dealUrl) {
+                        if ($dealUrls && ! in_array($i['u'] ?? null, $dealUrls, true)) {
                             continue;
                         }
                         $add('221.13', $i['s'], (float) $i['v'], ['t' => __('Kurs fərqi').' · '.$i['t'], 'c' => $i['c'], 'u' => $i['u'] ?? null]);

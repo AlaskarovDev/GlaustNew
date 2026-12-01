@@ -19,36 +19,38 @@ class BankFeeRuleTest extends TestCase
     public function test_rules_from_a_date_per_bank(): void
     {
         [$admin, $inv] = $this->calculated();
+        $from = today()->addDays(10);
+        [$d0, $d1, $d5, $d10] = [$from->copy()->subDay()->toDateString(), $from->toDateString(), $from->copy()->addDays(4)->toDateString(), $from->copy()->addDays(9)->toDateString()];
         $this->actingAs($admin)->get(route('settings.bank-fees'))->assertOk()->assertSee('sistem qaydası')->assertSee('Bütün banklar');
 
-        // every bank: 0,3 % 30–400 EUR from 01.12.2026; PAŞA Bank: 0,1 % 10–100 from 01.12.2026
-        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => '2026-12-01', 'percent' => '0,3', 'minimum' => '30', 'maximum' => '400'])->assertSessionHasNoErrors();
-        $this->post(route('settings.bank-fees.store'), ['bank_name' => 'PAŞA Bank', 'currency' => 'EUR', 'valid_from' => '2026-12-01', 'percent' => '0.1', 'minimum' => '10', 'maximum' => '100'])->assertSessionHasNoErrors();
+        // every bank: 0,3 % 30–400 EUR from a day ahead; PAŞA Bank: 0,1 % 10–100 from the same day
+        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => $d1, 'percent' => '0,3', 'minimum' => '30', 'maximum' => '400'])->assertSessionHasNoErrors();
+        $this->post(route('settings.bank-fees.store'), ['bank_name' => 'PAŞA Bank', 'currency' => 'EUR', 'valid_from' => $d1, 'percent' => '0.1', 'minimum' => '10', 'maximum' => '100'])->assertSessionHasNoErrors();
         // max below min is refused
-        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => '2026-12-05', 'percent' => '1', 'minimum' => '50', 'maximum' => '10'])->assertSessionHasErrors('maximum');
+        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => $d5, 'percent' => '1', 'minimum' => '50', 'maximum' => '10'])->assertSessionHasErrors('maximum');
 
-        $this->inTenant($admin, function () {
-            $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, '2026-11-30')['amount'], 'before: the system rule');
-            $this->assertSame(150.0, SupplierPayment::feeFor('EUR', 50000, '2026-12-01')['amount'], 'from 01.12: 0,3 %');
-            $this->assertSame(400.0, SupplierPayment::feeFor('EUR', 500000, '2026-12-10')['amount'], 'capped at 400');
-            $this->assertSame(50.0, SupplierPayment::feeFor('EUR', 50000, '2026-12-01', 'paşa bank ')['amount'], 'the bank\'s own rule');
-            $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, '2026-11-30', 'PAŞA Bank')['amount'], 'the bank\'s rule not yet in force');
+        $this->inTenant($admin, function () use ($d0, $d1, $d10) {
+            $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, $d0)['amount'], 'before: the system rule');
+            $this->assertSame(150.0, SupplierPayment::feeFor('EUR', 50000, $d1)['amount'], 'from 01.12: 0,3 %');
+            $this->assertSame(400.0, SupplierPayment::feeFor('EUR', 500000, $d10)['amount'], 'capped at 400');
+            $this->assertSame(50.0, SupplierPayment::feeFor('EUR', 50000, $d1, 'paşa bank ')['amount'], 'the bank\'s own rule');
+            $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, $d0, 'PAŞA Bank')['amount'], 'the bank\'s rule not yet in force');
             // RUB has no rule: the EUR rule of the bank, its limits converted (1 EUR = 2 AZN, 1 RUB = 0.02 AZN -> ×100)
-            $this->assertSame(1000.0, BankFee::for('RUB', 1000, 0.02, 2.0, '2026-12-01', 'PAŞA Bank')['amount'], 'min 10 EUR = 1 000 RUB');
+            $this->assertSame(1000.0, BankFee::for('RUB', 1000, 0.02, 2.0, $d1, 'PAŞA Bank')['amount'], 'min 10 EUR = 1 000 RUB');
         });
 
         // the same bank, currency and date again replaces it
-        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => '2026-12-01', 'percent' => '0.2', 'minimum' => '20'])->assertSessionHasNoErrors();
-        $this->inTenant($admin, function () {
+        $this->post(route('settings.bank-fees.store'), ['currency' => 'EUR', 'valid_from' => $d1, 'percent' => '0.2', 'minimum' => '20'])->assertSessionHasNoErrors();
+        $this->inTenant($admin, function () use ($d0, $d1, $d10) {
             $this->assertSame(2, BankFeeRule::count());
-            $this->assertSame(1000.0, SupplierPayment::feeFor('EUR', 500000, '2026-12-10')['amount'], 'no maximum now');
+            $this->assertSame(1000.0, SupplierPayment::feeFor('EUR', 500000, $d10)['amount'], 'no maximum now');
         });
         $this->get(route('settings.bank-fees'))->assertOk()->assertSee('PAŞA Bank')->assertSee('gələcək');
 
         // deleting brings the earlier rule back
         $rule = $this->inTenant($admin, fn () => BankFeeRule::whereNull('bank_name')->first());
         $this->delete(route('settings.bank-fees.destroy', $rule))->assertSessionHasNoErrors();
-        $this->inTenant($admin, fn () => $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, '2026-12-10')['amount']));
+        $this->inTenant($admin, fn () => $this->assertSame(125.0, SupplierPayment::feeFor('EUR', 50000, $d10)['amount']));
     }
 
     public function test_a_payment_takes_the_rule_of_its_bank_and_date(): void

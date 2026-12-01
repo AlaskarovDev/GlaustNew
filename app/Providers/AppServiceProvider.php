@@ -57,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
             'invoice_adjustment' => \App\Models\InvoiceAdjustment::class,
             'pl_adjustment' => \App\Models\PlAdjustment::class,
             'balance_entry' => \App\Models\BalanceEntry::class,
+            'founder_entry' => \App\Models\FounderEntry::class,
         ]);
 
         Password::defaults(fn () => Password::min(8)->letters()->numbers());

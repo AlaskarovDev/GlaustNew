@@ -16,7 +16,7 @@ class CurrencyExchangeController extends Controller
 {
     public function __construct(private CurrencyExchangeService $exchanges) {}
 
-    public function index(): View
+    public function index(?CurrencyExchange $editing = null): View
     {
         $list = CurrencyExchange::with(['fromAccount', 'toAccount', 'creator', 'project', 'deal'])->orderByDesc('exchange_date')->orderByDesc('id')->paginate(25);
         $totals = CurrencyExchange::selectRaw('COUNT(*) as n, COALESCE(SUM(difference_azn), 0) as diff_azn')->first();
@@ -26,6 +26,7 @@ class CurrencyExchangeController extends Controller
             'totals' => $totals,
             'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get(),
             'orphans' => self::orphans()->count(),
+            'editing' => $editing,
         ]);
     }
 
@@ -47,9 +48,8 @@ class CurrencyExchangeController extends Controller
         return back()->with('success', __(':v1 əməliyyat silindi; bank hesablarındakı hərəkətlər də silindi.', ['v1' => $n]));
     }
 
-    public function store(Request $request): RedirectResponse
+    private function validated(Request $request): array
     {
-        $this->authorize('bank.create');
         $request->merge(['amount' => parse_number($request->input('amount')), 'bank_rate' => parse_number($request->input('bank_rate'))]);
         $currencies = Rule::in(config('glaust.currencies'));
         $data = $request->validate([
@@ -77,9 +77,35 @@ class CurrencyExchangeController extends Controller
             }
             $data['project_id'] = $dealProject;
         }
+
+        return $data;
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize('bank.create');
+        $data = $this->validated($request);
         $x = $this->exchanges->execute($data);
 
         return redirect()->route('bank.exchanges.index')->with('success', __(CurrencyExchange::DIRECTIONS[$x->direction]).' icra edildi: '.money($x->amount, $x->currency)
+            .' ↔ '.money($x->counter_amount, $x->counter_currency).__('. CBAR ilə fərq: ').money($x->difference, $x->counter_currency).'.');
+    }
+
+    /** The same form, filled with this conversion. */
+    public function edit(CurrencyExchange $exchange): View
+    {
+        $this->authorize('bank.update');
+
+        return $this->index($exchange);
+    }
+
+    /** The conversion booked again with the corrected figures: its old movements off the accounts, the new ones on. */
+    public function update(Request $request, CurrencyExchange $exchange): RedirectResponse
+    {
+        $this->authorize('bank.update');
+        $x = $this->exchanges->execute($this->validated($request), $exchange);
+
+        return redirect()->route('bank.exchanges.index')->with('success', __('Əməliyyat yeniləndi: ').money($x->amount, $x->currency)
             .' ↔ '.money($x->counter_amount, $x->counter_currency).__('. CBAR ilə fərq: ').money($x->difference, $x->counter_currency).'.');
     }
 

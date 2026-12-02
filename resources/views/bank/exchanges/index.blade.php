@@ -2,6 +2,8 @@
     @php
         $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'currency' => $a->currency, 'balance' => $a->currentBalance()])->values();
         $diffAzn = (float) $totals->diff_azn;
+        $e = $editing;   // a conversion being corrected: the form below is filled with it
+        $val = fn ($k, $d = null) => old($k, $e ? ($e->{$k} instanceof \DateTimeInterface ? $e->{$k}->format('Y-m-d') : $e->{$k}) : $d);
     @endphp
     <x-page-header :title="__('Valyuta alış-satışı')" icon="transfer" :subtitle="__('Bank hesablarımız arasında valyuta alışı və satışı — CBAR kursu və bankın kursu yan-yana saxlanılır')"/>
     @include('bank._tabs')
@@ -14,17 +16,23 @@
         <div class="card p-4" style="--i:2"><div class="text-xs text-muted">{{ __('Hesablanma qaydası') }}</div><div class="text-[12px] text-ink-2 mt-1 leading-relaxed">{{ __('Alışda: bankın tələb etdiyi − CBAR ilə lazım olan · Satışda: CBAR ilə gələcək − bankın verdiyi') }}</div></div>
     </div>
 
-    @can('bank.create')
-        <form method="POST" action="{{ route('bank.exchanges.store') }}" class="card mb-6" x-data="{
-                date: @js(old('exchange_date', today()->toDateString())),
-                dir: @js(old('direction', 'buy')),
-                cur: @js(old('currency', 'USD')),
-                counter: @js(old('counter_currency', 'AZN')),
-                amount: @js((string) old('amount', '')),
-                bankRate: @js((string) old('bank_rate', '')),
+    @can($e ? 'bank.update' : 'bank.create')
+        @if($e)
+            <div class="card p-4 mb-3 border-brand/40 bg-brand-soft/40 text-sm flex flex-wrap items-center justify-between gap-3">
+                <span><x-icon name="pencil" class="size-4 inline text-brand"/> {{ __('Əməliyyatı redaktə edirsiniz') }}: {{ azdate($e->exchange_date) }} · {{ money($e->amount, $e->currency) }} — {{ __('saxlananda köhnə bank hərəkətləri silinib yeniləri yazılacaq.') }}</span>
+                <a href="{{ route('bank.exchanges.index') }}" class="btn btn-ghost btn-sm">{{ __('Ləğv et') }}</a>
+            </div>
+        @endif
+        <form method="POST" action="{{ $e ? route('bank.exchanges.update', $e) : route('bank.exchanges.store') }}" class="card mb-6" x-data="{
+                date: @js($val('exchange_date', today()->toDateString())),
+                dir: @js($val('direction', 'buy')),
+                cur: @js($val('currency', 'USD')),
+                counter: @js($val('counter_currency', 'AZN')),
+                amount: @js($e && old('amount') === null ? (string) (float) $e->amount : (string) old('amount', '')),
+                bankRate: @js($e && old('bank_rate') === null ? (string) (float) $e->bank_rate : (string) old('bank_rate', '')),
                 rate: { cur: null, counter: null }, loading: false, error: '',
                 accounts: @js($accountsData),
-                from: @js((string) old('from_account_id', '')), to: @js((string) old('to_account_id', '')),
+                from: @js((string) $val('from_account_id', '')), to: @js((string) $val('to_account_id', '')),
                 num(v) { return parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')) || 0; },
                 async one(c) { if (c === 'AZN') return 1; const d = await glaustApi('/ajax/rate?currency=' + c + '&date=' + encodeURIComponent(this.date)); if (!d.ok) throw new Error(d.message); return d.rate; },
                 async load() {
@@ -48,7 +56,7 @@
                 },
                 fmt: (v) => glaustFmt.fmt(v, 2), rf: (v) => glaustFmt.fmtRate(v),
              }" x-init="load(); sync(); $watch('date', () => load()); $watch('cur', () => { load(); sync(); }); $watch('counter', () => { load(); sync(); }); $watch('dir', () => sync())">
-            @csrf
+            @csrf @if($e) @method('PUT') @endif
             <header class="px-5 py-4 border-b border-line">
                 <h2 class="text-base font-semibold">{{ __('Yeni əməliyyat') }}</h2>
                 <p class="text-xs text-muted">{{ __('Əvvəlcə tarix — həmin günün CBAR kursu ilə hesablanır, sonra bankın kursunu daxil edirsiniz') }}</p>
@@ -93,16 +101,16 @@
                         </x-field>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
-                        <x-field :label="__('İstinad / bank sənədi №')" name="reference"><input name="reference" value="{{ old('reference') }}" class="input font-mono"></x-field>
-                        <x-field :label="__('Qeyd')" name="notes"><input name="notes" value="{{ old('notes') }}" class="input"></x-field>
+                        <x-field :label="__('İstinad / bank sənədi №')" name="reference"><input name="reference" value="{{ $val('reference') }}" class="input font-mono"></x-field>
+                        <x-field :label="__('Qeyd')" name="notes"><input name="notes" value="{{ $val('notes') }}" class="input"></x-field>
                     </div>
                     {{-- optional: which project / Trade the money is for (its CBAR difference then counts in that Trade's profit) --}}
                     <div class="grid sm:grid-cols-2 gap-4">
                         <x-combobox name="project_id" :label="__('Layihə (istəyə bağlı)')" :url="route('ajax.lookup', 'projects')" :placeholder="__('Layihə seçin')"
-                                    :value="old('project_id')" :display="old('project_id') ? \App\Models\Project::find(old('project_id'))?->name : null"/>
+                                    :value="$val('project_id')" :display="$val('project_id') ? \App\Models\Project::find($val('project_id'))?->name : null"/>
                         <x-combobox name="deal_id" :label="__('Trade (istəyə bağlı)')" :url="route('ajax.lookup', 'deals')" :placeholder="__('Trade seçin')"
-                                    depends="project_id" depends-param="project_id" :value="old('deal_id')"
-                                    :display="old('deal_id') ? \App\Models\Deal::find(old('deal_id'))?->code : null"
+                                    depends="project_id" depends-param="project_id" :value="$val('deal_id')"
+                                    :display="$val('deal_id') ? \App\Models\Deal::find($val('deal_id'))?->code : null"
                                     :hint="__('Trade seçsəniz layihə avtomatik dolur; bu mübadilənin CBAR fərqi həmin Trade-in mənfəətinə düşür.')"/>
                     </div>
                 </div>
@@ -134,7 +142,7 @@
                         <div class="flex justify-between gap-3 text-xs" x-show="diff() !== null && counter !== 'AZN'"><dt class="text-muted">{{ __('AZN ilə') }}</dt><dd class="font-mono" x-text="rate.counter ? fmt(Math.abs(diff() * rate.counter)) + ' ₼' : ''"></dd></div>
                     </dl>
                     <div class="px-4 pb-4">
-                        <button class="btn btn-primary w-full" :disabled="!bankAmount() || !from || !to || cur === counter"><x-icon name="check" class="size-4"/> {{ __('Əməliyyatı icra et') }}</button>
+                        <button class="btn btn-primary w-full" :disabled="!bankAmount() || !from || !to || cur === counter"><x-icon name="check" class="size-4"/> {{ $e ? __('Dəyişikliyi saxla') : __('Əməliyyatı icra et') }}</button>
                     </div>
                     {{-- the chosen Trade's currency needs: what it still has to pay, bought for it, and after this exchange --}}
                     <div class="border-t border-line px-4 py-3 text-sm" x-data="{
@@ -154,7 +162,7 @@
                             },
                             after(r) { const have = Math.max(0, r.available) + this.change(r); return { need: Math.max(0, r.due - Math.max(0, have)), extra: r.acquired + Math.max(0, this.change(r)) > 0 ? Math.max(0, have - r.due) : 0 }; },
                             f: (v) => glaustFmt.fmt(v, 2),
-                         }" x-init="loadFx(@js((string) old('deal_id', ''))); window.addEventListener('combobox-change', (e) => { if (e.detail.name === 'deal_id') loadFx(e.detail.item?.id); })">
+                         }" x-init="loadFx(@js((string) $val('deal_id', ''))); window.addEventListener('combobox-change', (e) => { if (e.detail.name === 'deal_id') loadFx(e.detail.item?.id); })">
                         <template x-if="fxLoading"><p class="text-xs text-muted">{{ __('Trade-in öhdəlikləri yüklənir…') }}</p></template>
                         <template x-if="fx && !fxLoading">
                             <div class="space-y-2">
@@ -215,9 +223,10 @@
                             <td data-label="{{ __('Fərq') }}" @class(['num', 'text-danger' => $x->difference > 0, 'text-success' => $x->difference < 0])>{{ $x->difference > 0 ? '−' : ($x->difference < 0 ? '+' : '') }}{{ money(abs($x->difference), $x->counter_currency) }}
                                 @if($x->counter_currency !== 'AZN')<div class="text-[11px] text-faint">{{ money(abs($x->difference_azn)) }}</div>@endif</td>
                             <td data-label="{{ __('Hesablar') }}" class="text-xs">{{ $x->fromAccount?->name }} → {{ $x->toAccount?->name }}</td>
-                            <td class="text-right">
+                            <td class="text-right whitespace-nowrap">
+                                @can('bank.update')<a href="{{ route('bank.exchanges.edit', $x) }}" class="btn btn-ghost btn-icon btn-sm inline-flex" aria-label="{{ __('Redaktə et') }}" title="{{ __('Redaktə et') }}"><x-icon name="pencil" class="size-4"/></a>@endcan
                                 @can('bank.delete')
-                                    <form method="POST" action="{{ route('bank.exchanges.destroy', $x) }}" data-confirm="{{ __('Əməliyyat ləğv edilsin? Hər iki bank hərəkəti silinəcək.') }}" data-confirm-action="{{ __('Ləğv et') }}">
+                                    <form method="POST" class="inline" action="{{ route('bank.exchanges.destroy', $x) }}" data-confirm="{{ __('Əməliyyat ləğv edilsin? Hər iki bank hərəkəti silinəcək.') }}" data-confirm-action="{{ __('Ləğv et') }}">
                                         @csrf @method('DELETE')<button class="btn btn-ghost btn-icon btn-sm text-danger" aria-label="{{ __('Ləğv et') }}"><x-icon name="trash" class="size-4"/></button>
                                     </form>
                                 @endcan

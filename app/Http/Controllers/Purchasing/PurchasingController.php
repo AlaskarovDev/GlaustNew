@@ -113,7 +113,7 @@ class PurchasingController extends Controller
         $h = $this->validated($request, [
             'date' => ['required', 'date', 'before_or_equal:today'], 'counterparty_id' => ['required', 'integer', TenantExists::in('counterparties')],
             'warehouse_id' => ['required', 'integer', TenantExists::in('warehouses')], 'deal_id' => ['nullable', 'integer', TenantExists::in('deals')],
-            'purchase_order_id' => ['nullable', 'integer', TenantExists::in('purchase_orders')], 'currency' => ['required', Rule::in(config('glaust.currencies'))],
+            'purchase_order_id' => ['nullable', 'integer', TenantExists::plain('purchase_orders')], 'currency' => ['required', Rule::in(config('glaust.currencies'))],
             'supplier_invoice_no' => ['nullable', 'string', 'max:64'], 'supplier_invoice_date' => ['nullable', 'date'], 'note' => ['nullable', 'string', 'max:2000'],
             'lines.*.weight_kg' => ['nullable', 'numeric', 'min:0'], 'lines.*.purchase_order_line_id' => ['nullable', 'integer'],
         ]);
@@ -172,7 +172,7 @@ class PurchasingController extends Controller
         $request->merge(['costs' => $costs]);
         $d = $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'], 'method' => ['required', Rule::in(array_keys(CostAllocation::METHODS))], 'note' => ['nullable', 'string', 'max:2000'],
-            'receipts' => ['required', 'array', 'min:1'], 'receipts.*' => ['integer', TenantExists::in('purchase_receipts')],
+            'receipts' => ['required', 'array', 'min:1'], 'receipts.*' => ['integer', TenantExists::plain('purchase_receipts')],
             'costs' => ['required', 'array', 'min:1'], 'costs.*.kind' => ['required', Rule::in(array_keys(CostAllocation::KINDS))], 'costs.*.description' => ['nullable', 'string', 'max:255'],
             'costs.*.counterparty_id' => ['nullable', 'integer', TenantExists::in('counterparties')], 'costs.*.amount' => ['required', 'numeric', 'gt:0'],
             'costs.*.currency' => ['required', Rule::in(config('glaust.currencies'))],

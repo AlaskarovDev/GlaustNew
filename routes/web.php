@@ -228,6 +228,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::resource('founders', FounderController::class)->except(['show', 'create']);
     });
 
+    /* Üzləşmə aktları */
+    Route::middleware('can:crm.view')->group(function () {
+        Route::get('/reconciliation', [\App\Http\Controllers\ReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::get('/reconciliation/{counterparty}', [\App\Http\Controllers\ReconciliationController::class, 'show'])->name('reconciliation.show');
+    });
+
     /* Anbar */
     Route::middleware('can:warehouse.view')->prefix('warehouse')->name('warehouse.')->group(function () {
         Route::get('/', [Warehouse\StockController::class, 'index'])->name('stock');

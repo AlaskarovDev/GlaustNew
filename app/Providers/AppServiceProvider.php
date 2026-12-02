@@ -61,6 +61,7 @@ class AppServiceProvider extends ServiceProvider
             'warehouse' => \App\Models\Warehouse::class,
             'product' => \App\Models\Product::class,
             'stock_document' => \App\Models\StockDocument::class,
+            'sale_amount_change' => \App\Models\SaleAmountChange::class,
         ]);
 
         Password::defaults(fn () => Password::min(8)->letters()->numbers());

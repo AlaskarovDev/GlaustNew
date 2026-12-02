@@ -140,10 +140,27 @@ class InvoiceController extends Controller
             return back()->with('error', $this->lockedMessage($invoice));
         }
         $request->merge(['final_amount' => parse_number($request->input('final_amount'))]);
-        $data = $request->validate(['final_amount' => ['required', 'numeric', 'gt:0', 'max:99999999999']], [], ['final_amount' => __('Yekun məbləğ')]);
-        $invoice->update(['final_amount' => round((float) $data['final_amount'], 2), 'final_currency' => \App\Support\Invoices\RubConverter::target($invoice)]);
+        $before = $invoice->final_amount !== null ? round((float) $invoice->final_amount, 2) : null;
+        $changing = $before !== null && abs($before - round((float) $request->input('final_amount'), 2)) >= 0.005;
+        // a figure already billed and now changed: why and from when — the reconciliation act shows it
+        $data = $request->validate([
+            'final_amount' => ['required', 'numeric', 'gt:0', 'max:99999999999'],
+            'change_reason' => [$changing ? 'required' : 'nullable', 'string', 'max:255'],
+            'change_date' => ['nullable', 'date', 'before_or_equal:today'],
+        ], ['change_reason.required' => __('Məbləğ dəyişir — səbəbini yazın.')], ['final_amount' => __('Yekun məbləğ'), 'change_reason' => __('Dəyişmənin səbəbi')]);
+        $after = round((float) $data['final_amount'], 2);
+        DB::transaction(function () use ($invoice, $before, $after, $changing, $data, $request) {
+            $cur = $invoice->final_currency ?: \App\Support\Invoices\RubConverter::target($invoice);
+            if ($changing) {
+                \App\Models\SaleAmountChange::create(['invoice_id' => $invoice->id, 'deal_id' => $invoice->deal_id, 'change_date' => $data['change_date'] ?? today()->toDateString(),
+                    'currency' => $cur, 'total_before' => $before, 'total_after' => $after, 'difference' => round($after - $before, 2),
+                    'reason' => trim($data['change_reason']), 'created_by' => $request->user()->id]);
+            }
+            $invoice->update(['final_amount' => $after, 'final_currency' => $cur]);
+        });
 
-        return back()->with('success', __('Yekun məbləğ yadda saxlandı: :v1.', ['v1' => money($invoice->final_amount, $invoice->final_currency)]));
+        return back()->with('success', __('Yekun məbləğ yadda saxlandı: :v1.', ['v1' => money($invoice->final_amount, $invoice->final_currency)])
+            .($changing ? ' '.__('Dəyişmə üzləşmə aktına yazıldı.') : ''));
     }
 
     public function clearFinal(Invoice $invoice): RedirectResponse

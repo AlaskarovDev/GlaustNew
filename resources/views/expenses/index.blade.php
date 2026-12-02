@@ -28,6 +28,9 @@
             <form method="GET" class="card p-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
                 <x-field :label="__('Başlanğıc')" name="from"><input type="date" name="from" value="{{ $from }}" class="input"></x-field>
                 <x-field :label="__('Son')" name="to"><input type="date" name="to" value="{{ $to }}" class="input"></x-field>
+                <x-field :label="__('Sənəd növü')" name="doc_type">
+                    <select name="doc_type" class="input"><option value="">{{ __('Hamısı') }}</option>@foreach(\App\Models\Expense::DOC_TYPES as $k => $l)<option value="{{ $k }}" @selected(($filters['doc_type'] ?? null) === $k)>{{ __($l) }}</option>@endforeach</select>
+                </x-field>
                 <x-field :label="__('Kateqoriya')" name="category_id">
                     <select name="category_id" class="input"><option value="">{{ __('Hamısı') }}</option>@foreach($categories as $c)<option value="{{ $c->id }}" @selected(($filters['category_id'] ?? null) == $c->id)>{{ $c->name }}</option>@endforeach</select>
                 </x-field>
@@ -100,10 +103,10 @@
             </div>
             @php $max = max(1, (float) $byCategory->max()); $catNames = $categories->keyBy('id'); @endphp
             @forelse($byCategory as $cid => $sum)
-                @php $cat = $catNames[$cid] ?? null; @endphp
-                <a href="{{ route('expenses.index', $q + ['category_id' => $cid ?: null]) }}" class="block group">
+                @php $doc = is_string($cid) && str_starts_with($cid, 'doc:') ? substr($cid, 4) : null; $cat = $doc ? null : ($catNames[$cid] ?? null); @endphp
+                <a href="{{ route('expenses.index', $q + ($doc ? ['doc_type' => $doc] : ['category_id' => $cid ?: null])) }}" class="block group">
                     <div class="flex items-baseline justify-between gap-2 text-sm">
-                        <span class="truncate group-hover:text-brand-ink">{{ $cat?->name ?? __('Kateqoriyasız') }}</span>
+                        <span class="truncate group-hover:text-brand-ink">{{ $doc ? __(\App\Models\Expense::DOC_TYPES[$doc] ?? $doc) : ($cat?->name ?? __('Kateqoriyasız')) }}</span>
                         <span class="font-mono text-xs">{{ money($sum) }}</span>
                     </div>
                     <div class="mt-1 h-1.5 rounded-full bg-surface-2 overflow-hidden"><div class="h-full rounded-full" style="width: {{ round($sum / $max * 100) }}%; background: {{ $cat?->color ?: 'var(--color-brand)' }}"></div></div>

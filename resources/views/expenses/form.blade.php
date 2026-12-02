@@ -33,14 +33,21 @@
             @endif
             <section class="card p-6 space-y-4">
                 <h2 class="text-base font-semibold">{{ __('Sənəd') }}</h2>
-                <div class="grid sm:grid-cols-[minmax(0,1fr)_200px] gap-4">
+                @php $docType = (string) $v('doc_type', 'service_invoice'); @endphp
+                <div class="grid sm:grid-cols-[minmax(0,1fr)_220px] gap-4" x-data="{
+                        type: @js($docType), numbers: @js($nextNumbers), pl: @js(\App\Models\Expense::DOC_PL),
+                        no: @js((string) ($v('doc_number') ?: ($expense->exists ? '' : ($nextNumbers[$docType] ?? '')))), auto: {{ $expense->exists || old('doc_number') ? 'false' : 'true' }},
+                        pick() { if (this.auto) this.no = this.numbers[this.type] ?? ''; const s = document.querySelector('[name=pl_line]'); if (s && !s.dataset.touched) s.value = this.pl[this.type] ?? ''; },
+                     }" x-init="pick()">
                     <x-field :label="__('Sənəd növü')" name="doc_type" required>
-                        <select name="doc_type" class="input @error('doc_type') is-invalid @enderror" required>
-                            <option value="">{{ __('— Sənəd növünü seçin —') }}</option>
-                            @foreach(\App\Models\Expense::DOC_TYPES as $k => $l)<option value="{{ $k }}" @selected($v('doc_type', 'service_invoice') === $k)>{{ __($l) }}</option>@endforeach
+                        <select name="doc_type" x-model="type" @change="pick()" class="input @error('doc_type') is-invalid @enderror" required>
+                            @foreach(\App\Models\Expense::DOC_TYPES as $k => $l)<option value="{{ $k }}">{{ __($l) }}</option>@endforeach
                         </select>
                     </x-field>
-                    <x-field :label="__('Sənəd №')" name="doc_number"><input name="doc_number" value="{{ $v('doc_number') }}" maxlength="64" class="input font-mono" placeholder="{{ __('məs. 000123') }}"></x-field>
+                    <x-field :label="__('Sənəd №')" name="doc_number">
+                        <input name="doc_number" x-model="no" @input="auto = false" maxlength="64" class="input font-mono">
+                        <span class="block text-[11px] text-muted mt-1" x-text="auto ? {{ \Illuminate\Support\Js::from(__('avtomatik — öz nömrənizi də yaza bilərsiniz')) }} : ''"></span>
+                    </x-field>
                 </div>
                 <x-field :label="__('Sənədin faylı (skan, PDF)')" name="files">
                     <input type="file" name="files[]" multiple class="input py-2">
@@ -53,22 +60,17 @@
                 <h2 class="text-base font-semibold">{{ __('Xərc') }}</h2>
                 <div class="grid sm:grid-cols-2 gap-4">
                     <x-field :label="__('Sənəd tarixi')" name="expense_date" required><input type="date" name="expense_date" value="{{ $v('expense_date') }}" class="input @error('expense_date') is-invalid @enderror" required></x-field>
-                    <x-field :label="__('Kateqoriya')" name="category_id">
-                        <select name="category_id" class="input @error('category_id') is-invalid @enderror">
-                            <option value="">{{ __('— Kateqoriyasız —') }}</option>
-                            @foreach($categories as $c)<option value="{{ $c->id }}" @selected((string) $v('category_id') === (string) $c->id)>{{ $c->name }}</option>@endforeach
-                        </select>
-                        <a href="{{ route('expenses.categories') }}" class="text-[11px] text-brand-ink hover:underline">{{ __('+ Kateqoriya əlavə et') }}</a>
-                    </x-field>
-                </div>
+                    {{-- the document type stands for the category; an older expense keeps its own --}}
+                    @if($v('category_id'))<input type="hidden" name="category_id" value="{{ $v('category_id') }}">@endif
                 <x-field :label="__('MZ sətri')" name="pl_line">
-                    <select name="pl_line" class="input @error('pl_line') is-invalid @enderror">
-                        <option value="">{{ __('— Kateqoriyaya görə —') }}</option>
+                    <select name="pl_line" class="input @error('pl_line') is-invalid @enderror" @change="$el.dataset.touched = 1" @if($expense->exists || old('pl_line')) data-touched="1" @endif>
+                        <option value="">{{ $v('category_id') ? __('— Kateqoriyaya görə —') : __('— Sənəd növünə görə —') }}</option>
                         @foreach(\App\Support\Reports\ProfitLossReport::expenseFormLines() as $code => $plLabel)<option value="{{ $code }}" @selected($v('pl_line') === $code)>{{ $plLabel }}</option>@endforeach
                         <option value="none" @selected($v('pl_line') === 'none')>— {{ __('MZ-yə daxil deyil') }}</option>
                     </select>
-                    <span class="block text-[11px] text-muted mt-1">{{ __('Mənfəət və zərər hesabatında bu xərcin düşəcəyi sətir; boş — kateqoriyanın sətri') }}</span>
+                    <span class="block text-[11px] text-muted mt-1">{{ __('Mənfəət və zərər hesabatında bu xərcin düşəcəyi sətir — sənəd növünə görə özü seçilir, dəyişə bilərsiniz') }}</span>
                 </x-field>
+                </div>
                 <x-field :label="__('Təsvir')" name="description" required><input name="description" value="{{ $v('description') }}" maxlength="255" placeholder="{{ __('Məs: Ofis icarəsi, oktyabr') }}" class="input @error('description') is-invalid @enderror" required></x-field>
                 <div class="grid sm:grid-cols-[1fr_140px] gap-4">
                     <x-field :label="__('Məbləğ')" name="amount" required><input name="amount" x-model="amount" inputmode="decimal" class="input font-mono text-right @error('amount') is-invalid @enderror" required></x-field>

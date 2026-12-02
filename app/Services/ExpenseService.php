@@ -28,6 +28,17 @@ class ExpenseService
         }
 
         $rate = $this->rates->tryRate($data['currency'], $data['expense_date']);
+        // a document: numbered by its type when no number is given (or the one shown was taken meanwhile); its type stands for the
+        // category — its MZ line, unless one is chosen
+        if ($type = $data['doc_type'] ?? null) {
+            $no = trim((string) ($data['doc_number'] ?? ''));
+            $taken = $no !== '' && Expense::where('doc_type', $type)->where('doc_number', $no)->whereKeyNot($expense->id ?? 0)->exists()
+                && str_starts_with($no, (Expense::DOC_PREFIX[$type] ?? 'DG').'-');
+            $data['doc_number'] = $no === '' || $taken ? Expense::nextNumber($type, $data['expense_date']) : $no;
+            if (empty($data['pl_line']) && empty($data['category_id'])) {
+                $data['pl_line'] = Expense::DOC_PL[$type] ?? null;
+            }
+        }
         $values = [
             'doc_type' => $data['doc_type'] ?? $expense->doc_type, 'doc_number' => array_key_exists('doc_number', $data) ? $data['doc_number'] : $expense->doc_number,
             'expense_date' => $data['expense_date'], 'category_id' => $data['category_id'] ?? null, 'pl_line' => $data['pl_line'] ?? null, 'description' => $data['description'],

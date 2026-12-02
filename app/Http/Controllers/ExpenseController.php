@@ -26,7 +26,7 @@ class ExpenseController extends Controller
     public function index(Request $request): View|Response
     {
         $f = $request->validate([
-            'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'category_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'category_id' => ['nullable', 'integer'], 'doc_type' => ['nullable', Rule::in(array_keys(Expense::DOC_TYPES))],
             'status' => ['nullable', Rule::in(array_keys(Expense::STATUSES))], 'method' => ['nullable', Rule::in(array_keys(Expense::METHODS))],
             'q' => ['nullable', 'string', 'max:100'], 'format' => ['nullable', 'in:xlsx,pdf'],
         ]);
@@ -36,6 +36,7 @@ class ExpenseController extends Controller
         $query = fn () => Expense::query()
             ->whereBetween('expense_date', [$from, $to.' 23:59:59'])
             ->when($f['category_id'] ?? null, fn (Builder $q, $c) => $q->where('category_id', $c))
+            ->when($f['doc_type'] ?? null, fn (Builder $q, $t) => $q->where('doc_type', $t))
             ->when($f['status'] ?? null, fn (Builder $q, $s) => $q->where('status', $s))
             ->when($f['method'] ?? null, fn (Builder $q, $m) => $q->where('payment_method', $m))
             ->when($f['q'] ?? null, fn (Builder $q, $t) => $q->where(fn ($w) => $w->where('description', 'like', "%{$t}%")->orWhere('reference', 'like', "%{$t}%")));
@@ -64,7 +65,7 @@ class ExpenseController extends Controller
                 : app(SpreadsheetExporter::class)->download(__('Xərclər'), $cols, $rows, $name.'.xlsx', $filters);
         }
 
-        $all = $query()->get(['id', 'status', 'amount_azn', 'category_id', 'due_date', 'payment_method']);
+        $all = $query()->get(['id', 'status', 'amount_azn', 'category_id', 'doc_type', 'due_date', 'payment_method']);
         $stats = [
             'total' => $all->sum('amount_azn'),
             'paid' => $all->where('status', 'paid')->sum('amount_azn'),
@@ -74,7 +75,8 @@ class ExpenseController extends Controller
             'cash' => $all->where('payment_method', 'cash')->sum('amount_azn'),
         ];
         $categories = Category::where('scope', 'expense')->orderBy('name')->get();
-        $byCategory = $all->groupBy(fn ($e) => $e->category_id ?? 0)->map(fn ($g) => $g->sum('amount_azn'))->sortDesc();
+        // by category, a document without one by its type
+        $byCategory = $all->groupBy(fn ($e) => $e->category_id ?: ($e->doc_type ? 'doc:'.$e->doc_type : 0))->map(fn ($g) => $g->sum('amount_azn'))->sortDesc();
 
         return view('expenses.index', [
             'expenses' => $query()->with(['category', 'counterparty', 'account', 'deal'])->orderByDesc('expense_date')->orderByDesc('id')->paginate(25)->withQueryString(),
@@ -200,6 +202,8 @@ class ExpenseController extends Controller
             'expense' => $expense,
             'categories' => Category::where('scope', 'expense')->orderBy('name')->get(),
             'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get(),
+            // the number each document type would get now — shown as it is picked
+            'nextNumbers' => collect(Expense::DOC_TYPES)->keys()->mapWithKeys(fn ($t) => [$t => Expense::nextNumber($t, $expense->expense_date ?? today())])->all(),
         ]);
     }
 

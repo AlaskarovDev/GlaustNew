@@ -40,6 +40,27 @@ class Expense extends Model
         'other' => 'Digər sənəd',
     ];
 
+    /** Each document type's own numbering: XF-2026-0001 … */
+    public const DOC_PREFIX = ['service_invoice' => 'XF', 'e_invoice' => 'EQF', 'work_act' => 'AKT', 'goods_invoice' => 'AQ', 'transport' => 'DS', 'customs' => 'GB',
+        'insurance' => 'SG', 'rent' => 'İC', 'utility' => 'KM', 'bank' => 'BS', 'receipt' => 'ÇK', 'advance_report' => 'AH', 'travel' => 'EZ', 'payroll' => 'ƏH',
+        'tax' => 'VR', 'internal' => 'DA', 'other' => 'DG'];
+
+    /** The MZ line a document type falls on unless another is chosen (the document stands for the category). */
+    public const DOC_PL = ['service_invoice' => '232', 'e_invoice' => '232', 'work_act' => '232', 'goods_invoice' => '232', 'transport' => '232.1', 'customs' => '232.1',
+        'insurance' => '230.2', 'rent' => '232', 'utility' => '221.11', 'bank' => '221.13', 'receipt' => '232', 'advance_report' => '232', 'travel' => '232',
+        'payroll' => '221.1.2', 'tax' => '232', 'internal' => '232', 'other' => '232'];
+
+    /** The next number of a document type in a year: XF-2026-0007. */
+    public static function nextNumber(string $type, \DateTimeInterface|string|null $date = null): string
+    {
+        $year = $date ? substr($date instanceof \DateTimeInterface ? $date->format('Y') : (string) $date, 0, 4) : now()->format('Y');
+        $prefix = (self::DOC_PREFIX[$type] ?? 'DG').'-'.$year.'-';
+        $max = self::withTrashed()->where('doc_type', $type)->where('doc_number', 'like', $prefix.'%')->pluck('doc_number')
+            ->map(fn ($n) => ctype_digit($t = substr($n, strlen($prefix))) ? (int) $t : 0)->max() ?? 0;
+
+        return $prefix.str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
+    }
+
     /** A document's kind of cost when it is allocated into goods. */
     public const ALLOCATION_KIND = ['transport' => 'freight', 'customs' => 'customs', 'insurance' => 'insurance', 'bank' => 'bank', 'rent' => 'storage'];
 

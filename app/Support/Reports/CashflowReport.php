@@ -355,7 +355,7 @@ class CashflowReport
         foreach ($expenses as $e) {
             $date = $e->paid_at ?? $e->expense_date;
             $azn = (float) ($e->amount_azn ?? $e->amount);
-            $why = ['t' => ($e->category?->name ?? __('Xərc')).($e->description ? ' · '.$e->description : '').($e->bank_transaction_id ? '' : ' · '.__('nağd')),
+            $why = ['t' => ($e->doc_type ? $e->docLabel() : ($e->category?->name ?? __('Xərc'))).($e->description ? ' · '.$e->description : '').($e->bank_transaction_id ? '' : ' · '.__('nağd')),
                 'c' => self::calc($e->amount, $e->currency, $e->currency === 'AZN' ? null : $e->cbar_rate)];
             if ($e->category?->name === __(self::TRANSFER_FEES)) {   // a transfer's fee booked on its own (not of a seller / logistics payment)
                 $this->add($this->out, 'transfer-fees', __(self::TRANSFER_FEES), 'fees', $date, $azn, 10, null, $why);
@@ -373,7 +373,10 @@ class CashflowReport
                 [$key, $label, $url] = $party($e->counterparty);
                 $this->add($this->out, $key, $label, 'party', $date, $azn, 1, $url, $why);
             } else {
-                $this->add($this->out, 'cat-'.($e->category_id ?? 0), $e->category?->name ?? __('Digər xərclər'), 'category', $date, $azn, 2, null, $why);
+                // by its category, else by its document type (a document stands for the category)
+                [$key, $label] = $e->category ? ['cat-'.$e->category_id, $e->category->name]
+                    : ($e->doc_type ? ['doc-'.$e->doc_type, __(\App\Models\Expense::DOC_TYPES[$e->doc_type] ?? $e->doc_type)] : ['cat-0', __('Digər xərclər')]);
+                $this->add($this->out, $key, $label, 'category', $date, $azn, 2, null, $why);
             }
         }
         // any other money out (not a seller / logistics payment, not an expense)

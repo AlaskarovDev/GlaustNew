@@ -52,7 +52,7 @@ class PurchasingTest extends TestCase
         $this->inTenant($admin, fn () => $this->assertSame('partial', PurchaseOrder::find($order->id)->status()));
         $r = $this->inTenant($admin, fn () => PurchaseReceipt::with('lines')->firstOrFail());
         [$v1, $v2] = [round(600 * $eur, 2), round(1000 * $eur, 2)];
-        $this->assertSame([$v1 + $v2, 0.0], [(float) $r->goods_azn, (float) $r->extra_azn]);
+        $this->assertSame([round($v1 + $v2, 2), 0.0], [(float) $r->goods_azn, (float) $r->extra_azn]);
         $this->inTenant($admin, fn () => $this->assertSame(60.0, app(StockService::class)->onHand($wh->id, $p1->id, $d1)));
 
         // weight needs every line's weight

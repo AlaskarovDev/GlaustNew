@@ -33,6 +33,7 @@ return [
         'bank' => ['label' => 'Bank əməliyyatları', 'actions' => ['view', 'create', 'update', 'delete', 'export', 'import']],
         'logistics' => ['label' => 'Logistika', 'actions' => ['view', 'create', 'update', 'delete', 'export', 'import']],
         'expenses' => ['label' => 'Xərclər', 'actions' => ['view', 'create', 'update', 'delete', 'export']],
+        'warehouse' => ['label' => 'Anbar', 'actions' => ['view', 'create', 'update', 'delete', 'export']],
         'reports' => ['label' => 'Hesabatlar', 'actions' => ['view', 'export']],
         'currency' => ['label' => 'Valyuta məzənnələri', 'actions' => ['view', 'import']],
         'settings' => ['label' => 'Tənzimləmələr', 'actions' => ['view', 'update']],

@@ -32,6 +32,12 @@ class Navigation
                 ['label' => __('CBAR kursları importu'), 'route' => 'currency.import.index', 'active' => 'currency.import.*', 'icon' => 'upload', 'can' => 'currency.import'],
                 ['label' => __('Məzənnə fərqi'), 'route' => 'fx-difference.index', 'active' => 'fx-difference.*', 'icon' => 'scale', 'can' => 'currency.view'],
             ]],
+            ['label' => __('Anbar'), 'items' => [
+                ['label' => __('Anbar qalıqları'), 'route' => 'warehouse.stock', 'active' => 'warehouse.stock', 'icon' => 'layers', 'can' => 'warehouse.view'],
+                ['label' => __('Anbar sənədləri'), 'route' => 'warehouse.documents.index', 'active' => 'warehouse.documents.*', 'icon' => 'list', 'can' => 'warehouse.view'],
+                ['label' => __('Məhsullar'), 'route' => 'warehouse.products.index', 'active' => 'warehouse.products.*', 'icon' => 'package', 'can' => 'warehouse.view'],
+                ['label' => __('Anbarlar'), 'route' => 'warehouse.warehouses.index', 'active' => 'warehouse.warehouses.*', 'icon' => 'building', 'can' => 'warehouse.view'],
+            ]],
             ['label' => __('Analitika'), 'items' => [
                 ['label' => __('Hesabatlar'), 'route' => 'analytics.show', 'params' => ['report' => array_key_first(config('glaust.analytics'))], 'active' => 'analytics.*|reports.*|profit.*', 'icon' => 'chart', 'can' => 'reports.view',
                     'children' => array_merge(

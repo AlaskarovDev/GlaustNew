@@ -29,6 +29,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesDocumentController;
 use App\Http\Controllers\Settings;
+use App\Http\Controllers\Warehouse;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -225,6 +226,22 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     });
     Route::middleware('can:bank.view')->group(function () {
         Route::resource('founders', FounderController::class)->except(['show', 'create']);
+    });
+
+    /* Anbar */
+    Route::middleware('can:warehouse.view')->prefix('warehouse')->name('warehouse.')->group(function () {
+        Route::get('/', [Warehouse\StockController::class, 'index'])->name('stock');
+        Route::resource('products', Warehouse\ProductController::class);
+        Route::get('/warehouses', [Warehouse\WarehouseController::class, 'index'])->name('warehouses.index');
+        Route::post('/warehouses', [Warehouse\WarehouseController::class, 'store'])->name('warehouses.store');
+        Route::get('/warehouses/{warehouse}/edit', [Warehouse\WarehouseController::class, 'edit'])->name('warehouses.edit');
+        Route::put('/warehouses/{warehouse}', [Warehouse\WarehouseController::class, 'update'])->name('warehouses.update');
+        Route::delete('/warehouses/{warehouse}', [Warehouse\WarehouseController::class, 'destroy'])->name('warehouses.destroy');
+        Route::get('/documents', [Warehouse\StockDocumentController::class, 'index'])->name('documents.index');
+        Route::get('/documents/create', [Warehouse\StockDocumentController::class, 'create'])->name('documents.create');
+        Route::post('/documents', [Warehouse\StockDocumentController::class, 'store'])->name('documents.store');
+        Route::get('/documents/{document}', [Warehouse\StockDocumentController::class, 'show'])->name('documents.show');
+        Route::post('/documents/{document}/cancel', [Warehouse\StockDocumentController::class, 'cancel'])->name('documents.cancel');
     });
 
     Route::middleware('can:bank.view')->prefix('bank')->name('bank.')->group(function () {

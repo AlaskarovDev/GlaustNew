@@ -5,6 +5,16 @@
         <x-slot:actions>
             <a href="{{ route('invoices.export', [$invoice, 'format' => 'xlsx']) }}" class="btn btn-secondary"><x-icon name="sheet" class="size-4 text-success"/> {{ __('Excel') }}</a>
             <a href="{{ route('invoices.export', [$invoice, 'format' => 'pdf']) }}" class="btn btn-secondary"><x-icon name="file-pdf" class="size-4 text-danger"/> PDF</a>
+            @if($invoice->type === 'supplier' && ! $invoice->isManual() && $invoice->items->isNotEmpty())
+                @can('warehouse.create')
+                    @php $received = \App\Models\StockDocument::where('invoice_id', $invoice->id)->whereNull('cancelled_at')->latest('id')->first(); @endphp
+                    @if($received)
+                        <a href="{{ route('warehouse.documents.show', $received) }}" class="btn btn-secondary"><x-icon name="package" class="size-4 text-success"/> {{ __('Anbarda') }}: {{ $received->doc_no }}</a>
+                    @else
+                        <a href="{{ route('warehouse.documents.create', ['type' => 'receipt', 'invoice' => $invoice->id]) }}" class="btn btn-secondary"><x-icon name="package" class="size-4"/> {{ __('Anbara qəbul et') }}</a>
+                    @endif
+                @endcan
+            @endif
         </x-slot:actions>
     </x-page-header>
 

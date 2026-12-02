@@ -7,10 +7,10 @@
         <section class="card overflow-hidden">
             <header class="px-5 py-3 border-b border-line"><h2 class="text-sm font-semibold">{{ __('Xərclər') }}</h2></header>
             <table class="table-g text-[13px]">
-                <thead><tr><th>{{ __('Növ') }}</th><th>{{ __('Təsvir / kimə') }}</th><th class="!text-right">{{ __('Məbləğ') }}</th><th class="!text-right">AZN</th></tr></thead>
+                <thead><tr><th>{{ __('Növ') }}</th><th>{{ __('Sənəd / kimdən') }}</th><th class="!text-right">{{ __('Məbləğ') }}</th><th class="!text-right">AZN</th></tr></thead>
                 <tbody>
                 @foreach($a->costs as $c)
-                    <tr><td>{{ __(\App\Models\CostAllocation::KINDS[$c->kind] ?? $c->kind) }}</td><td class="text-xs">{{ $c->description }}@if($c->counterparty)<div class="text-muted">{{ $c->counterparty->name }}</div>@endif</td>
+                    <tr><td>{{ __(\App\Models\CostAllocation::KINDS[$c->kind] ?? $c->kind) }}</td><td class="text-xs">@if($c->expense)<a href="{{ route('expenses.edit', $c->expense) }}" class="text-brand-ink hover:underline">{{ $c->description }}</a>@else{{ $c->description }}@endif @if($c->counterparty)<div class="text-muted">{{ $c->counterparty->name }}</div>@endif</td>
                         <td class="num">{{ money($c->amount, $c->currency) }}@if($c->currency !== 'AZN')<div class="text-[10px] text-muted">× {{ rate_fmt($c->rate) }} CBAR</div>@endif</td><td class="num font-semibold">{{ money($c->amount_azn) }}</td></tr>
                 @endforeach
                 </tbody>

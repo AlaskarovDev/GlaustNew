@@ -3,11 +3,12 @@
     $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'currency' => $a->currency, 'balance' => $a->currentBalance()])->values();
     $v = fn ($k, $d = null) => old($k, $expense->{$k} instanceof \DateTimeInterface ? $expense->{$k}->format('Y-m-d') : ($expense->{$k} ?? $d));
 @endphp
-<x-layouts.app :title="$editing ? __('Xərci redaktə et') : __('Yeni xərc')">
-    <x-page-header :title="$editing ? __('Xərci redaktə et') : __('Yeni xərc')" icon="receipt" :back="route('expenses.index')"/>
+<x-layouts.app :title="$editing ? __('Xərc sənədini redaktə et') : __('Yeni xərc sənədi')">
+    <x-page-header :title="$editing ? __('Xərc sənədini redaktə et') : __('Yeni xərc sənədi')" icon="receipt" :back="route('expenses.index')"
+        :subtitle="__('Xərc sənədlə yazılır — sənədin məbləği xərcdir. Mal gətirilməsinə aid xərc (daşınma, gömrük…) sonra «Maliyyət dağıtımı» ilə malın mayasına keçirilə bilər.')"/>
     @include('expenses._tabs')
 
-    <form method="POST" action="{{ $editing ? route('expenses.update', $expense) : route('expenses.store') }}" class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start max-w-6xl"
+    <form method="POST" action="{{ $editing ? route('expenses.update', $expense) : route('expenses.store') }}" class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start max-w-6xl" enctype="multipart/form-data"
           x-data="{
             status: @js($v('status', 'paid')),
             method: @js($v('payment_method', 'bank') ?: 'bank'),
@@ -25,10 +26,33 @@
         @csrf @if($editing) @method('PUT') @endif
         @if(! $editing && request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
         <div class="space-y-6 min-w-0">
+            @if($expense->cost_allocation_id)
+                <div class="card p-4 border-brand/40 bg-brand-soft/40 text-sm">{{ __('Bu sənəd malın mayasına keçirilib') }}:
+                    <a href="{{ route('purchasing.allocations.show', $expense->cost_allocation_id) }}" class="font-mono text-brand-ink hover:underline">{{ $expense->allocation?->doc_no }}</a> —
+                    {{ __('MZ-də xərc kimi sayılmır; dəyişmək üçün əvvəlcə dağıtımı ləğv edin.') }}</div>
+            @endif
+            <section class="card p-6 space-y-4">
+                <h2 class="text-base font-semibold">{{ __('Sənəd') }}</h2>
+                <div class="grid sm:grid-cols-[minmax(0,1fr)_200px] gap-4">
+                    <x-field :label="__('Sənəd növü')" name="doc_type" required>
+                        <select name="doc_type" class="input @error('doc_type') is-invalid @enderror" required>
+                            <option value="">{{ __('— Sənəd növünü seçin —') }}</option>
+                            @foreach(\App\Models\Expense::DOC_TYPES as $k => $l)<option value="{{ $k }}" @selected($v('doc_type', 'service_invoice') === $k)>{{ __($l) }}</option>@endforeach
+                        </select>
+                    </x-field>
+                    <x-field :label="__('Sənəd №')" name="doc_number"><input name="doc_number" value="{{ $v('doc_number') }}" maxlength="64" class="input font-mono" placeholder="{{ __('məs. 000123') }}"></x-field>
+                </div>
+                <x-field :label="__('Sənədin faylı (skan, PDF)')" name="files">
+                    <input type="file" name="files[]" multiple class="input py-2">
+                    @if($editing && $expense->attachments->isNotEmpty())
+                        <div class="mt-1 flex flex-wrap gap-2 text-xs">@foreach($expense->attachments as $f)<a href="{{ route('attachments.download', $f) }}" class="inline-flex items-center gap-1 text-brand-ink hover:underline"><x-icon name="paperclip" class="size-3.5"/>{{ $f->original_name }}</a>@endforeach</div>
+                    @endif
+                </x-field>
+            </section>
             <section class="card p-6 space-y-4">
                 <h2 class="text-base font-semibold">{{ __('Xərc') }}</h2>
                 <div class="grid sm:grid-cols-2 gap-4">
-                    <x-field :label="__('Tarix')" name="expense_date" required><input type="date" name="expense_date" value="{{ $v('expense_date') }}" class="input @error('expense_date') is-invalid @enderror" required></x-field>
+                    <x-field :label="__('Sənəd tarixi')" name="expense_date" required><input type="date" name="expense_date" value="{{ $v('expense_date') }}" class="input @error('expense_date') is-invalid @enderror" required></x-field>
                     <x-field :label="__('Kateqoriya')" name="category_id">
                         <select name="category_id" class="input @error('category_id') is-invalid @enderror">
                             <option value="">{{ __('— Kateqoriyasız —') }}</option>

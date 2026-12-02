@@ -20,6 +20,11 @@ class CostAllocationCost extends Model
         return $this->belongsTo(Counterparty::class)->withTrashed();
     }
 
+    public function expense(): BelongsTo
+    {
+        return $this->belongsTo(Expense::class)->withTrashed();
+    }
+
     public function allocation(): BelongsTo
     {
         return $this->belongsTo(CostAllocation::class, 'cost_allocation_id');

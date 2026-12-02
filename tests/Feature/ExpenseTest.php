@@ -26,7 +26,7 @@ class ExpenseTest extends TestCase
 
     private function base(array $over = []): array
     {
-        return $over + ['expense_date' => today()->subDays(3)->toDateString(), 'description' => 'Ofis icarəsi', 'amount' => '1 200,50', 'currency' => 'AZN'];
+        return $over + ['doc_type' => 'rent', 'doc_number' => 'İC-10', 'expense_date' => today()->subDays(3)->toDateString(), 'description' => 'Ofis icarəsi', 'amount' => '1 200,50', 'currency' => 'AZN'];
     }
 
     public function test_categories_section(): void

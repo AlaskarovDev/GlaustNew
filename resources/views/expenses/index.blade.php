@@ -7,7 +7,7 @@
                 <a href="{{ route('expenses.index', $q + ['format' => 'pdf']) }}" class="btn btn-secondary"><x-icon name="file-pdf" class="size-4 text-danger"/> PDF</a>
             @endcan
             @can('expenses.create')
-                <a href="{{ route('expenses.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Xərc əlavə et') }}</a>
+                <a href="{{ route('expenses.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Xərc sənədi əlavə et') }}</a>
             @endcan
         </x-slot:actions>
     </x-page-header>
@@ -43,7 +43,7 @@
             <section class="card overflow-hidden">
                 @if($expenses->isEmpty())
                     <x-empty icon="receipt" :title="__('Bu dövrdə xərc yoxdur')" :text="__('Xərc əlavə edin və ya başqa dövr seçin.')">
-                        @can('expenses.create')<a href="{{ route('expenses.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Xərc əlavə et') }}</a>@endcan
+                        @can('expenses.create')<a href="{{ route('expenses.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Xərc sənədi əlavə et') }}</a>@endcan
                     </x-empty>
                 @else
                     <div class="overflow-x-auto">
@@ -54,6 +54,7 @@
                                 <tr>
                                     <td data-label="{{ __('Tarix') }}" class="font-mono text-xs whitespace-nowrap">{{ azdate($e->expense_date) }}</td>
                                     <td data-label="{{ __('Xərc') }}" class="max-w-[300px]">
+                                        @if($e->doc_type)<div class="text-[11px] font-medium text-brand-ink">{{ $e->docLabel() }}@if($e->cost_allocation_id) <span class="badge badge-teal ml-1">{{ __('mayaya keçib') }}</span>@endif</div>@endif
                                         <div class="font-medium text-ink line-clamp-2">{{ $e->description }}</div>
                                         <div class="text-[11px] text-muted">{{ $e->counterparty?->name }}@if($e->deal) · <a href="{{ route('deals.show', $e->deal) }}" class="hover:text-brand-ink">{{ $e->deal->code }}</a>@endif</div>
                                     </td>

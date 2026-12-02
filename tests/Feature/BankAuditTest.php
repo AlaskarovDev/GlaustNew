@@ -222,9 +222,9 @@ class BankAuditTest extends TestCase
         $back = route('bank.audits.show', $audit);
         $this->get(route('expenses.create', ['date' => '2025-02-27', 'amount' => 5.10, 'bank_account_id' => $account->id, 'description' => 'Internet banking komissiya', 'back' => $back]))
             ->assertOk()->assertSee('2025-02-27')->assertSee('Internet banking komissiya')->assertSee('name="back"', false);
-        $this->post(route('expenses.store'), ['expense_date' => '2025-02-27', 'category_id' => $cat->id, 'description' => 'x', 'amount' => '5.10', 'currency' => 'AZN',
+        $this->post(route('expenses.store'), ['doc_type' => 'bank', 'expense_date' => '2025-02-27', 'category_id' => $cat->id, 'description' => 'x', 'amount' => '5.10', 'currency' => 'AZN',
             'status' => 'paid', 'payment_method' => 'bank', 'paid_at' => '2025-02-27', 'bank_account_id' => $account->id, 'back' => $back])->assertRedirect($back);
-        $this->post(route('expenses.store'), ['expense_date' => '2025-02-27', 'description' => 'x', 'amount' => '1', 'currency' => 'AZN',
+        $this->post(route('expenses.store'), ['doc_type' => 'bank', 'expense_date' => '2025-02-27', 'description' => 'x', 'amount' => '1', 'currency' => 'AZN',
             'status' => 'paid', 'payment_method' => 'bank', 'paid_at' => '2025-02-27', 'bank_account_id' => $account->id, 'back' => 'https://evil.example/x'])->assertRedirect(route('expenses.index'));
     }
 }

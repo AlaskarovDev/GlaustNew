@@ -74,9 +74,13 @@ class CounterpartyLedger
             $push($pr->date, __('Alış qəbulu').' '.$pr->doc_no, $pr->supplier_invoice_no ? __('faktura').' '.$pr->supplier_invoice_no : '', $pr->currency, 0, (float) $pr->goods_amount,
                 auth()->user()?->can('purchasing.view') ? route('purchasing.receipts.show', $pr) : null);
         }
-        foreach (\App\Models\CostAllocationCost::with('allocation')->where('counterparty_id', $cp->id)->whereHas('allocation', fn ($q) => $q->whereNull('cancelled_at'))->get() as $c) {
-            $push($c->allocation->date, __('Maliyyət dağıtımı').' '.$c->allocation->doc_no, __(\App\Models\CostAllocation::KINDS[$c->kind] ?? $c->kind).($c->description ? ' · '.$c->description : ''),
-                $c->currency, 0, (float) $c->amount, auth()->user()?->can('purchasing.view') ? route('purchasing.allocations.show', $c->allocation) : null);
+        // an expense entered as its document (Alınan xidmət fakturası, akt, e-qaimə…) is our debt to whom it is from; its payment clears it
+        foreach (\App\Models\Expense::whereNotNull('doc_type')->where('counterparty_id', $cp->id)->get() as $e) {
+            $push($e->expense_date, $e->docLabel(), (string) $e->description, $e->currency, 0, (float) $e->amount,
+                auth()->user()?->can('expenses.update') ? route('expenses.edit', $e) : null);
+            if ($e->status === 'paid' && ! $e->bank_transaction_id) {   // paid in cash: no bank movement to clear it
+                $push($e->paid_at ?? $e->expense_date, __('Nağd ödəniş'), $e->docLabel(), $e->currency, (float) $e->amount, 0);
+            }
         }
 
         $supplierPayments = SupplierPayment::with('deal')->where('counterparty_id', $cp->id)->get();

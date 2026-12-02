@@ -46,6 +46,7 @@ class ExpenseController extends Controller
             $cols = [
                 Column::make(__('Tarix'), 'expense_date', 'date'),
                 Column::make(__('Kateqoriya'), fn ($e) => $e->category?->name ?? '—'),
+                Column::make(__('Sənəd'), fn ($e) => $e->doc_type ? $e->docLabel() : null),
                 Column::make(__('Təsvir'), 'description'),
                 Column::make(__('Kimə'), fn ($e) => $e->counterparty?->name),
                 Column::make(__('Məbləğ'), 'amount', 'money'),
@@ -103,6 +104,7 @@ class ExpenseController extends Controller
     {
         $this->authorize('expenses.create');
         $expense = $this->expenses->save(new Expense, $this->validated($request));
+        $this->attachFiles($request, $expense);
 
         $back = (string) $request->input('back');
         $back = str_starts_with($back, url('/').'/') ? $back : null;   // only back into the app
@@ -126,7 +128,11 @@ class ExpenseController extends Controller
     public function update(Request $request, Expense $expense): RedirectResponse
     {
         $this->authorize('expenses.update');
+        if ($locked = $this->allocatedMessage($expense)) {
+            return back()->with('error', $locked);
+        }
         $this->expenses->save($expense, $this->validated($request));
+        $this->attachFiles($request, $expense);
 
         return redirect()->route('expenses.index')->with('success', __('Xərc yeniləndi.'));
     }
@@ -134,6 +140,9 @@ class ExpenseController extends Controller
     public function destroy(Expense $expense): RedirectResponse
     {
         $this->authorize('expenses.delete');
+        if ($locked = $this->allocatedMessage($expense)) {
+            return back()->with('error', $locked);
+        }
         $this->expenses->delete($expense);
 
         return back()->with('success', __('Xərc silindi').($expense->payment_method === 'bank' ? __('; bank hesabından silinmə də ləğv edildi') : '').'.');
@@ -194,11 +203,31 @@ class ExpenseController extends Controller
         ]);
     }
 
+    /** A document taken into goods' cost is fixed until its cost allocation is cancelled. */
+    private function allocatedMessage(Expense $expense): ?string
+    {
+        return $expense->cost_allocation_id ? __('Bu sənəd maliyyət dağıtımına daxildir (:n) — əvvəlcə dağıtımı ləğv edin.', ['n' => $expense->allocation?->doc_no]) : null;
+    }
+
+    /** The document's scans / PDFs, kept with it. */
+    private function attachFiles(Request $request, Expense $expense): void
+    {
+        foreach ((array) $request->file('files', []) as $file) {
+            $path = $file->storeAs('attachments/'.tenant()->id.'/'.now()->format('Y/m'), \Illuminate\Support\Str::uuid().'.'.$file->extension(), 'local');
+            $expense->attachments()->create(['original_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'path' => $path,
+                'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'uploaded_by' => $request->user()->id]);
+        }
+    }
+
     private function validated(Request $request): array
     {
         $request->merge(['amount' => parse_number($request->input('amount'))]);
 
         return $request->validate([
+            'doc_type' => ['required', Rule::in(array_keys(Expense::DOC_TYPES))],
+            'doc_number' => ['nullable', 'string', 'max:64'],
+            'files' => ['nullable', 'array', 'max:10'],
+            'files.*' => ['file', 'max:'.config('glaust.upload.max_kb'), 'mimes:'.config('glaust.upload.mimes')],
             'expense_date' => ['required', 'date'],
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('company_id', tenant()->id)->where('scope', 'expense')],
             'pl_line' => ['nullable', Rule::in([...array_keys(\App\Support\Reports\ProfitLossReport::expenseLines()), \App\Support\Reports\ProfitLossReport::NONE, \App\Support\Reports\ProfitLossReport::ASSET])],
@@ -216,6 +245,6 @@ class ExpenseController extends Controller
             'reference' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], ['bank_account_id.required_if' => __('Hesabdan köçürmə üçün bank hesabını seçin.'), 'paid_at.required_if' => __('Ödəniş tarixini seçin.'), 'payment_method.required_if' => __('Ödəniş üsulunu seçin.')],
-            ['expense_date' => __('Tarix'), 'category_id' => __('Kateqoriya'), 'description' => __('Təsvir'), 'amount' => __('Məbləğ'), 'paid_at' => __('Ödəniş tarixi'), 'bank_account_id' => __('Bank hesabı')]);
+            ['doc_type' => __('Sənəd növü'), 'expense_date' => __('Tarix'), 'category_id' => __('Kateqoriya'), 'description' => __('Təsvir'), 'amount' => __('Məbləğ'), 'paid_at' => __('Ödəniş tarixi'), 'bank_account_id' => __('Bank hesabı')]);
     }
 }

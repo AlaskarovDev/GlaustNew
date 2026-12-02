@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Satınalma: orders, receipts (the goods into a warehouse through a stock document, at price × CBAR of the day) and cost
- * allocations — each cost at CBAR of the allocation's day, spread over the chosen receipts' lines by value (AZN), quantity,
+ * allocations — expense documents taken into the goods' cost at their AZN figure, spread over the chosen receipts' lines by value (AZN), quantity,
  * weight or equally; a line's cost = (its goods in AZN + its share) / its quantity, written to its stock movement too, so the
  * warehouse's average follows. Cancelling takes it all back.
  */
@@ -107,12 +107,29 @@ class PurchasingService
     }
 
     /**
+     * The costs are expense documents (Alınan xidmət fakturası, daşınma, gömrük…): each is taken into the goods' cost at its own
+     * AZN figure and leaves the MZ while the allocation stands.
+     *
      * @param  array{date: string, method: string, note?: ?string}  $h
      * @param  list<int>  $receiptIds
-     * @param  list<array{kind: string, description?: ?string, counterparty_id?: ?int, amount: mixed, currency: string}>  $costs
+     * @param  list<int>  $expenseIds
      */
-    public function allocate(array $h, array $receiptIds, array $costs, ?int $userId): CostAllocation
+    public function allocate(array $h, array $receiptIds, array $expenseIds, ?int $userId): CostAllocation
     {
+        $expenses = \App\Models\Expense::whereIn('id', $expenseIds)->get();
+        if ($expenses->isEmpty()) {
+            throw ValidationException::withMessages(['expenses' => __('Ən azı bir xərc sənədi seçin.')]);
+        }
+        if ($taken = $expenses->first(fn ($e) => $e->cost_allocation_id)) {
+            throw ValidationException::withMessages(['expenses' => __(':d artıq başqa dağıtımdadır.', ['d' => $taken->docLabel()])]);
+        }
+        if ($noRate = $expenses->first(fn ($e) => $e->amount_azn === null)) {
+            throw ValidationException::withMessages(['expenses' => __(':d: CBAR kursu olmadığından AZN dəyəri yoxdur.', ['d' => $noRate->docLabel()])]);
+        }
+        $costs = $expenses->map(fn ($e) => ['kind' => \App\Models\Expense::ALLOCATION_KIND[$e->doc_type] ?? 'other', 'expense_id' => $e->id,
+            'description' => mb_substr($e->docLabel().' · '.$e->description, 0, 255), 'counterparty_id' => $e->counterparty_id,
+            'amount' => (float) $e->amount, 'currency' => $e->currency, 'rate' => (float) $e->cbar_rate ?: 1.0, 'amount_azn' => (float) $e->amount_azn])->all();
+
         $receipts = PurchaseReceipt::with('lines')->whereIn('id', $receiptIds)->whereNull('cancelled_at')->get();
         if ($receipts->isEmpty()) {
             throw ValidationException::withMessages(['receipts' => __('Ən azı bir alış qəbulu seçin.')]);
@@ -126,22 +143,7 @@ class PurchasingService
         if (array_sum($base) <= 0) {
             throw ValidationException::withMessages(['method' => __('Bölmə əsası sıfırdır — başqa üsul seçin.')]);
         }
-        $rows = [];
-        foreach (array_values($costs) as $i => $c) {
-            $amount = round((float) $c['amount'], 2);
-            if ($amount <= 0) {
-                throw ValidationException::withMessages(["costs.$i.amount" => __(':n-ci xərc: məbləğ 0-dan böyük olmalıdır.', ['n' => $i + 1])]);
-            }
-            try {
-                $rate = $c['currency'] === 'AZN' ? 1.0 : $this->rates->rate($c['currency'], $h['date']);
-            } catch (RateUnavailable $e) {
-                throw ValidationException::withMessages(['date' => $e->getMessage()]);
-            }
-            $rows[] = $c + ['amount' => $amount, 'rate' => $rate, 'amount_azn' => round($amount * $rate, 2)];
-        }
-        if (! $rows) {
-            throw ValidationException::withMessages(['costs' => __('Ən azı bir xərc yazın.')]);
-        }
+        $rows = $costs;
         $total = round(array_sum(array_column($rows, 'amount_azn')), 2);
         $shares = app(\App\Support\Invoices\LogisticsAllocator::class)->split($base, $total);
 
@@ -149,8 +151,9 @@ class PurchasingService
             $a = CostAllocation::create(['doc_no' => $this->number(CostAllocation::class, 'XD', $h['date']), 'date' => $h['date'], 'method' => $h['method'],
                 'total_azn' => $total, 'note' => $h['note'] ?? null, 'created_by' => $userId]);
             foreach ($rows as $c) {
-                $a->costs()->create(['kind' => $c['kind'], 'description' => $c['description'] ?? null, 'counterparty_id' => $c['counterparty_id'] ?? null,
+                $a->costs()->create(['kind' => $c['kind'], 'expense_id' => $c['expense_id'], 'description' => $c['description'], 'counterparty_id' => $c['counterparty_id'],
                     'amount' => $c['amount'], 'currency' => $c['currency'], 'rate' => $c['rate'], 'amount_azn' => $c['amount_azn']]);
+                \App\Models\Expense::whereKey($c['expense_id'])->update(['cost_allocation_id' => $a->id]);
             }
             foreach ($lines as $l) {
                 $a->lines()->create(['purchase_receipt_line_id' => $l->id, 'base' => round($base[$l->id], 4), 'share_azn' => $shares[$l->id]]);
@@ -170,6 +173,7 @@ class PurchasingService
             foreach ($a->lines()->with('receiptLine')->get() as $l) {
                 $this->addExtra($l->receiptLine, -(float) $l->share_azn);
             }
+            \App\Models\Expense::where('cost_allocation_id', $a->id)->update(['cost_allocation_id' => null]);   // back to the MZ
             $a->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
         });
     }

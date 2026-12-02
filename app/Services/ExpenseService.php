@@ -29,6 +29,7 @@ class ExpenseService
 
         $rate = $this->rates->tryRate($data['currency'], $data['expense_date']);
         $values = [
+            'doc_type' => $data['doc_type'] ?? $expense->doc_type, 'doc_number' => array_key_exists('doc_number', $data) ? $data['doc_number'] : $expense->doc_number,
             'expense_date' => $data['expense_date'], 'category_id' => $data['category_id'] ?? null, 'pl_line' => $data['pl_line'] ?? null, 'description' => $data['description'],
             'amount' => round((float) $data['amount'], 2), 'currency' => $data['currency'],
             'cbar_rate' => $rate, 'amount_azn' => $rate === null ? null : round((float) $data['amount'] * $rate, 2),

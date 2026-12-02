@@ -19,6 +19,30 @@ class Expense extends Model
 
     public const METHODS = ['cash' => 'Nağd', 'bank' => 'Hesabdan köçürmə'];
 
+    /** The document an expense is entered by — its amount is the expense. */
+    public const DOC_TYPES = [
+        'service_invoice' => 'Alınan xidmət fakturası',
+        'e_invoice' => 'Elektron qaimə-faktura (e-qaimə)',
+        'work_act' => 'Görülən iş / xidmət aktı',
+        'goods_invoice' => 'Alış qaiməsi (material, inventar)',
+        'transport' => 'Daşınma sənədi (CMR, konosament, navlun hesabı)',
+        'customs' => 'Gömrük bəyannaməsi (rüsum, yığım)',
+        'insurance' => 'Sığorta polisi / hesabı',
+        'rent' => 'İcarə hesabı',
+        'utility' => 'Kommunal / rabitə hesabı',
+        'bank' => 'Bank sənədi (komissiya, faiz)',
+        'receipt' => 'Kassa çeki / qəbz',
+        'advance_report' => 'Avans hesabatı',
+        'travel' => 'Ezamiyyət sənədi',
+        'payroll' => 'Əmək haqqı cədvəli',
+        'tax' => 'Vergi / dövlət rüsumu bildirişi',
+        'internal' => 'Daxili akt / arayış',
+        'other' => 'Digər sənəd',
+    ];
+
+    /** A document's kind of cost when it is allocated into goods. */
+    public const ALLOCATION_KIND = ['transport' => 'freight', 'customs' => 'customs', 'insurance' => 'insurance', 'bank' => 'bank', 'rent' => 'storage'];
+
     protected $guarded = ['id', 'company_id'];
 
     protected function casts(): array
@@ -54,6 +78,18 @@ class Expense extends Model
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(BankTransaction::class, 'bank_transaction_id');
+    }
+
+    /** The cost allocation that took this expense into goods' cost (then not an expense of the MZ). */
+    public function allocation(): BelongsTo
+    {
+        return $this->belongsTo(CostAllocation::class, 'cost_allocation_id');
+    }
+
+    /** «Alınan xidmət fakturası № 12» */
+    public function docLabel(): string
+    {
+        return $this->doc_type ? __(self::DOC_TYPES[$this->doc_type] ?? $this->doc_type).($this->doc_number ? ' № '.$this->doc_number : '') : ($this->reference ?: __('Xərc'));
     }
 
     public function creator(): BelongsTo

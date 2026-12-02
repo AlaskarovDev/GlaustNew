@@ -158,26 +158,24 @@ class PurchasingController extends Controller
             'receipts' => $receipts->map(fn ($r) => ['id' => $r->id, 'label' => azdate($r->date).' · '.$r->label(), 'lines' => $r->lines->map(fn ($l) => ['id' => $l->id,
                 'product' => $l->product?->label(), 'qty' => (float) $l->qty, 'value' => (float) $l->amount_azn, 'weight' => (float) $l->weight_kg, 'extra' => (float) $l->extra_azn])->values()])->values(),
             'selected' => array_values(array_filter([(string) $request->integer('receipt')])),
-            'counterparties' => Counterparty::orderBy('name')->get(['id', 'name']),
+            // the cost documents not yet in an allocation — Alınan xidmət fakturası, daşınma, gömrük…
+            'expenses' => \App\Models\Expense::with('counterparty')->whereNull('cost_allocation_id')->whereNotNull('amount_azn')
+                ->orderByDesc('expense_date')->orderByDesc('id')->limit(400)->get()
+                ->map(fn ($e) => ['id' => $e->id, 'doc' => $e->docLabel(), 'date' => azdate($e->expense_date), 'party' => $e->counterparty?->name, 'text' => $e->description,
+                    'amount' => money($e->amount, $e->currency), 'azn' => (float) $e->amount_azn])->values(),
+            'pickedExpenses' => array_values(array_filter([(string) $request->integer('expense')])),
         ]);
     }
 
     public function storeAllocation(Request $request): RedirectResponse
     {
         $this->authorize('purchasing.create');
-        $costs = array_values((array) $request->input('costs', []));
-        foreach ($costs as $i => $c) {
-            $costs[$i]['amount'] = isset($c['amount']) && $c['amount'] !== '' ? parse_number($c['amount']) : null;
-        }
-        $request->merge(['costs' => $costs]);
         $d = $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'], 'method' => ['required', Rule::in(array_keys(CostAllocation::METHODS))], 'note' => ['nullable', 'string', 'max:2000'],
             'receipts' => ['required', 'array', 'min:1'], 'receipts.*' => ['integer', TenantExists::plain('purchase_receipts')],
-            'costs' => ['required', 'array', 'min:1'], 'costs.*.kind' => ['required', Rule::in(array_keys(CostAllocation::KINDS))], 'costs.*.description' => ['nullable', 'string', 'max:255'],
-            'costs.*.counterparty_id' => ['nullable', 'integer', TenantExists::in('counterparties')], 'costs.*.amount' => ['required', 'numeric', 'gt:0'],
-            'costs.*.currency' => ['required', Rule::in(config('glaust.currencies'))],
-        ], ['receipts.required' => __('Ən azı bir alış qəbulu seçin.'), 'costs.required' => __('Ən azı bir xərc yazın.')], ['costs.*.amount' => __('Məbləğ')]);
-        $a = $this->svc->allocate($d, array_map('intval', $d['receipts']), $d['costs'], $request->user()->id);
+            'expenses' => ['required', 'array', 'min:1'], 'expenses.*' => ['integer', TenantExists::in('expenses')],
+        ], ['receipts.required' => __('Ən azı bir alış qəbulu seçin.'), 'expenses.required' => __('Ən azı bir xərc sənədi seçin.')]);
+        $a = $this->svc->allocate($d, array_map('intval', $d['receipts']), array_map('intval', $d['expenses']), $request->user()->id);
 
         return redirect()->route('purchasing.allocations.show', $a)->with('success', __('Maliyyət dağıtımı :n: :t mallara bölündü.', ['n' => $a->doc_no, 't' => money($a->total_azn)]));
     }
@@ -185,7 +183,7 @@ class PurchasingController extends Controller
     public function showAllocation(CostAllocation $allocation): View
     {
         $this->authorize('purchasing.view');
-        $allocation->load('costs.counterparty', 'lines.receiptLine.product', 'lines.receiptLine.receipt');
+        $allocation->load('costs.counterparty', 'costs.expense', 'lines.receiptLine.product', 'lines.receiptLine.receipt');
 
         return view('purchasing.allocations.show', ['a' => $allocation]);
     }

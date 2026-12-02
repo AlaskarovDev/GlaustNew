@@ -69,6 +69,16 @@ class CounterpartyLedger
                 $push($adj->adjustment_date, __('Düzəliş').' · '.$inv->number, $adj->reason ?? '', $adj->currency, max(0, -(float) $adj->amount), max(0, (float) $adj->amount));
             }
         }
+        // Satınalma: a receipt of a seller's goods is our debt to it; a cost allocated (freight, customs…) our debt to whom it is paid
+        foreach (\App\Models\PurchaseReceipt::whereNull('cancelled_at')->where('counterparty_id', $cp->id)->get() as $pr) {
+            $push($pr->date, __('Alış qəbulu').' '.$pr->doc_no, $pr->supplier_invoice_no ? __('faktura').' '.$pr->supplier_invoice_no : '', $pr->currency, 0, (float) $pr->goods_amount,
+                auth()->user()?->can('purchasing.view') ? route('purchasing.receipts.show', $pr) : null);
+        }
+        foreach (\App\Models\CostAllocationCost::with('allocation')->where('counterparty_id', $cp->id)->whereHas('allocation', fn ($q) => $q->whereNull('cancelled_at'))->get() as $c) {
+            $push($c->allocation->date, __('Maliyyət dağıtımı').' '.$c->allocation->doc_no, __(\App\Models\CostAllocation::KINDS[$c->kind] ?? $c->kind).($c->description ? ' · '.$c->description : ''),
+                $c->currency, 0, (float) $c->amount, auth()->user()?->can('purchasing.view') ? route('purchasing.allocations.show', $c->allocation) : null);
+        }
+
         $supplierPayments = SupplierPayment::with('deal')->where('counterparty_id', $cp->id)->get();
         foreach ($supplierPayments as $p) {
             $push($p->payment_date, __('Satıcıya ödəniş'), 'Trade '.$p->deal?->code.($p->reference ? ' · '.$p->reference : ''), $p->currency, (float) $p->amount, 0);

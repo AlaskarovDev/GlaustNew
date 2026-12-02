@@ -33,6 +33,11 @@ class Navigation
                 ['label' => __('CBAR kursları importu'), 'route' => 'currency.import.index', 'active' => 'currency.import.*', 'icon' => 'upload', 'can' => 'currency.import'],
                 ['label' => __('Məzənnə fərqi'), 'route' => 'fx-difference.index', 'active' => 'fx-difference.*', 'icon' => 'scale', 'can' => 'currency.view'],
             ]],
+            ['label' => __('Satınalma'), 'items' => [
+                ['label' => __('Satınalma sifarişləri'), 'route' => 'purchasing.orders.index', 'active' => 'purchasing.orders.*', 'icon' => 'send', 'can' => 'purchasing.view'],
+                ['label' => __('Alış qəbulları'), 'route' => 'purchasing.receipts.index', 'active' => 'purchasing.receipts.*', 'icon' => 'inbox', 'can' => 'purchasing.view'],
+                ['label' => __('Maliyyət dağıtımı'), 'route' => 'purchasing.allocations.index', 'active' => 'purchasing.allocations.*', 'icon' => 'pie', 'can' => 'purchasing.view'],
+            ]],
             ['label' => __('Anbar'), 'items' => [
                 ['label' => __('Anbar qalıqları'), 'route' => 'warehouse.stock', 'active' => 'warehouse.stock', 'icon' => 'layers', 'can' => 'warehouse.view'],
                 ['label' => __('Anbar sənədləri'), 'route' => 'warehouse.documents.index', 'active' => 'warehouse.documents.*', 'icon' => 'list', 'can' => 'warehouse.view'],

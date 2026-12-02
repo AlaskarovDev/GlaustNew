@@ -234,6 +234,26 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/reconciliation/{counterparty}', [\App\Http\Controllers\ReconciliationController::class, 'show'])->name('reconciliation.show');
     });
 
+    /* Satınalma */
+    Route::middleware('can:purchasing.view')->prefix('purchasing')->name('purchasing.')->group(function () {
+        $c = \App\Http\Controllers\Purchasing\PurchasingController::class;
+        Route::get('/orders', [$c, 'orders'])->name('orders.index');
+        Route::get('/orders/create', [$c, 'createOrder'])->name('orders.create');
+        Route::post('/orders', [$c, 'storeOrder'])->name('orders.store');
+        Route::get('/orders/{order}', [$c, 'showOrder'])->name('orders.show');
+        Route::post('/orders/{order}/close', [$c, 'closeOrder'])->name('orders.close');
+        Route::get('/receipts', [$c, 'receipts'])->name('receipts.index');
+        Route::get('/receipts/create', [$c, 'createReceipt'])->name('receipts.create');
+        Route::post('/receipts', [$c, 'storeReceipt'])->name('receipts.store');
+        Route::get('/receipts/{receipt}', [$c, 'showReceipt'])->name('receipts.show');
+        Route::post('/receipts/{receipt}/cancel', [$c, 'cancelReceipt'])->name('receipts.cancel');
+        Route::get('/allocations', [$c, 'allocations'])->name('allocations.index');
+        Route::get('/allocations/create', [$c, 'createAllocation'])->name('allocations.create');
+        Route::post('/allocations', [$c, 'storeAllocation'])->name('allocations.store');
+        Route::get('/allocations/{allocation}', [$c, 'showAllocation'])->name('allocations.show');
+        Route::post('/allocations/{allocation}/cancel', [$c, 'cancelAllocation'])->name('allocations.cancel');
+    });
+
     /* Anbar */
     Route::middleware('can:warehouse.view')->prefix('warehouse')->name('warehouse.')->group(function () {
         Route::get('/', [Warehouse\StockController::class, 'index'])->name('stock');

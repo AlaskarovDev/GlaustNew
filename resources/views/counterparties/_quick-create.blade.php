@@ -44,7 +44,7 @@
             </div>
             <div>
                 <label class="field-label" for="qc-voen">{{ __('VÖEN') }}</label>
-                <input id="qc-voen" class="input font-mono" x-model="form.voen" maxlength="10" inputmode="numeric" :class="errors.voen && 'is-invalid'">
+                <input id="qc-voen" class="input font-mono" x-model="form.voen" maxlength="32" :class="errors.voen && 'is-invalid'">
                 <p class="field-error" x-show="errors.voen" x-text="errors.voen?.[0]"></p>
             </div>
             <div>

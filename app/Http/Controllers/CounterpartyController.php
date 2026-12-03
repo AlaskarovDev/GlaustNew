@@ -169,7 +169,7 @@ class CounterpartyController extends Controller
     {
         $request->merge([
             'iban' => Iban::normalize($request->input('iban')),
-            'voen' => preg_replace('/\D/', '', (string) $request->input('voen')) ?: null,
+            'voen' => preg_replace('/[^\p{L}\p{N}\-\/]/u', '', (string) $request->input('voen')) ?: null,
             'swift' => strtoupper(trim((string) $request->input('swift'))) ?: null,
         ]);
 
@@ -178,7 +178,7 @@ class CounterpartyController extends Controller
             'entity_type' => ['required', Rule::in(array_keys(config('glaust.entity_types')))],
             'name' => ['required', 'string', 'max:190'],
             'director_name' => ['nullable', 'string', 'max:120'],
-            'voen' => ['nullable', 'digits:10', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)->ignore($item?->id)],
+            'voen' => ['nullable', 'string', 'max:32', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)->ignore($item?->id)],
             'country' => ['required', 'string', 'max:64'],
             'city' => ['nullable', 'string', 'max:64'],
             'address' => ['nullable', 'string', 'max:255'],

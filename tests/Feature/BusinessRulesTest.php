@@ -114,6 +114,10 @@ class BusinessRulesTest extends TestCase
         $this->actingAs($admin)->post(route('counterparties.store'), ['name' => 'B'] + $data)->assertSessionHasErrors('voen');
         // Same VÖEN in another company is fine.
         $this->actingAs($other)->post(route('counterparties.store'), $data)->assertSessionHasNoErrors();
+        // a foreign tax id of any length (UNP 9 digits, VAT with letters) is accepted
+        $this->actingAs($admin)->post(route('counterparties.store'), ['name' => 'Santa', 'voen' => '200656098'] + $data)->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('counterparties.store'), ['name' => 'GmbH', 'voen' => 'DE 811 128 135'] + $data)->assertSessionHasNoErrors();
+        $this->assertTrue(\App\Models\Counterparty::withoutGlobalScopes()->where('voen', 'DE811128135')->exists());
     }
 
     public function test_bank_transaction_uses_cbar_and_records_exchange_difference(): void

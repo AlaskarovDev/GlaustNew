@@ -177,13 +177,13 @@ class AjaxController extends Controller
         if (! $request->user()->can('crm.create')) {
             return response()->json(['ok' => false, 'message' => __('Kontragent yaratmağa icazəniz yoxdur.')]);
         }
-        $request->merge(['voen' => preg_replace('/\D/', '', (string) $request->input('voen')) ?: null]);
+        $request->merge(['voen' => preg_replace('/[^\p{L}\p{N}\-\/]/u', '', (string) $request->input('voen')) ?: null]);
 
         $validator = Validator::make($request->all(), [
             'type' => ['required', Rule::in(['customer', 'supplier', 'both', 'logistics'])],
             'entity_type' => ['required', Rule::in(['legal', 'individual'])],
             'name' => ['required', 'string', 'max:190'],
-            'voen' => ['nullable', 'digits:10', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)],
+            'voen' => ['nullable', 'string', 'max:32', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:190'],
         ], ['voen.unique' => __('Bu VÖEN ilə kontragent artıq var.')], ['name' => 'Ad', 'voen' => __('VÖEN')]);

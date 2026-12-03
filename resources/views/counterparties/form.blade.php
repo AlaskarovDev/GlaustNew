@@ -33,7 +33,7 @@
 
                 <div class="grid sm:grid-cols-2 gap-4">
                     <x-select name="entity_type" :label="__('Şəxs')" :options="config('glaust.entity_types')" :value="$item->entity_type" required x-model="entity"/>
-                    <x-input name="voen" :label="__('VÖEN')" :value="$item->voen" inputmode="numeric" maxlength="10" :placeholder="__('10 rəqəm')" class="font-mono"
+                    <x-input name="voen" :label="__('VÖEN')" :value="$item->voen" maxlength="32" class="font-mono"
                              :hint="__('Eyni VÖEN ilə ikinci kontragent yaradıla bilməz.')"/>
                     <x-input name="name" :label="__('Hüquqi ad / Ad, soyad')" :value="$item->name" required wrapper="sm:col-span-2" :placeholder="__('Məs: «Xəzər Logistika» MMC')"/>
                     <x-input name="director_name" :label="__('Direktorun adı, soyadı')" :value="$item->director_name" wrapper="sm:col-span-2" :placeholder="__('Məs: Dulinov E. V.')"

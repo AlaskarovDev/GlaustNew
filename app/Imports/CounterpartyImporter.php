@@ -69,7 +69,7 @@ class CounterpartyImporter extends Importer
             'name' => ['required', 'string', 'max:190'],
             'type' => ['required', Rule::in(['customer', 'supplier', 'both', 'logistics'])],
             'entity_type' => ['required', Rule::in(['legal', 'individual'])],
-            'voen' => ['nullable', 'digits:10', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)],
+            'voen' => ['nullable', 'string', 'max:32', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)],
             'email' => ['nullable', 'email'],
             'iban' => ['nullable', new Iban],
             'phone' => ['nullable', 'string', 'max:40'],

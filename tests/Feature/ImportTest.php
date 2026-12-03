@@ -34,7 +34,7 @@ class ImportTest extends TestCase
         $file = $this->sheet([
             ['Şirkət', 'VÖEN', 'Tip', 'E-mail', 'Boş sütun'],
             ['Alfa MMC', '1234567891', 'Müştəri', 'info@alfa.az', null],
-            ['Beta MMC', '12345', 'Təchizatçı', 'beta@beta.az', null],        // bad VÖEN
+            ['Beta MMC', str_repeat('1', 33), 'Təchizatçı', 'beta@beta.az', null],  // bad VÖEN: over 32 characters
             ['Qamma MMC', '', 'hər ikisi', 'yanlış-email', null],             // bad email
             ['Delta MMC', '', 'Satıcı', '', null],
         ]);

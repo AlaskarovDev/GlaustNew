@@ -11,12 +11,14 @@ use App\Models\Counterparty;
 use App\Models\CurrencyExchange;
 use App\Models\Deal;
 use App\Models\Expense;
+use App\Models\FounderEntry;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\BankLedger;
 use App\Services\CurrencyExchangeService;
 use App\Services\DealRemover;
 use App\Services\ExpenseService;
+use App\Services\FounderService;
 use App\Services\LogisticsService;
 use App\Services\NumberGenerator;
 use App\Services\SupplierPaymentService;
@@ -29,7 +31,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Books a company's year from its bank statements, Trades included, through the real services — in one transaction, all
  * or nothing. payload = base64(gzip(json)):
- *   accounts        [{key, name, bank_name, iban?, currency}]               — found by IBAN, else by name; created when missing
+ *   accounts        [{key, name, bank_name, iban?, currency, opening?, opening_date?}] — found by IBAN, else by name; created when missing;
+ *                     the opening balance is also given to an existing account that has neither one nor any movement
  *   categories      {name: [scope, pl_line|null]}                            — created when missing; an existing one without a line gets it
  *   counterparties  [{key, name, type, country?}]                            — found by name; created when missing
  *   contracts       [{key, number, date, party, kind, subject, currency}]    — found by number; created when missing
@@ -38,11 +41,13 @@ use Illuminate\Validation\ValidationException;
  *                     invoice: {number, date, amount}, final: {number?, date, amount, currency},
  *                     receipts: [{date, account, amount, purpose}],
  *                     payments: [{date, account, amount, fee?, fee_account?, fee_bank_rate?, reference}],
- *                     logistics: [{party, number, date, act?, act_date?, amount, pay: {date, account, amount, fee?, fee_account?}}]}]
+ *                     logistics: [{party, number, date, act?, act_date?, currency?, amount, pay: {date, account, amount, fee?, fee_account?}}],
+ *                     open?}]  — a logistics act_date of null: no act yet; open: the Trade stays unfinished; final.amount null: not billed yet
  *   ops             [{type: exchange, date, direction, currency, amount, rate, from, to, trade?, notes?}
- *                    {type: expense, date, account, amount, category, description, pl_line?, trade?}
+ *                    {type: expense, date, account, amount, category, description, pl_line?, doc_type?, trade?}
  *                    {type: transfer, date, from, to, amount, amount_in?, description}
- *                    {type: income, date, account, amount, category, description}]
+ *                    {type: income, date, account, amount, category, description}
+ *                    {type: founder, date, account, direction: in|out, amount, founder, description?}]
  *   expect          {account key: closing balance}                           — compared with the system after booking
  * Everything carries the tag (Trades in their notes, the rest in the reference): a second run is refused, --undo removes it.
  * --dry books, prints the balances against the statements and rolls everything back.
@@ -136,7 +141,10 @@ class TradeBookCommand extends Command
                 throw new \RuntimeException("{$a['name']}: hesab {$acc->currency}, çıxarış {$a['currency']}");
             }
             $acc ??= BankAccount::create(['name' => $a['name'], 'bank_name' => $a['bank_name'], 'iban' => $a['iban'] ?? null, 'currency' => $a['currency'],
-                'opening_balance' => 0, 'opening_date' => $a['opening_date'] ?? null, 'is_active' => true]);
+                'opening_balance' => $a['opening'] ?? 0, 'opening_date' => $a['opening_date'] ?? null, 'is_active' => true]);
+            if (! empty($a['opening']) && abs((float) $acc->opening_balance) < 0.005 && ! BankTransaction::where('bank_account_id', $acc->id)->exists()) {
+                $acc->update(['opening_balance' => $a['opening'], 'opening_date' => $a['opening_date'] ?? null]);
+            }
             $this->acc[$a['key']] = $acc;
         }
         foreach ($data['categories'] ?? [] as $name => [$scope, $line]) {
@@ -169,7 +177,7 @@ class TradeBookCommand extends Command
             $this->deal[$t['key']] = $deal;
             $inv = app(ManualInvoice::class)->create($deal, ['number' => $t['invoice']['number'], 'invoice_date' => $t['invoice']['date'],
                 'currency' => $t['currency'], 'amount' => (float) $t['invoice']['amount']], $userId);
-            $inv->update(['final_amount' => round((float) $t['final']['amount'], 2), 'final_currency' => $t['final']['currency'],
+            $inv->update(['final_amount' => $t['final']['amount'] === null ? null : round((float) $t['final']['amount'], 2), 'final_currency' => $t['final']['currency'],
                 'sale_number' => $t['final']['number'] ?? null, 'sale_date' => $t['final']['date'], 'status' => 'confirmed']);
 
             foreach ($t['receipts'] ?? [] as $r) {
@@ -185,7 +193,8 @@ class TradeBookCommand extends Command
             }
             foreach ($t['logistics'] ?? [] as $l) {
                 $pay = $l['pay'];
-                $part = ['amount' => (float) $pay['amount'], 'currency' => $t['currency'], 'bank_account_id' => $this->acc[$pay['account']]->id, 'payment_date' => $pay['date'],
+                $cur = $l['currency'] ?? $t['currency'];
+                $part = ['amount' => (float) $pay['amount'], 'currency' => $cur, 'bank_account_id' => $this->acc[$pay['account']]->id, 'payment_date' => $pay['date'],
                     'fee_amount' => isset($pay['fee']) ? round((float) $pay['fee'], 2) : 0.0];
                 if (isset($pay['fee_account'])) {
                     $part['fee_account_id'] = $this->acc[$pay['fee_account']]->id;
@@ -193,16 +202,18 @@ class TradeBookCommand extends Command
                 app(LogisticsService::class)->createAct($deal, [
                     'counterparty_id' => $this->party[$l['party']]->id, 'invoice_id' => $inv->id,
                     'logistics_invoice_number' => mb_substr($l['number'], 0, 190), 'logistics_invoice_date' => $l['date'],
-                    'act_number' => $l['act'] ?? null, 'act_date' => $l['act_date'] ?? $l['date'],
-                    'currency' => $t['currency'], 'amount' => (float) $l['amount'], 'payment_plan' => 'invoice',
+                    'act_number' => $l['act'] ?? null, 'act_date' => array_key_exists('act_date', $l) ? $l['act_date'] : $l['date'],
+                    'currency' => $cur, 'amount' => (float) $l['amount'], 'payment_plan' => 'invoice',
                 ], [$part], $pay['date']);
             }
-            $deal->update(['status' => 'completed']);
+            if (empty($t['open'])) {
+                $deal->update(['status' => 'completed']);
+            }
             $this->line("Trade {$deal->code}: {$t['title']}");
         }
 
         $category = fn (string $name, string $scope) => Category::firstOrCreate(['scope' => $scope, 'name' => $name], ['color' => '#64748b']);
-        $done = ['exchange' => 0, 'expense' => 0, 'transfer' => 0, 'income' => 0];
+        $done = ['exchange' => 0, 'expense' => 0, 'transfer' => 0, 'income' => 0, 'founder' => 0];
         foreach ($data['ops'] ?? [] as $op) {
             $deal = isset($op['trade']) ? $this->deal[$op['trade']] : null;
             match ($op['type']) {
@@ -213,17 +224,20 @@ class TradeBookCommand extends Command
                 'expense' => app(ExpenseService::class)->save(new Expense, [
                     'expense_date' => $op['date'], 'category_id' => $category($op['category'], 'expense')->id, 'description' => mb_substr($op['description'], 0, 255),
                     'amount' => round((float) $op['amount'], 2), 'currency' => $this->acc[$op['account']]->currency, 'status' => 'paid', 'payment_method' => 'bank',
-                    'pl_line' => $op['pl_line'] ?? null, 'paid_at' => $op['date'], 'bank_account_id' => $this->acc[$op['account']]->id, 'reference' => $ref(),
+                    'pl_line' => $op['pl_line'] ?? null, 'doc_type' => $op['doc_type'] ?? null, 'paid_at' => $op['date'], 'bank_account_id' => $this->acc[$op['account']]->id, 'reference' => $ref(),
                     'project_id' => $deal?->project_id, 'deal_id' => $deal?->id,
                 ]),
                 'transfer' => $ledger->transfer($this->acc[$op['from']], $this->acc[$op['to']], $op['date'], (float) $op['amount'], (float) ($op['amount_in'] ?? $op['amount']),
                     ['purpose' => mb_substr($op['description'], 0, 255), 'reference' => $ref()]),
                 'income' => $ledger->record($this->acc[$op['account']], ['direction' => 'in', 'transaction_date' => $op['date'], 'amount' => round((float) $op['amount'], 2),
                     'purpose' => mb_substr($op['description'], 0, 255), 'reference' => $ref(), 'category_id' => $category($op['category'], 'income')->id]),
+                'founder' => BankTransaction::whereKey(app(FounderService::class)->save(new FounderEntry, ['entry_date' => $op['date'], 'direction' => $op['direction'],
+                    'founder' => $op['founder'], 'bank_account_id' => $this->acc[$op['account']]->id, 'amount' => (float) $op['amount'], 'description' => $op['description'] ?? null])->bank_transaction_id)
+                    ->update(['reference' => $ref()]),   // the tag, for --undo
             };
             $done[$op['type']]++;
         }
-        $this->line(count($this->deal)." Trade, {$done['exchange']} konvertasiya, {$done['expense']} xərc, {$done['transfer']} köçürmə, {$done['income']} daxilolma.");
+        $this->line(count($this->deal)." Trade, {$done['exchange']} konvertasiya, {$done['expense']} xərc, {$done['transfer']} köçürmə, {$done['income']} daxilolma, {$done['founder']} təsisçi əməliyyatı.");
     }
 
     /** Each account's balance after booking against its statement's closing balance. */
@@ -253,6 +267,7 @@ class TradeBookCommand extends Command
         return DB::transaction(function () use ($tag) {
             $deals = Deal::where('notes', "trade-book:{$tag}")->get();
             $deals->each(fn ($d) => app(DealRemover::class)->deleteDeal($d));
+            FounderEntry::whereIn('bank_transaction_id', BankTransaction::where('reference', 'like', $tag.':%')->pluck('id'))->get()->each(fn ($f) => app(FounderService::class)->delete($f));
             $x = CurrencyExchange::where('reference', 'like', $tag.':%')->get();
             $x->each(fn ($e) => app(CurrencyExchangeService::class)->delete($e));
             $e = Expense::where('reference', 'like', $tag.':%')->get();

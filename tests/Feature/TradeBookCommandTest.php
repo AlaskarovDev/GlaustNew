@@ -84,4 +84,46 @@ class TradeBookCommandTest extends TestCase
             $this->assertSame(0, CurrencyExchange::count());
         });
     }
+
+    public function test_opening_balance_founder_money_rub_logistics_and_an_unfinished_trade(): void
+    {
+        $this->fakeCbar();
+        $admin = $this->makeCompany();
+        $d = today()->subDays(5)->toDateString();
+        $payload = base64_encode(gzencode(json_encode([
+            'accounts' => [
+                ['key' => 'usd', 'name' => 'Bank USD', 'bank_name' => 'Bank A', 'currency' => 'USD', 'opening' => 5000, 'opening_date' => today()->subDays(30)->toDateString()],
+                ['key' => 'rub', 'name' => 'Bank RUB', 'bank_name' => 'Bank A', 'currency' => 'RUB', 'opening' => 900, 'opening_date' => today()->subDays(30)->toDateString()],
+                ['key' => 'azn', 'name' => 'Bank AZN', 'bank_name' => 'Bank A', 'currency' => 'AZN'],
+            ],
+            'counterparties' => [['key' => 'b', 'name' => 'Alıcı LLC', 'type' => 'customer'], ['key' => 's', 'name' => 'Satıcı Ltd', 'type' => 'supplier'], ['key' => 'l', 'name' => 'Daşıyıcı', 'type' => 'logistics']],
+            'project' => ['code' => 'T-1', 'name' => 'Test', 'currency' => 'USD'],
+            'trades' => [['key' => 't', 'title' => 'Açıq Trade', 'date' => $d, 'currency' => 'USD', 'sale_currency' => 'RUB', 'supplier' => 's', 'buyer' => 'b', 'open' => true,
+                'invoice' => ['number' => 'I-1', 'date' => $d, 'amount' => 1000], 'final' => ['date' => $d, 'amount' => null, 'currency' => 'RUB'],
+                'payments' => [['date' => $d, 'account' => 'usd', 'amount' => 1000, 'reference' => 'Swift']],
+                'logistics' => [['party' => 'l', 'number' => 'L-1', 'date' => $d, 'act_date' => null, 'currency' => 'RUB', 'amount' => 300, 'pay' => ['date' => $d, 'account' => 'rub', 'amount' => 300]]]]],
+            'ops' => [
+                ['type' => 'founder', 'date' => $d, 'account' => 'azn', 'direction' => 'in', 'amount' => 200, 'founder' => 'Təsisçi A'],
+                ['type' => 'expense', 'date' => $d, 'account' => 'azn', 'amount' => 50, 'category' => 'Konsaltinq', 'description' => 'Xidmət', 'doc_type' => 'service_invoice'],
+            ],
+            'expect' => ['usd' => 4000, 'rub' => 600, 'azn' => 150],
+        ])));
+        $args = ['company' => (string) $admin->company_id, 'payload' => $payload, '--tag' => 'T1'];
+        $this->artisan('glaust:trade-book', $args + ['--dry' => true])->expectsOutputToContain('Qalıqlar çıxarışlarla eynidir')->assertSuccessful();
+        $this->artisan('glaust:trade-book', $args)->expectsOutputToContain('Yazıldı.')->assertSuccessful();
+        $this->inTenant($admin, function () {
+            $deal = Deal::with('invoices', 'logisticsActs')->firstOrFail();
+            $this->assertNotSame('completed', $deal->status);
+            $this->assertNull($deal->invoices->first()->final_amount);
+            $this->assertSame(['RUB', null], [$deal->logisticsActs->first()->currency, $deal->logisticsActs->first()->act_date]);
+            $this->assertSame(1, \App\Models\FounderEntry::count());
+            $this->assertNotNull(Expense::where('doc_type', 'service_invoice')->firstOrFail()->doc_number);
+        });
+        $this->artisan('glaust:trade-book', ['company' => $args['company'], '--tag' => 'T1', '--undo' => true])->assertSuccessful();
+        $this->inTenant($admin, function () {
+            $this->assertSame([0, 0, 0], [\App\Models\FounderEntry::count(), BankTransaction::count(), Deal::count()]);
+        });
+        // booked again after an undo: the opening balance is not added twice
+        $this->artisan('glaust:trade-book', $args)->expectsOutputToContain('✓ Bank A · Bank USD: sistem 4 000.00 / çıxarış 4 000.00')->assertSuccessful();
+    }
 }

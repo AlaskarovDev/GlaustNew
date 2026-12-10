@@ -52,24 +52,37 @@
         && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
     $ovrFailed = collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'parsed.'));
     $typedCount = $invoice->items->sum(fn ($it) => count($it->overrides ?? []));
+    // how every figure was obtained, for the panel opened by a click on it
+    $explain = [];
+    foreach ($invoice->items as $it) {
+        foreach (array_merge(['total'], array_keys(array_filter($liveCols))) as $k) {
+            if ($x = \App\Support\Invoices\CellExplainer::explain($it, $k)) {
+                $explain[$it->id.'-'.$k] = $x;
+            }
+        }
+    }
+    $edit4 = fn ($v) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, 4, ',', ''), '0'), ',');
 @endphp
 
 @if(! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update') && $invoice->status !== 'cancelled')
     @include('invoices._items_edit')
 @endif
 @if($canOverride)
-<form method="POST" action="{{ route('invoices.items.overrides', $invoice) }}" x-data="{ ovr: {{ $ovrFailed ? 'true' : 'false' }} }">
+{{-- untouched prefilled cells are not sent: they stay on the formula --}}
+<form method="POST" action="{{ route('invoices.items.overrides', $invoice) }}" x-data="{ ovr: {{ $ovrFailed ? 'true' : 'false' }} }"
+      @submit="$el.querySelectorAll('input[data-orig]').forEach(i => { if (i.value.trim() === i.dataset.orig) i.disabled = true })">
     @csrf @method('PATCH')
     <div class="flex flex-wrap items-center justify-end gap-2 mb-3">
         @if($typedCount)<span class="text-xs text-muted mr-auto"><span class="inline-block size-2 rounded-full bg-saffron align-middle"></span> {{ __(':n xana əl ilə yazılıb — düstur əvəzinə o rəqəm götürülür.', ['n' => $typedCount]) }}</span>@endif
         <button type="button" class="btn btn-secondary btn-sm" x-show="!ovr" @click="ovr = true"><x-icon name="pencil" class="size-3.5"/> {{ __('Hesablanan sütunları redaktə et') }}</button>
-        <template x-if="ovr"><span class="text-xs text-muted">{{ __('Boş buraxılan xana düsturla hesablanır; sonrakı sütunlar yazdığınız rəqəmdən hesablanır.') }}</span></template>
+        <template x-if="ovr"><span class="text-xs text-muted">{{ __('Xanalarda cari rəqəm yazılıb — yalnız dəyişdirdiyiniz xana əl ilə yazılmış sayılır; sonrakı sütunlar ondan hesablanır. Əl ilə yazılmış xananı silsəniz, düstura qayıdır.') }}</span></template>
         <button type="button" class="btn btn-ghost btn-sm" x-show="ovr" x-cloak @click="ovr = false">{{ __('Ləğv et') }}</button>
         <button class="btn btn-primary btn-sm" x-show="ovr" x-cloak><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button>
     </div>
     @if($ovrFailed)<p class="field-error mb-2">{{ collect($errors->getMessages())->filter(fn ($v, $k) => str_starts_with($k, 'parsed.'))->flatten()->first() }}</p>@endif
 @endif
-<section class="card overflow-hidden mb-6">
+<section class="card overflow-hidden mb-6" x-data="{ ex: null, explain: @js($explain) }" @keydown.escape.window="ex = null">
+    <p class="px-5 py-2 border-b border-line text-[11px] text-muted"><x-icon name="info" class="size-3.5 inline -mt-0.5"/> {{ __('Hər hansı rəqəmin üstünə klikləyin — onun necə hesablandığı (düstur və rəqəmlər) göstəriləcək.') }}</p>
     <div class="overflow-x-auto">
         <table class="table-g text-[13px]">
             <thead lang="en">
@@ -93,17 +106,18 @@
                     <td>{{ $it->uom }}</td>
                     <td class="num">{{ rtrim(rtrim(num($it->unit_price, 4), '0'), ',') }}
                         @if($it->base_unit_price !== null)<div class="text-[11px] text-faint" title="{{ __('Satıcının ilkin qiyməti') }}">{{ rtrim(rtrim(num($it->base_unit_price, 4), '0'), ',') }}</div>@endif</td>
-                    <td class="num font-medium text-ink">{{ num($it->total) }}
+                    <td class="num font-medium text-ink cursor-help hover:bg-brand-soft/50" :class="ex === '{{ $it->id }}-total' && 'ring-2 ring-brand ring-inset'" @click="ex = ex === '{{ $it->id }}-total' ? null : '{{ $it->id }}-total'">{{ num($it->total) }}
                         @if($it->base_total !== null)<div class="text-[11px] font-normal text-faint whitespace-nowrap">{{ num($it->base_total) }}@if($it->discount !== null) −{{ num($it->discount) }}@endif @if($it->freight !== null) +{{ num($it->freight) }}@endif</div>@endif</td>
                     @foreach($later as $k => $c)
                         @php $v = ($liveCols[$k] ?? false) ? $cell($it, $k) : ($it->extra[$k] ?? null); @endphp
                         @if($liveCols[$k] ?? false)
                             @php $typed = $it->override($k); @endphp
-                            <td @class(['num font-medium text-ink', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>
+                            <td @class(['num font-medium text-ink cursor-help hover:bg-brand-soft/50', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])
+                                :class="ex === '{{ $it->id }}-{{ $k }}' && 'ring-2 ring-brand ring-inset'" @click="if (!$event.target.closest('input')) ex = ex === '{{ $it->id }}-{{ $k }}' ? null : '{{ $it->id }}-{{ $k }}'">
                                 @if($canOverride)
                                     <span x-show="!ovr">@if($typed !== null)<span class="inline-block size-1.5 rounded-full bg-saffron align-middle mr-1" title="{{ __('Əl ilə yazılıb') }}"></span>@endif{{ $v === null ? '—' : num($v) }}</span>
-                                    <input x-show="ovr" x-cloak name="ovr[{{ $it->id }}][{{ $k }}]" value="{{ old('ovr.'.$it->id.'.'.$k, $typed === null ? '' : rtrim(rtrim(number_format($typed, 4, ',', ''), '0'), ',')) }}"
-                                           placeholder="{{ $v === null ? '' : num($typed === null ? $v : $v) }}" inputmode="decimal" aria-label="{{ $k }}"
+                                    <input x-show="ovr" x-cloak name="ovr[{{ $it->id }}][{{ $k }}]" value="{{ old('ovr.'.$it->id.'.'.$k, $edit4($typed ?? $v)) }}"
+                                           @if($typed === null) data-orig="{{ $edit4($v) }}" @endif inputmode="decimal" aria-label="{{ $k }}"
                                            @class(['input !h-8 font-mono text-right min-w-[110px]', 'is-invalid' => $errors->has('parsed.'.$it->id.'.'.$k)])>
                                 @else
                                     {{ $v === null ? '—' : num($v) }}
@@ -134,6 +148,25 @@
             </tfoot>
         </table>
     </div>
+    {{-- the explanation of the clicked figure --}}
+    <template x-teleport="body">
+        <div x-cloak x-show="ex && explain[ex]" x-transition.opacity class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] w-[min(640px,calc(100vw-2rem))] card !shadow-[var(--shadow-pop)] p-4" role="dialog" aria-live="polite">
+            <template x-if="ex && explain[ex]">
+                <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="font-semibold text-sm" x-text="explain[ex].title"></div>
+                        <button type="button" class="btn btn-ghost btn-sm -mt-1" @click="ex = null" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-4"/></button>
+                    </div>
+                    <template x-for="(l, i) in explain[ex].lines" :key="i"><div class="font-mono text-[13px] leading-relaxed break-words" x-text="l"></div></template>
+                    <div class="flex items-baseline justify-between rounded-lg bg-brand-soft px-3 py-2">
+                        <span class="text-xs text-brand-ink" x-text="explain[ex].typed ? {{ \Illuminate\Support\Js::from(__('Cədvəldəki rəqəm (əl ilə)')) }} : {{ \Illuminate\Support\Js::from(__('Nəticə')) }}"></span>
+                        <span class="font-mono font-semibold" x-text="explain[ex].result"></span>
+                    </div>
+                    <p class="text-[11px] text-muted">E — Quantity, G — Unit Price, H — Total, I — Logistics, J — Unit+Log, K — Commission, L — Unit CCL, M — Total CCL, N — Unit RUR, O — Total RUR, P — {{ __('yuvarlaq') }} Unit RUR, Q — Total RUR</p>
+                </div>
+            </template>
+        </div>
+    </template>
     @if($canOverride)<p class="px-5 py-2 border-t border-line text-[11px] text-muted" x-show="ovr" x-cloak>{{ __('Hazırlanmış sənədlərin sətirləri «Yenilə» ilə yenilənir.') }}</p>@endif
     @if($pending)
         <p class="px-5 py-3 border-t border-line text-xs text-muted">

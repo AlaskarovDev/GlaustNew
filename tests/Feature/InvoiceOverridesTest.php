@@ -73,4 +73,27 @@ class InvoiceOverridesTest extends TestCase
             ->assertSee('Məhsul qiyməti formalaşdırma mərhələsi')->assertSee('Mərhələyə daxil ol')->assertSee(route('invoices.show', $inv))
             ->assertDontSee('UNIT PRICE RUR')->assertDontSee('Satıcının fakturaları')->assertDontSee(route('profit.deal', $inv->deal));
     }
+
+    /** Every figure explains itself: the formula with the line's numbers; the edit fields hold the current figures. */
+    public function test_figures_explain_their_formula_and_edit_fields_hold_the_numbers(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv)->assertSessionHasNoErrors();
+        $this->inTenant($admin, function () use ($inv) {
+            $inv = Invoice::with('items')->findOrFail($inv->id);
+            $it = $inv->items->first();
+            $it->setRelation('invoice', $inv);
+            $n = \App\Support\Invoices\CellExplainer::explain($it, 'unit_price_rur');
+            $this->assertStringStartsWith('N = L × ', $n['lines'][0]);
+            $this->assertNull($n['typed']);
+            $this->assertSame(rtrim(rtrim(number_format($it->unitPriceRub(), 4, ',', ' '), '0'), ','), $n['result']);
+            $this->assertStringContainsString('3,5%', \App\Support\Invoices\CellExplainer::explain($it, 'fee')['lines'][0]);
+            $this->assertStringStartsWith('I = H × ', \App\Support\Invoices\CellExplainer::explain($it, 'logistics')['lines'][0]);
+        });
+
+        $page = $this->get(route('invoices.show', $inv))->assertOk()->assertSee('data-orig', false)->assertSee('Hər hansı rəqəmin üstünə klikləyin');
+        $item = $this->inTenant($admin, fn () => Invoice::with('items')->findOrFail($inv->id)->items->first());
+        $page->assertSee('name="ovr['.$item->id.'][unit_price_rur]" value="', false);
+        $this->assertDoesNotMatchRegularExpression('/name="ovr\['.$item->id.'\]\[unit_price_rur\]" value=""/', $page->getContent(), 'the current figure is written in, not a placeholder');
+    }
 }

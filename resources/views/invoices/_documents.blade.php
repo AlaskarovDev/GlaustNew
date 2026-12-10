@@ -1,6 +1,6 @@
 {{-- The buyer's documents generated from this calculation: proforma (EN), specification (RU), commercial invoice (EN), packing list — all editable. --}}
 @php $docs = $invoice->salesDocuments; @endphp
-<section class="card mb-6 overflow-hidden" id="documents">
+<section class="card mb-6 overflow-hidden" id="documents" x-data>
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
         <div>
             <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-brand"/> {{ __('Alıcı üçün sənədlər') }}</h2>
@@ -14,13 +14,14 @@
     @if($docs->isNotEmpty())
         <div class="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-line">
             @foreach($docs as $d)
-                <div class="p-5 flex items-start gap-4">
+                <div class="p-5 flex items-start gap-4 cursor-pointer hover:bg-surface-2/50 transition-colors" @click="if (!$event.target.closest('a, button')) $dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">
                     <span class="grid place-items-center size-11 shrink-0 rounded-xl {{ $d->isProforma() ? 'bg-brand-soft text-brand-ink' : 'bg-saffron-soft text-saffron' }}"><x-icon name="file-pdf" class="size-5"/></span>
                     <div class="min-w-0 flex-1">
-                        <div class="font-semibold">{{ $d->title() }} <span class="font-mono">{{ $d->number }}</span></div>
+                        <button type="button" class="font-semibold text-left hover:text-brand-ink" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">{{ $d->title() }} <span class="font-mono">{{ $d->number }}</span></button>
                         <div class="text-xs text-muted">{{ $d->label() }} · {{ azdate($d->doc_date) }} · <span class="font-mono text-ink">{{ $d->summary() }}</span></div>
                         <div class="mt-3 flex flex-wrap gap-2">
-                            <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-secondary btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Aç və redaktə et') }}</a>
+                            <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>
+                            <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Redaktə et') }}</a>
                             <a href="{{ route('sales-documents.pdf', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
                         </div>
                     </div>
@@ -30,6 +31,8 @@
     @endif
 
     @php $missing = array_diff(['proforma', 'specification', 'commercial', 'packing'], $docs->pluck('kind')->all()); @endphp
+    @include('partials.doc-preview')
+
     @if($missing)
         <div class="px-5 py-4 {{ $docs->isNotEmpty() ? 'border-t border-line' : '' }} flex flex-wrap items-center gap-3 text-sm">
             @if($invoice->rubReady())

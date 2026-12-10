@@ -103,7 +103,8 @@
 
 
     {{-- Documents for the buyer, generated from each calculated seller invoice --}}
-    <section class="card overflow-hidden mb-6">
+    <section class="card overflow-hidden mb-6" x-data>
+        @include('partials.doc-preview')
         <header class="px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
             <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->salesDocuments->count() }}</span></h2>
             <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}{{ $deal->saleContract?->number ?? __('seçilməyib') }}{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
@@ -115,13 +116,14 @@
                     <tbody>
                     @foreach($deal->salesDocuments as $d)
                         <tr>
-                            <td data-label="{{ __('Sənəd') }}"><a href="{{ route('sales-documents.show', $d) }}" class="font-medium text-ink hover:text-brand-ink">{{ $d->title() }}</a><div class="text-[11px] text-muted">{{ $d->label() }}</div></td>
+                            <td data-label="{{ __('Sənəd') }}"><button type="button" class="font-medium text-ink hover:text-brand-ink text-left" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">{{ $d->title() }}</button><div class="text-[11px] text-muted">{{ $d->label() }}</div></td>
                             <td data-label="{{ __('Nömrə') }}" class="font-mono">{{ $d->number }}</td>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($d->doc_date) }}</td>
                             <td data-label="{{ __('Hesablama') }}">@if($inv = $supplierInvoices->firstWhere('id', $d->source_invoice_id))<a href="{{ route('invoices.show', $inv) }}" class="font-mono text-xs hover:text-brand-ink">{{ $inv->number }}</a>@else — @endif</td>
                             <td data-label="{{ __('Məbləğ') }}" class="num">{{ $d->summary() }}</td>
                             <td class="text-right whitespace-nowrap">
-                                <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Aç') }}</a>
+                                <button type="button" class="btn btn-ghost btn-sm" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>
+                                <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Redaktə et') }}</a>
                                 <a href="{{ route('sales-documents.pdf', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
                             </td>
                         </tr>

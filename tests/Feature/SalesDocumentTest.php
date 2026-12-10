@@ -154,7 +154,9 @@ class SalesDocumentTest extends TestCase
             'number' => $pl->number, 'doc_date' => today()->toDateString(),
             'pallets' => [['title' => 'Pallet №1', 'packing' => '', 'weight' => '900', 'items' => [$item($desc, 800)]]],
         ])->assertSessionHasNoErrors();
-        $this->get(route('deals.show', $inv->deal_id))->assertOk()->assertSee('Packing List');
+        $this->get(route('deals.show', $inv->deal_id))->assertOk()->assertSee('Packing List')->assertSee(__('Yalnız baxış'));
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee(__('Bax'))->assertSee(str_replace('/', '\\/', route('sales-documents.pdf', [$pl, 'inline' => 1])), false);
+        $this->get(route('sales-documents.pdf', [$pl, 'inline' => 1]))->assertOk()->assertHeader('Content-Disposition', 'inline; filename="Packing List '.\Illuminate\Support\Str::slug($pl->number).'.pdf"');
     }
 
     /** Directors from company settings and the buyer's card sign the documents; a later change follows into documents not locked. */

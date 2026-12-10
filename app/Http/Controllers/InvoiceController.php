@@ -324,7 +324,8 @@ class InvoiceController extends Controller
             }
             // the seller's figures again through the terms (none: just the new Totals) — totals, logistics, commission follow
             $terms->apply($invoice->fresh(), $invoice->freight_amount !== null ? (float) $invoice->freight_amount : null,
-                $invoice->discount_percent !== null ? (float) $invoice->discount_percent : null);
+                $invoice->discount_percent !== null ? (float) $invoice->discount_percent : null,
+                $invoice->discount_mode === 'amount' ? (float) $invoice->discount_amount : null);   // an amount stays the amount
             if ($perItem && $invoice->hasLogistics()) {   // the lines' own costs, fewer or more lines now
                 $fresh = $invoice->items()->get();
                 $invoice->update(['logistics_amount' => round((float) $fresh->sum('logistics_original'), 2), 'logistics_total' => round((float) $fresh->sum('logistics'), 2)]);
@@ -350,21 +351,28 @@ class InvoiceController extends Controller
         if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
             return back()->with('error', __('Navlun və endirim yalnız məhsul sətirləri olan satıcı fakturasına tətbiq olunur.'));
         }
+        // the discount: in percent (the old field name too) or as an amount
+        $mode = $request->input('discount_mode') === 'amount' ? 'amount' : 'percent';
+        $raw = $request->input('discount_value', $request->input('discount_percent'));
         $request->merge([
             'freight_amount' => parse_number($request->input('freight_amount')),
-            'discount_percent' => parse_number(str_replace('%', '', (string) $request->input('discount_percent'))),
+            'discount_value' => parse_number(str_replace('%', '', (string) $raw)),
         ]);
         $data = $request->validate([
             'freight_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
-            'discount_percent' => ['nullable', 'numeric', 'min:0', 'lt:100', 'decimal:0,4'],
-        ], [], ['freight_amount' => __('Navlun'), 'discount_percent' => __('Endirim faizi')]);
+            'discount_value' => $mode === 'percent' ? ['nullable', 'numeric', 'min:0', 'lt:100', 'decimal:0,4'] : ['nullable', 'numeric', 'min:0', 'max:999999999', 'decimal:0,2'],
+        ], [], ['freight_amount' => __('Navlun'), 'discount_value' => $mode === 'percent' ? __('Endirim faizi') : __('Endirim məbləği')]);
+        $value = isset($data['discount_value']) ? (float) $data['discount_value'] : null;
 
-        $terms->apply($invoice, isset($data['freight_amount']) ? (float) $data['freight_amount'] : null, isset($data['discount_percent']) ? (float) $data['discount_percent'] : null);
+        $terms->apply($invoice, isset($data['freight_amount']) ? (float) $data['freight_amount'] : null,
+            $mode === 'percent' ? $value : null, $mode === 'amount' ? $value : null);
         $invoice->refresh();
         $this->documentsReady($invoice);
 
         $parts = array_filter([
-            $invoice->discount_percent !== null ? __('endirim :p% = −:a', ['p' => rtrim(rtrim(num($invoice->discount_percent, 4), '0'), ','), 'a' => money($invoice->discount_amount, $invoice->currency)]) : null,
+            $invoice->discount_percent !== null ? ($invoice->discount_mode === 'amount'
+                ? __('endirim −:a (:p%)', ['p' => rtrim(rtrim(num($invoice->discount_percent, 2), '0'), ','), 'a' => money($invoice->discount_amount, $invoice->currency)])
+                : __('endirim :p% = −:a', ['p' => rtrim(rtrim(num($invoice->discount_percent, 4), '0'), ','), 'a' => money($invoice->discount_amount, $invoice->currency)])) : null,
             $invoice->freight_amount !== null ? __('navlun +:a', ['a' => money($invoice->freight_amount, $invoice->currency)]) : null,
         ]);
 

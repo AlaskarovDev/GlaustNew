@@ -88,7 +88,36 @@ class InvoiceTermsTest extends TestCase
             $this->assertSame(547.68, (float) $first->commission);
         });
 
-        $this->post(route('invoices.terms', $inv), ['discount_percent' => '100'])->assertSessionHasErrors('discount_percent');
+        $this->post(route('invoices.terms', $inv), ['discount_percent' => '100'])->assertSessionHasErrors('discount_value');
+    }
+
+    public function test_a_discount_given_as_an_amount_stays_the_amount(): void
+    {
+        [$admin, $inv] = $this->calculated();   // goods 191 922
+
+        $this->post(route('invoices.terms', $inv), ['discount_mode' => 'amount', 'discount_value' => '1 922,00', 'freight_amount' => ''])->assertSessionHasNoErrors();
+        $i = $this->inTenant($admin, fn () => Invoice::with('items')->find($inv->id));
+        $this->assertSame('amount', $i->discount_mode);
+        $this->assertSame(1922.0, (float) $i->discount_amount);
+        $this->assertSame(190000.0, (float) $i->total);
+        $this->assertSame(1922.0, round((float) $i->items->sum('discount'), 2), 'the amount is spread over the lines');
+        $this->assertEqualsWithDelta(1922 / 191922 * 100, (float) $i->discount_percent, 0.0001);
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('−'.money(1922, 'EUR'));
+
+        // the lines change: the discount is still 1 922
+        $rows = $i->items->sortBy('line_no')->values()->map(fn ($it) => ['id' => $it->id, 'description' => $it->description, 'quantity' => (string) (float) $it->quantity,
+            'unit_price' => (string) (float) $it->base_unit_price, 'total' => (string) (float) $it->base_total])->all();
+        $rows[0]['total'] = '16648';
+        $this->put(route('invoices.items.update', $inv), ['rows' => $rows])->assertSessionHasNoErrors();
+        $i = $this->inTenant($admin, fn () => Invoice::find($inv->id));
+        $this->assertSame(1922.0, (float) $i->discount_amount);
+        $this->assertSame(191000.0, (float) $i->total);
+
+        // no more than the goods
+        $this->post(route('invoices.terms', $inv), ['discount_mode' => 'amount', 'discount_value' => '500000'])->assertSessionHasErrors('discount_value');
+        // back to a percent
+        $this->post(route('invoices.terms', $inv), ['discount_mode' => 'percent', 'discount_value' => '10'])->assertSessionHasNoErrors();
+        $this->assertSame('percent', $this->inTenant($admin, fn () => Invoice::find($inv->id))->discount_mode);
     }
 
     public function test_imported_lines_can_be_edited_and_everything_follows(): void

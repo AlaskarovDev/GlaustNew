@@ -735,11 +735,6 @@ Alpine.data('pwaInstall', () => ({
     },
 }));
 
-Alpine.start();
-
-// Flash messages rendered by the server.
-for (const f of pageData('glaust-flash', [])) toast(f.type, f.message);
-
 /* ---------- AI assistant: the chat at the bottom-right corner of every page ---------- */
 Alpine.data('assistant', (cfg) => ({
     open: false, wide: false, loading: false, busy: false, ready: cfg.ready,
@@ -798,3 +793,9 @@ Alpine.data('assistant', (cfg) => ({
         this.busy = false; this.scroll();
     },
 }));
+
+// every Alpine.data above: components registered after start are unknown to the page
+Alpine.start();
+
+// Flash messages rendered by the server.
+for (const f of pageData('glaust-flash', [])) toast(f.type, f.message);

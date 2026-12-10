@@ -6,6 +6,7 @@
     $people = \App\Models\User::forTenant()->whereIn('id', array_column($flow, 'user_id'))->get()->keyBy('id');
     $log = $invoice->approvals()->with('user')->get();
     $blocker = $svc->blocker($invoice, tenant());
+    $lastReject = $log->where('action', 'rejected')->last();
     $stepState = function (int $i) use ($invoice) {
         if ($invoice->approval_status === 'approved') return 'done';
         if ($invoice->approval_status !== 'pending') return 'idle';

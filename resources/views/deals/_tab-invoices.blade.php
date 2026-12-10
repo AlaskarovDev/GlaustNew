@@ -1,9 +1,9 @@
     {{-- Once an invoice exists the import form folds into a button (a second proforma can still come in). --}}
     <section class="card overflow-hidden mb-6" x-data="{ importing: {{ ($supplierInvoices->isEmpty() || session('import_errors') || $errors->has('file')) && ! $errors->has('amount') ? 'true' : 'false' }}, manual: {{ $errors->has('amount') ? 'true' : 'false' }} }">
-        <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
+        <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-brand-soft border-b-2 border-brand/30 border-l-4 border-l-brand">
             <div>
-                <h2 class="text-base font-semibold">{{ __('Satıcının fakturaları') }} <span class="text-muted font-mono font-normal text-sm">{{ $supplierInvoices->count() }}</span></h2>
-                <p class="text-xs text-muted">{{ __('Satıcının bizə proformaları — alış müqaviləsinə (') }}{{ $deal->purchaseContract?->number ?? __('seçilməyib') }}{{ __(') bağlanır') }}</p>
+                <h2 class="text-base font-semibold text-brand-ink flex items-center gap-2"><x-icon name="sheet" class="size-5"/> {{ __('Məhsul qiyməti formalaşdırma mərhələsi') }} <span class="font-mono font-normal text-sm opacity-70">{{ $supplierInvoices->count() }}</span></h2>
+                <p class="text-xs text-ink-2">{{ __('Satıcının fakturası → logistika, komissiya, RUB konvertasiyası → alıcıya satış qiyməti. Alış müqaviləsi:') }} {{ $deal->purchaseContract?->number ?? __('seçilməyib') }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('invoices.template') }}" class="btn btn-secondary btn-sm"><x-icon name="download" class="size-4"/> {{ __('Excel şablonu') }}</a>
@@ -21,7 +21,9 @@
                     <tbody>
                     @foreach($supplierInvoices as $inv)
                         <tr class="group cursor-pointer hover:bg-brand-soft/40" title="{{ __('Fakturanı açmaq üçün klikləyin') }}" @click="if (!$event.target.closest('a, button')) window.location = @js(route('invoices.show', $inv))">
-                            <td data-label="Proforma №"><a href="{{ route('invoices.show', $inv) }}" class="font-mono font-semibold text-brand-ink underline decoration-brand/40 underline-offset-4 group-hover:decoration-brand">{{ $inv->number }}</a>
+                            <td data-label="Proforma №"><span class="inline-flex flex-wrap items-center gap-2">
+                                <a href="{{ route('invoices.show', $inv) }}" class="btn btn-primary btn-sm" title="{{ __('Logistika, komissiya, konvertasiya və qiymət hesablaması — bu mərhələdə nə baş verdiyinə baxın') }}"><x-icon name="arrow-right" class="size-3.5"/> {{ __('Mərhələyə daxil ol') }}</a>
+                                <a href="{{ route('invoices.show', $inv) }}" class="font-mono font-semibold text-brand-ink underline decoration-brand/40 underline-offset-4 group-hover:decoration-brand">{{ $inv->number }}</a></span>
                                 @if($inv->isManual())<span class="badge badge-slate ml-1">{{ __('Fakturasız') }}</span>@endif</td>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($inv->invoice_date) }}</td>
                             <td data-label="{{ __('Sətir') }}" class="num">{{ $inv->isManual() ? '—' : $inv->items_count }}</td>
@@ -99,28 +101,12 @@
     </section>
 
 
-    {{-- Each imported seller invoice's calculation in full, as on its own page (read only; edited there) --}}
-    @foreach($supplierInvoices->reject(fn ($i) => $i->isManual() || ! $i->items_count) as $calcInv)
-        <div x-data="{ open: true }" class="mb-6">
-            <div class="flex flex-wrap items-center gap-3 mb-3">
-                <button type="button" class="flex items-center gap-2 text-sm font-semibold text-ink-2 hover:text-brand-ink" @click="open = !open" :aria-expanded="open">
-                    <x-icon name="chevron-down" class="size-4 transition-transform" ::class="!open && '-rotate-90'"/>
-                    {{ __('Məhsul qiyməti formalaşdırma mərhələsi') }} · <span class="font-mono">{{ $calcInv->number }}</span>
-                    <span class="font-normal text-muted">{{ $calcInv->counterparty?->name }}</span>
-                </button>
-                <a href="{{ route('invoices.show', $calcInv) }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Fakturada redaktə et') }} <x-icon name="arrow-right" class="size-3.5"/></a>
-            </div>
-            <div x-show="open" x-collapse>
-                @include('invoices._lines', ['invoice' => $calcInv, 'readonly' => true])
-            </div>
-        </div>
-    @endforeach
 
     {{-- Documents for the buyer, generated from each calculated seller invoice --}}
     <section class="card overflow-hidden mb-6">
-        <header class="px-5 py-4 border-b border-line">
-            <h2 class="text-base font-semibold">{{ __('Alıcı üçün sənədlər') }} <span class="text-muted font-mono font-normal text-sm">{{ $deal->salesDocuments->count() }}</span></h2>
-            <p class="text-xs text-muted">{{ __('Proforma faktura (EN) və spesifikasiya (RU) — satış müqaviləsinə (') }}{{ $deal->saleContract?->number ?? __('seçilməyib') }}{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
+        <header class="px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
+            <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->salesDocuments->count() }}</span></h2>
+            <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}{{ $deal->saleContract?->number ?? __('seçilməyib') }}{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
         </header>
         @if($deal->salesDocuments->isNotEmpty())
             <div class="overflow-x-auto">
@@ -159,10 +145,10 @@
     @endphp
     @if($pairs->isNotEmpty())
         <section class="card overflow-hidden mb-6" x-data="{ history: false }">
-            <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
+            <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-surface-2 border-b-2 border-line-strong border-l-4 border-l-ink-2">
                 <div>
-                    <h2 class="text-base font-semibold">{{ __('Proforma və Commercial Invoice məbləğləri') }}</h2>
-                    <p class="text-xs text-muted">{{ __('Proformanın ilk və cari məbləği, Commercial Invoice ilə fərq; hər dəyişiklik fərqi ilə yadda saxlanılır') }}</p>
+                    <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="history" class="size-5 text-ink-2"/> {{ __('Proforma və Commercial Invoice məbləğləri') }}</h2>
+                    <p class="text-xs text-ink-2">{{ __('Proformanın ilk və cari məbləği, Commercial Invoice ilə fərq; hər dəyişiklik fərqi ilə yadda saxlanılır') }}</p>
                 </div>
                 @if($revisions->isNotEmpty())
                     <button type="button" class="btn btn-ghost btn-sm" @click="history = !history"><x-icon name="history" class="size-4"/> {{ __('Dəyişikliklər') }} ({{ $revisions->count() }})</button>

@@ -14,7 +14,7 @@
     @endif
     <div class="min-w-0 flex-1">
         <div @class(['text-sm', 'line-through text-muted' => $it->isDone()])>
-            {{ $it->title }}@if($it->required)<span class="text-danger" title="{{ __('Məcburi') }}"> *</span>@endif
+            {{ __($it->title) }}@if($it->required)<span class="text-danger" title="{{ __('Məcburi') }}"> *</span>@endif
         </div>
         <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
             @if($system)<span class="inline-flex items-center gap-1"><x-icon name="zap" class="size-3"/>{{ __('sistem yoxlayır') }}</span>@endif

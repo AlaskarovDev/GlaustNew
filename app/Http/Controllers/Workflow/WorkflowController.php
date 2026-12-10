@@ -372,7 +372,7 @@ class WorkflowController extends Controller
         foreach ($cards as $card) {
             $key = $card->company->id.'-'.$card->deal_id;
             if ($card->stage_due_at && ! $card->isFinished()) {
-                $put(CarbonImmutable::instance($card->stage_due_at), ['kind' => 'stage', 'title' => $card->deal->code.' · '.$card->stage?->name, 'open' => $key,
+                $put(CarbonImmutable::instance($card->stage_due_at), ['kind' => 'stage', 'title' => $card->deal->code.' · '.__((string) $card->stage?->name), 'open' => $key,
                     'late' => $card->isLate(), 'color' => $card->stage?->color, 'who' => $card->assignee?->name]);
             }
             if ($card->due_date && ! $card->isFinished()) {
@@ -388,7 +388,7 @@ class WorkflowController extends Controller
             $this->tenant->runAs($company, function () use ($ids, $company, $from, $to, $put) {
                 foreach (WorkflowItem::with(['deal', 'assignee'])->whereIn('deal_id', $ids)->whereNull('done_at')->whereNotNull('due_date')
                     ->whereBetween('due_date', [$from->toDateString(), $to->toDateString()])->get() as $it) {
-                    $put(CarbonImmutable::instance($it->due_date), ['kind' => 'item', 'title' => $it->deal?->code.' · '.$it->title, 'open' => $company->id.'-'.$it->deal_id,
+                    $put(CarbonImmutable::instance($it->due_date), ['kind' => 'item', 'title' => $it->deal?->code.' · '.__($it->title), 'open' => $company->id.'-'.$it->deal_id,
                         'late' => $it->isLate(), 'color' => 'blue', 'who' => $it->assignee?->name]);
                 }
             });

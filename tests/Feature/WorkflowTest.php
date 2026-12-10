@@ -158,6 +158,19 @@ class WorkflowTest extends TestCase
         $this->postJson(route('workflow.move', [$stranger->company_id, 1]), ['stage' => 'done'])->assertNotFound();
     }
 
+    public function test_the_board_speaks_the_users_language(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $admin->forceFill(['locale' => 'ru'])->save();
+        $this->get(route('workflow.index'))->assertOk()->assertSee('Цена и документы')->assertSee('Применить курс конвертации')
+            ->assertDontSee('Qiymət və sənədlər')->assertDontSee('Yalnız məndə olanlar');
+        foreach (['calendar', 'stats'] as $v) {
+            $this->get(route('workflow.index', ['view' => $v]))->assertOk()->assertDontSee('Kimdə nə qədər iş var');
+        }
+        $this->get(route('workflow.card', [$admin->company_id, $inv->deal_id]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('Комментарии и история')->assertDontSee('Şərhlər və tarixçə');
+    }
+
     public function test_the_steps_are_edited_in_the_settings(): void
     {
         [$admin] = $this->calculated();

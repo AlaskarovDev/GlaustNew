@@ -96,11 +96,11 @@
         <div class="grid grid-flow-col auto-cols-[minmax(280px,1fr)] gap-4 overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x" x-ref="board">
             @foreach($columns as $col)
                 @php $list = $byCol[$col['key']] ?? collect(); $over = $col['wip'] && $list->reject->isFinished()->count() > $col['wip']; @endphp
-                <section class="flex flex-col min-h-[260px] rounded-[var(--radius-card)] bg-surface-2/70 border border-line snap-start" aria-label="{{ $col['name'] }}">
+                <section class="flex flex-col min-h-[260px] rounded-[var(--radius-card)] bg-surface-2/70 border border-line snap-start" aria-label="{{ __($col['name']) }}">
                     <div class="h-1 rounded-t-[var(--radius-card)] {{ WorkflowStage::DOT[$col['color']] ?? 'bg-slate-400' }}"></div>
                     <header class="flex items-center gap-2 px-3.5 h-12 shrink-0">
                         <span class="size-2 rounded-full {{ WorkflowStage::DOT[$col['color']] ?? 'bg-slate-400' }}"></span>
-                        <h3 class="text-sm font-semibold truncate">{{ $col['name'] }}</h3>
+                        <h3 class="text-sm font-semibold truncate">{{ __($col['name']) }}</h3>
                         <span @class(['text-xs font-mono', 'text-danger font-semibold' => $over, 'text-muted' => ! $over]) data-count-for="{{ $col['key'] }}"
                               title="{{ $col['wip'] ? __('Limit: :n', ['n' => $col['wip']]) : '' }}">{{ $list->count() }}{{ $col['wip'] ? '/'.$col['wip'] : '' }}</span>
                         @if($col['sla'])<span class="ml-auto text-[11px] text-faint inline-flex items-center gap-1" title="{{ __('Addımın müddəti (iş günü)') }}"><x-icon name="timer" class="size-3"/>{{ $col['sla'] }} {{ __('gün') }}</span>@endif
@@ -127,14 +127,14 @@
                                             <li class="flex items-start gap-2 text-[11.5px] leading-snug">
                                                 @if($it->done_at)
                                                     <span class="mt-px grid place-items-center size-3.5 shrink-0 rounded-full bg-success text-white"><x-icon name="check" class="size-2.5" stroke="3"/></span>
-                                                    <span class="text-muted line-through decoration-line-strong">{{ $it->title }}</span>
+                                                    <span class="text-muted line-through decoration-line-strong">{{ __($it->title) }}</span>
                                                 @elseif($isNow)
                                                     <span class="mt-px size-3.5 shrink-0 rounded-full border-2 border-brand bg-brand-soft"></span>
-                                                    @if($card->now_url)<a href="{{ $card->now_url }}" class="font-semibold text-brand-ink hover:underline">{{ $it->title }} →</a>
-                                                    @else<span class="font-semibold text-ink">{{ $it->title }}</span>@endif
+                                                    @if($card->now_url)<a href="{{ $card->now_url }}" class="font-semibold text-brand-ink hover:underline">{{ __($it->title) }} →</a>
+                                                    @else<span class="font-semibold text-ink">{{ __($it->title) }}</span>@endif
                                                 @else
                                                     <span class="mt-px size-3.5 shrink-0 rounded-full border border-line-strong"></span>
-                                                    <span class="text-ink-2">{{ $it->title }}@if($it->required)<span class="text-danger"> *</span>@endif</span>
+                                                    <span class="text-ink-2">{{ __($it->title) }}@if($it->required)<span class="text-danger"> *</span>@endif</span>
                                                 @endif
                                             </li>
                                         @endforeach
@@ -231,8 +231,8 @@
                             <tr class="cursor-pointer hover:bg-surface-2/60" @click="if (!$event.target.closest('a')) openCard(@js($key))">
                                 @if($all)<td data-label="{{ __('Şirkət') }}" class="text-xs">{{ $card->company->name }}</td>@endif
                                 <td data-label="Trade"><span class="font-mono font-semibold">{{ $card->deal->code }}</span><div class="text-xs text-muted truncate max-w-64">{{ $card->deal->title }}</div></td>
-                                <td data-label="{{ __('Addım') }}"><span class="badge {{ WorkflowStage::BADGE[$card->stage?->color] ?? 'badge-slate' }}">{{ $card->stage?->name }}</span></td>
-                                <td data-label="{{ __('İndi görüləcək iş') }}" class="text-sm">@if($card->now_url)<a href="{{ $card->now_url }}" class="text-brand-ink hover:underline">{{ $card->now_title }}</a>@else{{ $card->now_title ?? '—' }}@endif</td>
+                                <td data-label="{{ __('Addım') }}"><span class="badge {{ WorkflowStage::BADGE[$card->stage?->color] ?? 'badge-slate' }}">{{ __((string) $card->stage?->name) }}</span></td>
+                                <td data-label="{{ __('İndi görüləcək iş') }}" class="text-sm">@if($card->now_url)<a href="{{ $card->now_url }}" class="text-brand-ink hover:underline">{{ __((string) $card->now_title) }}</a>@else{{ $card->now_title ? __($card->now_title) : '—' }}@endif</td>
                                 <td data-label="{{ __('Kimdə') }}"><span class="inline-flex items-center gap-2"><x-avatar :user="$card->assignee" size="xs"/> <span class="text-sm">{{ $card->assignee?->name ?? '—' }}</span></span></td>
                                 <td data-label="{{ __('Növbəti') }}" class="text-sm text-muted">{{ $card->nextAssignee?->name ?? '—' }}</td>
                                 <td data-label="{{ __('Vaxt') }}" class="text-xs {{ $leftClass }}">{{ $leftText ?? '—' }}</td>
@@ -251,9 +251,9 @@
             $fmtD = fn ($d) => $d >= 1 ? __(':d gün', ['d' => num($d, 1)]) : __(':h saat', ['h' => num(max(0.1, $d * 24), 1)]);
             $work = collect($columns)->reject(fn ($c) => $c['final']);
             $byStageCols = $work->filter(fn ($c) => ($byStage[$c['key']] ?? 0) > 0);
-            $cfgStages = ['type' => 'donut', 'height' => 260, 'labels' => $byStageCols->pluck('name')->values(), 'series' => $byStageCols->map(fn ($c) => $byStage[$c['key']])->values(),
+            $cfgStages = ['type' => 'donut', 'height' => 260, 'labels' => $byStageCols->map(fn ($c) => __($c['name']))->values(), 'series' => $byStageCols->map(fn ($c) => $byStage[$c['key']])->values(),
                 'colors' => $byStageCols->map(fn ($c) => $hex[$c['color']] ?? '#64748b')->values(), 'totalLabel' => __('Açıq'), 'legend' => false];
-            $cfgTime = ['type' => 'bar', 'horizontal' => true, 'height' => max(200, 56 * $work->count()), 'decimals' => 1, 'categories' => $work->pluck('name')->values(),
+            $cfgTime = ['type' => 'bar', 'horizontal' => true, 'height' => max(200, 56 * $work->count()), 'decimals' => 1, 'categories' => $work->map(fn ($c) => __($c['name']))->values(),
                 'series' => [['name' => __('Faktiki, gün'), 'data' => $work->map(fn ($c) => isset($stageHours[$c['key']]) ? round($stageHours[$c['key']] / 24, 1) : 0)->values()],
                              ['name' => __('Limit, gün'), 'data' => $work->map(fn ($c) => $c['sla'] ? round($c['sla'] * 7 / 5, 1) : 0)->values()]],
                 'colors' => ['#6366f1', '#cbd5e1']];
@@ -294,7 +294,7 @@
                 <div class="mt-3" x-chart="{{ json_encode($cfgStages) }}"><div class="skeleton h-[260px]"></div></div>
                 <ul class="mt-2 space-y-1.5 text-sm">
                     @foreach($byStageCols as $c)
-                        <li class="flex items-center gap-2"><span class="size-2.5 rounded-full {{ WorkflowStage::DOT[$c['color']] ?? 'bg-slate-400' }}"></span>{{ $c['name'] }}<b class="ml-auto font-mono">{{ $byStage[$c['key']] }}</b></li>
+                        <li class="flex items-center gap-2"><span class="size-2.5 rounded-full {{ WorkflowStage::DOT[$c['color']] ?? 'bg-slate-400' }}"></span>{{ __($c['name']) }}<b class="ml-auto font-mono">{{ $byStage[$c['key']] }}</b></li>
                     @endforeach
                 </ul>
             </section>

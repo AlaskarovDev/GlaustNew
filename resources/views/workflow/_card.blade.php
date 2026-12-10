@@ -50,7 +50,7 @@
                         'bg-surface border-2 border-line text-muted' => ! $done && ! $isCur])>
                         @if($done)<x-icon name="check" class="size-4" stroke="2.5"/>@else{{ $loop->iteration }}@endif
                     </span>
-                    <span @class(['mt-2 text-xs leading-tight', 'font-semibold text-ink' => $isCur, 'font-medium text-ink-2' => $done, 'text-muted' => ! $done && ! $isCur])>{{ $s->name }}</span>
+                    <span @class(['mt-2 text-xs leading-tight', 'font-semibold text-ink' => $isCur, 'font-medium text-ink-2' => $done, 'text-muted' => ! $done && ! $isCur])>{{ __($s->name) }}</span>
                     <span class="mt-1 text-[10px] font-mono text-muted">
                         @if($spent){{ $fmtH($spent) }}@elseif($s->sla_days && ! $s->is_final){{ $s->sla_days }} {{ __('iş günü') }}@else&nbsp;@endif
                     </span>
@@ -100,7 +100,7 @@
                     <label class="field-label" for="wf-stage">{{ __('Addımı dəyiş') }}</label>
                     <div class="flex gap-2">
                         <select id="wf-stage" name="stage_id" class="input !h-9">
-                            @foreach($stages as $s)<option value="{{ $s->id }}" @selected($s->id === $card->stage_id)>{{ $s->name }}</option>@endforeach
+                            @foreach($stages as $s)<option value="{{ $s->id }}" @selected($s->id === $card->stage_id)>{{ __($s->name) }}</option>@endforeach
                         </select>
                         <button class="btn btn-secondary btn-sm">{{ __('Keçir') }}</button>
                     </div>
@@ -119,7 +119,7 @@
         <header class="px-4 py-3 border-b border-line">
             <div class="flex items-center gap-2">
                 <span class="size-2.5 rounded-full {{ WorkflowStage::DOT[$current?->color] ?? 'bg-slate-400' }}"></span>
-                <h3 class="text-sm font-semibold">{{ __('«:s» addımının işləri', ['s' => $current?->name]) }}</h3>
+                <h3 class="text-sm font-semibold">{{ __('«:s» addımının işləri', ['s' => __((string) $current?->name)]) }}</h3>
                 @if($curList->isNotEmpty())<span @class(['ml-auto text-xs font-mono', 'text-success' => $curDone === $curList->count(), 'text-muted' => $curDone !== $curList->count()])>{{ $curDone }}/{{ $curList->count() }}</span>@endif
             </div>
             @if($curList->isNotEmpty())
@@ -145,7 +145,7 @@
                 <form method="POST" action="{{ route('workflow.items.store', $base) }}" class="px-4 pb-4 grid sm:grid-cols-2 gap-2">@csrf {!! $hidden !!}
                     <input name="title" class="input sm:col-span-2" maxlength="190" required placeholder="{{ __('Nə edilməlidir?') }}" aria-label="{{ __('İş') }}">
                     <select name="stage_id" class="input" aria-label="{{ __('Addım') }}">
-                        @foreach($stages as $s)<option value="{{ $s->id }}" @selected($s->id === $card->stage_id)>{{ $s->name }}</option>@endforeach
+                        @foreach($stages as $s)<option value="{{ $s->id }}" @selected($s->id === $card->stage_id)>{{ __($s->name) }}</option>@endforeach
                     </select>
                     <select name="assignee_id" class="input" aria-label="{{ __('Kim edəcək') }}">
                         <option value="">{{ __('Kim edəcək…') }}</option>
@@ -162,7 +162,7 @@
             @php $list = $items[$s->id]; $doneN = $list->filter->isDone()->count(); @endphp
             <details class="border-t border-line">
                 <summary class="px-4 py-2.5 text-sm cursor-pointer select-none flex items-center gap-2">
-                    <span class="size-2 rounded-full {{ WorkflowStage::DOT[$s->color] ?? 'bg-slate-400' }}"></span> {{ $s->name }}
+                    <span class="size-2 rounded-full {{ WorkflowStage::DOT[$s->color] ?? 'bg-slate-400' }}"></span> {{ __($s->name) }}
                     <span @class(['ml-auto text-xs font-mono', 'text-success' => $doneN === $list->count(), 'text-muted' => $doneN !== $list->count()])>{{ $doneN }}/{{ $list->count() }}</span>
                 </summary>
                 <ul class="divide-y divide-line bg-surface-2/40">
@@ -230,12 +230,12 @@
                                 @if($e->meta['mentions'] ?? null)<div class="mt-1 text-xs text-muted">→ {{ collect($e->meta['mentions'])->map($userName)->implode(', ') }}</div>@endif
                                 @break
                             @case('created')
-                                <div class="text-muted">{{ __('Lövhəyə əlavə edildi') }}: <b>{{ $e->toStage?->name }}</b>@if($e->to_user_id) · {{ $userName($e->to_user_id) }}@endif</div>
+                                <div class="text-muted">{{ __('Lövhəyə əlavə edildi') }}: <b>{{ __((string) $e->toStage?->name) }}</b>@if($e->to_user_id) · {{ $userName($e->to_user_id) }}@endif</div>
                                 @break
                             @case('moved')
                             @case('auto')
                                 <div class="text-muted">
-                                    {{ $e->type === 'auto' ? __('Sistem keçirdi') : __('Keçirdi') }}: {{ $e->fromStage?->name ?? '—' }} → <b class="text-ink">{{ $e->toStage?->name }}</b>
+                                    {{ $e->type === 'auto' ? __('Sistem keçirdi') : __('Keçirdi') }}: {{ $e->fromStage ? __($e->fromStage->name) : '—' }} → <b class="text-ink">{{ __((string) $e->toStage?->name) }}</b>
                                     @if($e->to_user_id && $e->to_user_id !== $e->from_user_id) · {{ __('indi') }} {{ $userName($e->to_user_id) }}-də @endif
                                     @if($e->meta['forced'] ?? false)<span class="badge badge-amber !h-5">{{ __('məcburi işlər bitmədən') }}</span>@endif
                                 </div>
@@ -251,7 +251,7 @@
                                 <div class="text-muted">{{ __('Prioritet / tarixlər dəyişdi') }}: {{ status_label('priority', $e->meta['priority'] ?? 'medium') }}@if($e->meta['stage_due'] ?? null) · {{ __('addım') }} {{ azdate($e->meta['stage_due']) }}@endif @if($e->meta['due_date'] ?? null) · {{ __('hədəf') }} {{ azdate($e->meta['due_date']) }}@endif</div>
                                 @break
                             @default
-                                <div class="text-muted">{{ $e->body }}@if($e->toStage) <span class="text-faint">· {{ $e->toStage->name }}</span>@endif</div>
+                                <div class="text-muted">{{ $e->body }}@if($e->toStage) <span class="text-faint">· {{ __($e->toStage->name) }}</span>@endif</div>
                         @endswitch
                     </div>
                 </li>

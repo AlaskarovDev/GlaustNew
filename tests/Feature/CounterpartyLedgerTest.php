@@ -31,13 +31,13 @@ class CounterpartyLedgerTest extends TestCase
         $day = today()->subDay()->toDateString();
         $this->actingAs($admin);
 
-        // before the commercial invoice nobody is in debt
-        $this->assertSame([], $this->inTenant($admin, fn () => CounterpartyLedger::for($deal->counterparty)['balances']));
+        // the commercial invoice is created with the proforma: the buyer owes it
+        $this->assertSame(['RUB' => $pfTotal], $this->inTenant($admin, fn () => CounterpartyLedger::for($deal->counterparty)['balances']));
 
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();   // commercial invoice issued
-        $this->inTenant($admin, function () {   // corrected later: 673.14 lower
+        $this->inTenant($admin, function () {   // corrected later: 673.14 lower, the seller's invoice with it
             $ci = SalesDocument::where('kind', 'commercial')->firstOrFail();
             $ci->revisionReason = 'Miqdar azaldı';
+            $ci->adjustSeller = true;
             $ci->update(['total' => round((float) $ci->total - 673.14, 2)]);
         });
         $this->post(route('deals.payments.store', $deal), ['transaction_date' => $day, 'currency' => 'RUB', 'amount' => (string) $pfTotal, 'bank_account_id' => $rub->id])->assertSessionHasNoErrors();

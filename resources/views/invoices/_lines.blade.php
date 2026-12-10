@@ -49,12 +49,12 @@
     $pending = $manual ? 0 : collect($later)->keys()->reject(fn ($k) => $liveCols[$k] ?? false)->count();
     // the computed columns can be typed over (an empty field: the formula again)
     $canOverride = ! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update')
-        && ! $invoice->isLocked() && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
+        && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
     $ovrFailed = collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'parsed.'));
     $typedCount = $invoice->items->sum(fn ($it) => count($it->overrides ?? []));
 @endphp
 
-@if(! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update') && ! $invoice->isLocked() && $invoice->status !== 'cancelled')
+@if(! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update') && $invoice->status !== 'cancelled')
     @include('invoices._items_edit')
 @endif
 @if($canOverride)

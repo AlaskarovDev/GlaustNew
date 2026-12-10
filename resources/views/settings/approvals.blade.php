@@ -15,7 +15,7 @@
             @csrf @method('PUT')
             <header class="px-6 py-5 border-b border-line">
                 <h2 class="text-base font-semibold">{{ __('Fakturanın təsdiq axını') }}</h2>
-                <p class="text-sm text-muted">{{ __('Hesablaması bitmiş satıcı fakturası «Təsdiqə göndər» ilə bu şəxslərə') }} <b>{{ __('ardıcıl') }}</b> {{ __('göndərilir. Hər addımdakı şəxs bildiriş (zəng ikonu + e-poçt) alır; hamısı təsdiqləyəndə kommersiya fakturası hazırlanır və faktura kilidlənir.') }}</p>
+                <p class="text-sm text-muted">{{ __('Hesablaması bitmiş satıcı fakturası «Təsdiqə göndər» ilə bu şəxslərə') }} <b>{{ __('ardıcıl') }}</b> {{ __('göndərilir. Hər addımdakı şəxs bildiriş (zəng ikonu + e-poçt) alır; hamısı təsdiqləyəndə faktura təsdiqlənmiş sayılır. Sənədlər heç vaxt kilidlənmir.') }}</p>
             </header>
             <fieldset @disabled(! $canEdit) class="p-6 space-y-3">
                 <template x-if="!steps.length">
@@ -55,9 +55,9 @@
             <h3 class="font-semibold">{{ __('Necə işləyir') }}</h3>
             <ol class="space-y-2 text-muted list-decimal pl-4">
                 <li>{{ __('Fakturada logistika, komissiya və RUB konvertasiyası tətbiq olunur — proforma və spesifikasiya yaranır.') }}</li>
-                <li>{{ __('«Fakturanı təsdiqə göndər» — faktura və sənədləri kilidlənir.') }}</li>
-                <li>{{ __('1-ci şəxs təsdiqləyir → 2-ci şəxsə keçir … Geri qaytarılarsa səbəb göndərənə bildirilir və kilid açılır.') }}</li>
-                <li>{{ __('Son təsdiqdən sonra') }} <b class="text-ink">{{ __('Commercial Invoice') }}</b> {{ __('avtomatik hazırlanır və yüklənə bilər.') }}</li>
+                <li>{{ __('«Fakturanı təsdiqə göndər» — faktura ardıcıl təsdiqə gedir; sənədlər redaktə edilə bilir.') }}</li>
+                <li>{{ __('1-ci şəxs təsdiqləyir → 2-ci şəxsə keçir … Geri qaytarılarsa səbəb göndərənə bildirilir.') }}</li>
+                <li><b class="text-ink">{{ __('Commercial Invoice') }}</b> {{ __('proforma ilə birlikdə yaranır və istənilən vaxt yüklənə bilər.') }}</li>
             </ol>
             <p class="text-xs text-faint">{{ __('Axındakı dəyişiklik artıq təsdiqdə olan fakturalara təsir etmir — onlar göndərildiyi andakı axınla davam edir.') }}</p>
         </aside>

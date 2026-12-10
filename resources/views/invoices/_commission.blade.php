@@ -28,7 +28,7 @@
         </div>
     @endif
 
-    @if(auth()->user()->can('projects.update') && ! $invoice->isLocked())
+    @if(auth()->user()->can('projects.update'))
         <form method="POST" action="{{ route('invoices.commission', $invoice) }}" x-show="editing" x-collapse {{ $invoice->hasCommission() && ! $failed ? 'x-cloak' : '' }} class="step-form">
             @csrf
             <div class="space-y-1.5">

@@ -40,7 +40,7 @@ class SalesDocumentTest extends TestCase
 
         // Re-applying a step never overwrites existing (possibly edited) documents.
         $this->applyRub($inv)->assertSessionMissing('documents_created');
-        $this->assertSame(3, $this->inTenant($admin, fn () => SalesDocument::count()), 'proforma, specification, packing list');
+        $this->assertSame(4, $this->inTenant($admin, fn () => SalesDocument::count()), 'proforma, specification, commercial invoice, packing list');
 
         $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Alıcı üçün sənədlər')->assertSee($pf->number)
             ->assertSee('Satıcının fakturası')->assertSee(money(191922, 'EUR'))->assertSee('Alıcıya fakturamız')->assertSee(money(19800178, 'RUB'))->assertSee('AZN ilə göstər');
@@ -111,20 +111,20 @@ class SalesDocumentTest extends TestCase
         $this->actingAs($other)->get(route('sales-documents.pdf', $pf))->assertNotFound();
 
         $this->actingAs($admin)->delete(route('sales-documents.destroy', $pf))->assertRedirect();
-        $this->assertSame(2, $this->inTenant($admin, fn () => SalesDocument::count()));
-        $this->post(route('invoices.documents', $inv))->assertSessionHas('success');
         $this->assertSame(3, $this->inTenant($admin, fn () => SalesDocument::count()));
+        $this->post(route('invoices.documents', $inv))->assertSessionHas('success');
+        $this->assertSame(4, $this->inTenant($admin, fn () => SalesDocument::count()));
         $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
     }
 
-    /** Packing List (PL sheet): created with the proforma, products in pallet 1, pallets edited by hand, stays editable after the lock. */
+    /** Packing List (PL sheet): created with the proforma and the commercial invoice (its number), products in pallet 1, pallets edited by hand. */
     public function test_packing_list_with_pallets(): void
     {
         config(['glaust.invoice_approval_flow' => false]);
         [$admin, $inv] = $this->calculated();
         $this->applyRub($inv);
-        [$pf, $pl] = $this->inTenant($admin, fn () => [SalesDocument::where('kind', 'proforma')->firstOrFail(), SalesDocument::where('kind', 'packing')->firstOrFail()]);
-        $this->assertSame($pf->number, $pl->number);
+        [$pf, $ci, $pl] = $this->inTenant($admin, fn () => [SalesDocument::where('kind', 'proforma')->firstOrFail(), SalesDocument::where('kind', 'commercial')->firstOrFail(), SalesDocument::where('kind', 'packing')->firstOrFail()]);
+        $this->assertSame($ci->number, $pl->number);
         $this->assertCount(1, $pl->pallets());
         $this->assertSame(count($pf->lines), count($pl->pallets()[0]['items']));
         $this->assertSame((float) $pf->lines[0]['quantity'], (float) $pl->pallets()[0]['items'][0]['total']);
@@ -150,11 +150,6 @@ class SalesDocumentTest extends TestCase
         $pdf->assertOk();
         $this->assertStringContainsString('application/pdf', $pdf->headers->get('Content-Type'));
 
-        // locking issues the commercial invoice: the packing list takes its number and stays editable
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
-        [$ci, $pl] = $this->inTenant($admin, fn () => [SalesDocument::where('kind', 'commercial')->firstOrFail(), SalesDocument::find($pl->id)]);
-        $this->assertSame($ci->number, $pl->number);
-        $this->assertFalse($pl->isLocked());
         $this->put(route('sales-documents.update', $pl), [
             'number' => $pl->number, 'doc_date' => today()->toDateString(),
             'pallets' => [['title' => 'Pallet №1', 'packing' => '', 'weight' => '900', 'items' => [$item($desc, 800)]]],

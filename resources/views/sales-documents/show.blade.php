@@ -1,7 +1,7 @@
 @php
     $pf = in_array($doc->kind, ['proforma', 'commercial'], true);   // English layout (the commercial invoice follows the proforma)
     $prefix = $doc->kind === 'commercial' ? 'Inv.' : 'Proforma Inv.';
-    $canEdit = auth()->user()->can('projects.update') && ! $doc->isLocked();
+    $canEdit = auth()->user()->can('projects.update');
     $linesData = collect(old('lines', $doc->lines))->map(fn ($l) => [
         'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
         'quantity' => isset($l['quantity']) && $l['quantity'] !== '' ? (string) (is_numeric($l['quantity']) ? (float) $l['quantity'] : $l['quantity']) : '',
@@ -21,16 +21,6 @@
         </x-slot:actions>
     </x-page-header>
 
-    @if($doc->isLocked())
-        <div class="lock-banner mb-4" role="alert">
-            <span class="lock-pulse" aria-hidden="true"></span>
-            <x-icon name="lock" class="size-5 shrink-0"/>
-            <div class="flex-1 min-w-[220px]">
-                <div class="font-semibold">{{ $doc->kind === 'commercial' ? __('Kommersiya fakturası — təsdiqdən sonra yaradılıb, dəyişdirilmir') : __('Sənəddə düzəliş əməliyyatlarına icazə dayandırılıb') }}</div>
-                <div class="text-xs opacity-80">{{ $doc->sourceInvoice?->isApproved() ? __('Faktura ').$doc->sourceInvoice->number.__(' təsdiqlənib.') : __('Faktura ').$doc->sourceInvoice?->number.__(' təsdiqdədir.') }} {{ __('PDF yükləmək mümkündür.') }}</div>
-            </div>
-        </div>
-    @else
     <div class="rounded-xl border border-brand/25 bg-brand-soft/50 px-4 py-3 mb-4 flex flex-wrap items-start gap-3 text-sm">
         <x-icon name="pencil" class="size-4 text-brand-ink mt-0.5 shrink-0"/>
         <div class="flex-1 min-w-[220px]">
@@ -39,16 +29,23 @@
         </div>
         <span class="text-xs text-muted">{{ __('Son dəyişiklik:') }} {{ azdate($doc->updated_at, true) }}{{ $doc->editor ? ' · '.$doc->editor->name : '' }}</span>
     </div>
-    @endif
 
     @if($stale && $canEdit)
         <div class="rounded-xl border border-saffron/40 bg-saffron-soft/50 px-4 py-3 mb-4 flex flex-wrap items-center gap-3 text-sm" role="status">
             <x-icon name="alert" class="size-4 text-saffron shrink-0"/>
+            @if($doc->kind === 'commercial')
+                <span class="flex-1 min-w-[220px]">{{ __('Sətirlər spesifikasiyanın (proformanın) hazırkı halından fərqlənir — miqdar, qiymət və ya ödəniş dəyişibsə, Commercial Invoice-i yeniləyin və ya əl ilə düzəldin.') }}</span>
+                <form method="POST" action="{{ route('sales-documents.refresh', $doc) }}" data-confirm="{{ __('Sətirlər spesifikasiyadan yenidən yazılsın? Nömrə və rekvizitlər qalır; məbləğ dəyişərsə fərq tarixçədə qeyd olunur.') }}" data-confirm-action="{{ __('Yenilə') }}">
+                    @csrf
+                    <button class="btn btn-secondary btn-sm"><x-icon name="refresh" class="size-4"/> {{ __('Spesifikasiyadan yenilə') }}</button>
+                </form>
+            @else
             <span class="flex-1 min-w-[220px]">{{ __('Sətirlər faktura') }} <b>{{ $doc->sourceInvoice?->number }}</b>{{ __('-in hazırkı hesablamasından fərqlənir (əl ilə dəyişilib və ya hesablama yenilənib).') }}</span>
             <form method="POST" action="{{ route('sales-documents.refresh', $doc) }}" data-confirm="{{ __('Sətirlər hesablamadan yenidən yazılsın? Sətirlərdə əl ilə edilən dəyişikliklər itəcək (rekvizitlər qalır).') }}" data-confirm-action="{{ __('Yenilə') }}">
                 @csrf
                 <button class="btn btn-secondary btn-sm"><x-icon name="refresh" class="size-4"/> {{ __('Hesablamadan yenilə') }}</button>
             </form>
+            @endif
         </div>
     @endif
 
@@ -57,6 +54,7 @@
             freight: @js((string) old('freight', (float) $doc->freight ?: '')),
             insurance: @js((string) old('insurance', (float) $doc->insurance ?: '')),
             proformaTotal: @js($proformaTotal),
+            savedTotal: @js($doc->grandTotal()),
             num(v) { const n = parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; },
             lineTotal(l) { return Math.round(this.num(l.quantity) * this.num(l.unit_price) * 100) / 100; },
             subtotal() { return Math.round(this.lines.reduce((s, l) => s + this.lineTotal(l), 0) * 100) / 100; },
@@ -208,6 +206,17 @@
                             <span x-text="diff() === 0 ? 'eynidir' : {{ \Illuminate\Support\Js::from(__('fərq: ')) }} + (diff() > 0 ? '+' : '') + fmt(diff())"></span>
                         </div>
                     </template>
+                    @if($doc->kind === 'commercial' && $canEdit)
+                        <div x-cloak x-show="Math.abs(total() - savedTotal) >= 0.01" class="rounded-lg border border-saffron/40 bg-saffron-soft/40 p-3 space-y-2">
+                            <div class="text-xs">{{ __('Məbləğ dəyişir:') }} <span class="font-mono" x-text="fmt(savedTotal)"></span> → <span class="font-mono" x-text="fmt(total())"></span>
+                                (<span class="font-mono" x-text="(total() - savedTotal > 0 ? '+' : '') + fmt(Math.round((total() - savedTotal) * 100) / 100)"></span>) — {{ __('fərq tarixçədə qeyd olunacaq.') }}</div>
+                            <input name="revision_reason" maxlength="255" class="input" value="{{ old('revision_reason') }}" placeholder="{{ __('Səbəb (məs: alıcı miqdarı dəyişdi)') }}">
+                            <label class="flex items-start gap-2 text-xs">
+                                <input type="checkbox" name="adjust_seller" value="1" class="mt-0.5" @checked(old('adjust_seller'))>
+                                <span>{{ __('Satıcının fakturasına da eyni nisbətdə düzəliş yaz') }} <span class="text-muted">{{ __('(satıcının fakturası səhv olubsa; fakturanın özü artıq dəyişdirilibsə, işarələməyin)') }}</span></span>
+                            </label>
+                        </div>
+                    @endif
                     @unless($pf)
                         <p class="text-[11px] text-muted">{{ __('Sözlə:') }} {{ \App\Support\RuMoney::words($doc->grandTotal(), $doc->currency) }} <span class="text-faint">{{ __('(yadda saxladıqdan sonra yenilənir)') }}</span></p>
                     @endunless
@@ -235,9 +244,9 @@
                     <x-icon name="chevron-right" class="size-4 text-muted"/>
                 </a>
             @endif
-            @if(auth()->user()->can('projects.delete') && ! $doc->isLocked())
+            @can('projects.delete')
                 <x-delete-form :action="route('sales-documents.destroy', $doc)" :label="$doc->title().' sil'" button="btn btn-ghost w-full text-danger hover:!bg-danger-soft" :message="$doc->title().' '.$doc->number.__(' silinəcək. Fakturadan yenidən yaratmaq olar.')"/>
-            @endif
+            @endcan
         </div>
     </div>
 </x-layouts.app>

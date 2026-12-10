@@ -7,7 +7,7 @@
     $failed = $errors->has('freight_amount') || $errors->has('discount_value');
     $isAmount = old('discount_mode', $invoice->discount_mode) === 'amount';
     $discValue = old('discount_value', $invoice->discount_percent === null ? '' : ($isAmount ? num($invoice->discount_amount) : $pctLabel($invoice->discount_percent)));
-    $canEdit = auth()->user()->can('projects.update') && ! $invoice->isLocked() && $invoice->status !== 'cancelled';
+    $canEdit = auth()->user()->can('projects.update') && $invoice->status !== 'cancelled';
 @endphp
 @if($hasTerms || $canEdit)
 <section class="card mb-6" x-data="{

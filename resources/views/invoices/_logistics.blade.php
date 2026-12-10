@@ -60,7 +60,7 @@
         </div>
     @endif
 
-    @if(auth()->user()->can('projects.update') && ! $invoice->isLocked())
+    @if(auth()->user()->can('projects.update'))
         <form method="POST" action="{{ route('invoices.logistics', $invoice) }}" x-show="editing" x-collapse {{ $invoice->hasLogistics() && ! $failed ? 'x-cloak' : '' }} class="step-form">
             @csrf
             <input type="hidden" name="logistics_method" :value="method">

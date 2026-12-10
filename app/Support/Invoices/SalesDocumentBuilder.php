@@ -26,8 +26,9 @@ class SalesDocumentBuilder
     ];
 
     /**
-     * Create the proforma and the specification of $invoice if its calculation is complete and
-     * they do not exist yet. Existing documents are never overwritten (they may hold edits).
+     * Create the proforma, the specification, the commercial invoice and the packing list of $invoice if
+     * its calculation is complete and they do not exist yet. Existing documents are never overwritten
+     * (they may hold edits).
      *
      * @return list<SalesDocument> the documents created now
      */
@@ -43,6 +44,9 @@ class SalesDocumentBuilder
                 if (! in_array($kind, $existing, true)) {
                     $created[] = $this->create($invoice, $kind);
                 }
+            }
+            if (! in_array('commercial', $existing, true)) {
+                $created[] = $this->issueCommercial($invoice);
             }
             if (! in_array('packing', $existing, true)) {
                 $created[] = $this->createPacking($invoice);
@@ -88,6 +92,12 @@ class SalesDocumentBuilder
     /** True when the stored lines no longer match what the calculation gives now. */
     public function isStale(SalesDocument $doc): bool
     {
+        $key = fn (array $lines) => array_map(fn ($l) => [(int) ($l['n'] ?? 0), round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 2)], $lines);
+        if ($doc->kind === 'commercial') {
+            $base = $this->commercialLines($doc->source_invoice_id);
+
+            return $base !== null && $key($base) !== $key($doc->lines ?? []);
+        }
         if (! in_array($doc->kind, SalesDocument::AUTO_KINDS, true)) {
             return false;
         }
@@ -95,15 +105,24 @@ class SalesDocumentBuilder
         if (! $invoice || ! $invoice->rubReady()) {
             return false;
         }
-        $key = fn (array $lines) => array_map(fn ($l) => [(int) $l['n'], round((float) $l['quantity'], 3), round((float) $l['unit_price'], 2)], $lines);
 
         return $key($this->computedLines($invoice, $doc->kind)) !== $key($doc->lines ?? []);
     }
 
+    /** The commercial invoice's lines as the specification (else the proforma) gives them now, in English units. */
+    public function commercialLines(?int $invoiceId): ?array
+    {
+        $docs = SalesDocument::where('source_invoice_id', $invoiceId)->whereIn('kind', ['proforma', 'specification'])->get()->keyBy('kind');
+        $base = $docs->get('specification') ?? $docs->get('proforma');
+
+        return $base ? array_map(fn ($l) => ['uom' => $this->enUnit((string) ($l['uom'] ?? ''))] + $l, $base->lines ?? []) : null;
+    }
+
     /**
-     * The commercial invoice (INVOICE sheet): issued once the invoice is approved. Lines come from
-     * the specification — the version adjusted by hand (units, quantities, prices) — in English
-     * units; header blocks and terms from the proforma. Read-only from then on.
+     * The commercial invoice (INVOICE sheet): created together with the proforma. Lines come from the
+     * specification — the version adjusted by hand (units, quantities, prices) — in English units;
+     * header blocks and terms from the proforma. Editable like the others; every change of its total
+     * is kept with the difference.
      */
     public function issueCommercial(Invoice $invoice): SalesDocument
     {
@@ -183,29 +202,18 @@ class SalesDocumentBuilder
             ->update(['number' => $commercial->number, 'doc_date' => $commercial->doc_date]);
     }
 
-    /** After an unlock and correction: the commercial invoice keeps its number, its lines and total follow the documents. */
-    public function reissueCommercial(Invoice $invoice, ?string $reason = null): SalesDocument
+    /** The commercial invoice keeps its number; its lines, freight and insurance follow the specification / proforma again. */
+    public function refreshCommercial(SalesDocument $commercial): void
     {
-        $existing = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'commercial')->first();
-        if (! $existing) {
-            return $this->issueCommercial($invoice);
+        $lines = $this->commercialLines($commercial->source_invoice_id);
+        $proforma = SalesDocument::where('source_invoice_id', $commercial->source_invoice_id)->where('kind', 'proforma')->first();
+        if ($lines === null || ! $proforma) {
+            throw new \RuntimeException(__('Proforma faktura tapılmadı.'));
         }
-        // corrected by hand while the invoice was unlocked: those edits are the commercial invoice
-        $lastUnlock = $invoice->approvals()->where('action', 'unlocked')->max('id');
-        if ($lastUnlock && $invoice->approvals()->where('action', 'edited')->where('id', '>', $lastUnlock)->exists()) {
-            return $existing;
-        }
-        $docs = SalesDocument::where('source_invoice_id', $invoice->id)->get()->keyBy('kind');
-        $proforma = $docs->get('proforma');
-        $base = $docs->get('specification') ?? $proforma;
-        $lines = array_map(fn ($l) => ['uom' => $this->enUnit((string) ($l['uom'] ?? ''))] + $l, $base->lines);
-        $existing->revisionReason = $reason ?? __('Faktura yenidən formalaşdırıldı');
-        $existing->update([
+        $commercial->update([
             'lines' => $lines, 'freight' => $proforma->freight, 'insurance' => $proforma->insurance,
             'total' => $this->total($lines, $proforma->freight, $proforma->insurance), 'updated_by' => auth()->id(),
         ]);
-
-        return $existing;
     }
 
     /** Russian unit back to the English one used on the invoice (кг -> kg, м2 -> qm). */

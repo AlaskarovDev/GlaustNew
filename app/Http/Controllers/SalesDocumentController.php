@@ -43,9 +43,6 @@ class SalesDocumentController extends Controller
     public function update(Request $request, SalesDocument $document, SalesDocumentBuilder $builder): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($document->isLocked()) {
-            return back()->with('error', $document->kind === 'commercial' ? __('Kommersiya fakturası təsdiqdən sonra yaradılıb və dəyişdirilmir.') : __('Faktura təsdiqdədir və ya təsdiqlənib — sənəddə düzəliş əməliyyatlarına icazə dayandırılıb.'));
-        }
         if ($document->isPacking()) {
             return $this->updatePacking($request, $document);
         }
@@ -72,6 +69,7 @@ class SalesDocumentController extends Controller
             'seller_signatory' => ['nullable', 'string', 'max:255'],
             'buyer_signatory' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'revision_reason' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.description' => ['required', 'string', 'max:500'],
             'lines.*.hs_code' => ['nullable', 'string', 'max:32'],
@@ -94,29 +92,30 @@ class SalesDocumentController extends Controller
         $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null);
         $data['updated_by'] = $request->user()->id;
 
-        if ($document->kind === 'commercial') {
-            $document->revisionReason = __('Commercial Invoice əl ilə düzəldildi (kilid açıq ikən)');
-        }
+        // a change of the total is kept with its difference and this reason; on request the seller's invoice
+        // is corrected by the same share (the commercial invoice was wrong because the seller's invoice was)
+        $document->revisionReason = trim((string) ($data['revision_reason'] ?? '')) ?: ($document->kind === 'commercial' ? __('Commercial Invoice əl ilə düzəldildi') : null);
+        $document->adjustSeller = $document->kind === 'commercial' && $request->boolean('adjust_seller');
+        unset($data['revision_reason']);
         $document->update($data);
-        if ($document->kind === 'commercial' && $document->source_invoice_id) {
-            // re-forming after the unlock keeps these hand edits
-            \App\Models\InvoiceApproval::create(['invoice_id' => $document->source_invoice_id, 'user_id' => $request->user()->id, 'action' => 'edited']);
-        }
 
         return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.'));
     }
 
-    /** Replace the lines with the current calculation (header fields are kept). */
+    /** Replace the lines with the current calculation — for the commercial invoice, with the specification (header fields are kept). */
     public function refresh(SalesDocument $document, SalesDocumentBuilder $builder): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($document->isLocked()) {
-            return back()->with('error', $document->kind === 'commercial' ? __('Kommersiya fakturası təsdiqdən sonra yaradılıb və dəyişdirilmir.') : __('Faktura təsdiqdədir və ya təsdiqlənib — sənəddə düzəliş əməliyyatlarına icazə dayandırılıb.'));
-        }
-        if (! in_array($document->kind, SalesDocument::AUTO_KINDS, true)) {
+        if ($document->kind !== 'commercial' && ! in_array($document->kind, SalesDocument::AUTO_KINDS, true)) {
             return back()->with('error', __('Bu sənəd hesablamadan yenilənmir.'));
         }
         try {
+            if ($document->kind === 'commercial') {
+                $document->revisionReason = __('Spesifikasiyadan yeniləndi');
+                $builder->refreshCommercial($document);
+
+                return back()->with('success', __('Commercial Invoice spesifikasiyadan yeniləndi.'));
+            }
             $document->revisionReason = __('Fakturanın hesablamasından yeniləndi');
             $builder->refreshLines($document);
         } catch (\RuntimeException $e) {
@@ -202,9 +201,6 @@ class SalesDocumentController extends Controller
     public function destroy(SalesDocument $document): RedirectResponse
     {
         $this->authorize('projects.delete');
-        if ($document->isLocked()) {
-            return back()->with('error', $document->kind === 'commercial' ? __('Kommersiya fakturası təsdiqdən sonra yaradılıb və dəyişdirilmir.') : __('Faktura təsdiqdədir və ya təsdiqlənib — sənəddə düzəliş əməliyyatlarına icazə dayandırılıb.'));
-        }
         $deal = $document->deal_id;
         $document->delete();
 

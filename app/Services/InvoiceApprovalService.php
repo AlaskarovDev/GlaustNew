@@ -14,8 +14,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Təsdiq axını of a calculated seller invoice: the approvers configured in Settings decide one
  * after another. Each approver gets a notification (header bell + e-mail through the reminder
- * mailer). Final approval locks the invoice and issues the commercial invoice to the buyer;
- * a rejection sends it back to the submitter and unlocks it.
+ * mailer). Nothing is locked: the documents stay editable throughout. Final approval confirms the
+ * invoice; a rejection sends it back to the submitter.
  */
 class InvoiceApprovalService
 {
@@ -99,7 +99,7 @@ class InvoiceApprovalService
         }
     }
 
-    /** The submitter (or an admin) takes a pending request back; the invoice unlocks. */
+    /** The submitter (or an admin) takes a pending request back. */
     public function withdraw(Invoice $invoice, User $by): void
     {
         if ($invoice->approval_status !== 'pending') {
@@ -118,41 +118,6 @@ class InvoiceApprovalService
     public static function flowEnabled(): bool
     {
         return (bool) config('glaust.invoice_approval_flow');
-    }
-
-    /**
-     * Without the approval chain: approve and lock in one step. The commercial invoice is issued, or
-     * re-formed from the corrected documents when the invoice had been unlocked.
-     */
-    public function finalize(Invoice $invoice, User $by): void
-    {
-        $reopened = $invoice->approval_status === 'unlocked';
-        if (! $reopened && ($why = $this->blocker($invoice, tenant()))) {
-            throw ValidationException::withMessages(['approval' => $why]);
-        }
-        if ($reopened && ! $invoice->rubReady()) {
-            throw ValidationException::withMessages(['approval' => __('Əvvəlcə 3 addımı tamamlayın: logistika, komissiya, RUB konvertasiyası.')]);
-        }
-        DB::transaction(function () use ($invoice, $by, $reopened) {
-            $reason = $reopened ? $invoice->approvals()->where('action', 'unlocked')->latest('id')->value('comment') : null;
-            $this->documents->ensureFor($invoice);
-            $invoice->update(['approval_status' => 'approved', 'approval_step' => null, 'approved_at' => now(), 'status' => 'confirmed',
-                'submitted_by' => $invoice->submitted_by ?? $by->id, 'submitted_at' => $invoice->submitted_at ?? now()]);
-            $this->log($invoice, 'locked', $by, $reason);
-            $reopened ? $this->documents->reissueCommercial($invoice->fresh(), $reason) : $this->documents->issueCommercial($invoice->fresh());
-        });
-    }
-
-    /** Opens a locked invoice for corrections; the reason is kept and shown until it is locked again. */
-    public function unlock(Invoice $invoice, User $by, string $reason): void
-    {
-        if ($invoice->approval_status !== 'approved') {
-            throw ValidationException::withMessages(['approval' => __('Yalnız kilidlənmiş faktura açıla bilər.')]);
-        }
-        DB::transaction(function () use ($invoice, $by, $reason) {
-            $invoice->update(['approval_status' => 'unlocked']);
-            $this->log($invoice, 'unlocked', $by, $reason);
-        });
     }
 
     private function log(Invoice $invoice, string $action, User $by, ?string $comment): void

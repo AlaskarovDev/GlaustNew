@@ -206,8 +206,6 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/invoices/{invoice}/adjustments', [\App\Http\Controllers\InvoiceAdjustmentController::class, 'store'])->name('invoices.adjustments.store');
         Route::patch('/invoice-adjustments/{adjustment}', [\App\Http\Controllers\InvoiceAdjustmentController::class, 'update'])->name('invoice-adjustments.update');
         Route::delete('/invoice-adjustments/{adjustment}', [\App\Http\Controllers\InvoiceAdjustmentController::class, 'destroy'])->name('invoice-adjustments.destroy');
-        Route::post('/invoices/{invoice}/approval/finalize', [InvoiceApprovalController::class, 'finalize'])->name('invoices.approval.finalize');
-        Route::post('/invoices/{invoice}/approval/unlock', [InvoiceApprovalController::class, 'unlock'])->name('invoices.approval.unlock');
         Route::post('/invoices/{invoice}/approval/withdraw', [InvoiceApprovalController::class, 'withdraw'])->name('invoices.approval.withdraw');
         Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
 

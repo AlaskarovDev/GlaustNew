@@ -62,7 +62,7 @@
             $d = azdate($invoice->fx_date);
             $computed = \App\Support\Invoices\RubConverter::computed($invoice);
             $overridden = \App\Support\Invoices\RubConverter::isOverridden($invoice);
-            $canEdit = auth()->user()->can('projects.update') && ! $invoice->isLocked();
+            $canEdit = auth()->user()->can('projects.update');
         @endphp
         <div class="step-summary">
             <div class="flex items-center gap-2">
@@ -129,7 +129,7 @@
         </div>
     @endif
 
-    @if(auth()->user()->can('projects.update') && ! $invoice->isLocked())
+    @if(auth()->user()->can('projects.update'))
         <form method="POST" action="{{ route('invoices.rub', $invoice) }}" x-show="editing" x-collapse {{ $invoice->hasRub() && ! $failed ? 'x-cloak' : '' }} class="step-form">
             @csrf
             <input type="hidden" name="fx_source" :value="source">

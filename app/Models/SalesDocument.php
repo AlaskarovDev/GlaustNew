@@ -21,17 +21,20 @@ class SalesDocument extends Model
     public const KINDS = [
         'proforma' => ['Proforma Invoice', 'Alıcıya proforma faktura (EN)'],
         'specification' => ['Спецификация', 'Müqaviləyə spesifikasiya (RU)'],
-        'commercial' => ['Commercial Invoice', 'Kommersiya fakturası (təsdiqdən sonra)'],
+        'commercial' => ['Commercial Invoice', 'Kommersiya fakturası (EN)'],
         'packing' => ['Packing List', 'Qablaşdırma siyahısı — paletlər və çəkilər (EN)'],
     ];
 
-    /** Created automatically when the calculation is complete; the commercial invoice comes from the approval. */
+    /** Follow the calculation (refreshable from it); the commercial invoice is created with them and follows the specification. */
     public const AUTO_KINDS = ['proforma', 'specification'];
 
     protected $guarded = ['id', 'company_id'];
 
     /** Why the next save changes the total (kept on the revision); set by the code that saves. */
     public ?string $revisionReason = null;
+
+    /** Commercial invoice only: the next change of the total also corrects the seller's invoice by the same share. */
+    public bool $adjustSeller = false;
 
     protected static function booted(): void
     {
@@ -47,9 +50,9 @@ class SalesDocument extends Model
                 'total_before' => $before, 'total_after' => $after, 'difference' => round($after - $before, 2),
                 'reason' => $doc->revisionReason, 'user_id' => auth()->id(),
             ]);
-            // the commercial invoice is corrected because the seller's invoice was wrong: correct that one in
-            // its own currency by the same share (editable / removable on the Trade)
-            if ($doc->kind === 'commercial' && $before > 0 && ($inv = $doc->sourceInvoice)) {
+            // asked for when the commercial invoice is corrected because the seller's invoice was wrong: correct
+            // that one in its own currency by the same share (editable / removable on the Trade)
+            if ($doc->kind === 'commercial' && $doc->adjustSeller && $before > 0 && ($inv = $doc->sourceInvoice)) {
                 InvoiceAdjustment::create([
                     'invoice_id' => $inv->id, 'deal_id' => $inv->deal_id, 'sales_document_revision_id' => $revision->id,
                     'adjustment_date' => today(), 'currency' => $inv->currency,
@@ -58,6 +61,7 @@ class SalesDocument extends Model
                 ]);
             }
             $doc->revisionReason = null;
+            $doc->adjustSeller = false;
         });
     }
 
@@ -99,21 +103,6 @@ class SalesDocument extends Model
     public function isProforma(): bool
     {
         return $this->kind === 'proforma';
-    }
-
-    /** The commercial invoice is final; the others freeze while their invoice is in approval or approved. */
-    public function isLocked(): bool
-    {
-        if ($this->kind === 'packing') {
-            return false; // pallets and weights are often known only after the invoice is locked
-        }
-
-        // the commercial invoice is final — except while its invoice is temporarily unlocked for corrections
-        if ($this->kind === 'commercial') {
-            return $this->sourceInvoice?->approval_status !== 'unlocked';
-        }
-
-        return (bool) $this->sourceInvoice?->isLocked();
     }
 
     public function title(): string

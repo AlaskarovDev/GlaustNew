@@ -136,9 +136,6 @@ class InvoiceController extends Controller
     {
         $this->authorize('projects.update');
         abort_unless($invoice->isManual(), 404);
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $request->merge(['final_amount' => parse_number($request->input('final_amount'))]);
         $before = $invoice->final_amount !== null ? round((float) $invoice->final_amount, 2) : null;
         $changing = $before !== null && abs($before - round((float) $request->input('final_amount'), 2)) >= 0.005;
@@ -167,9 +164,6 @@ class InvoiceController extends Controller
     {
         $this->authorize('projects.update');
         abort_unless($invoice->isManual(), 404);
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $invoice->update(['final_amount' => null, 'final_currency' => null]);
 
         return back()->with('success', __('Yekun məbləğ silindi.'));
@@ -201,9 +195,6 @@ class InvoiceController extends Controller
     public function status(Request $request, Invoice $invoice): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $data = $request->validate(['status' => ['required', Rule::in(array_keys(Invoice::STATUSES))]]);
         $invoice->update($data);
 
@@ -217,9 +208,6 @@ class InvoiceController extends Controller
     public function logistics(Request $request, Invoice $invoice, \App\Support\Invoices\LogisticsAllocator $allocator): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->status === 'cancelled') {
             return back()->with('error', __('Ləğv edilmiş fakturaya xərc əlavə olunmur.'));
         }
@@ -267,9 +255,6 @@ class InvoiceController extends Controller
     public function updateItems(Request $request, Invoice $invoice, \App\Support\Invoices\FreightDiscount $terms): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
             return back()->with('error', __('Yalnız import olunmuş satıcı fakturasının sətirləri redaktə olunur.'));
         }
@@ -345,9 +330,6 @@ class InvoiceController extends Controller
     public function terms(Request $request, Invoice $invoice, \App\Support\Invoices\FreightDiscount $terms): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
             return back()->with('error', __('Navlun və endirim yalnız məhsul sətirləri olan satıcı fakturasına tətbiq olunur.'));
         }
@@ -384,9 +366,6 @@ class InvoiceController extends Controller
     public function clearLogistics(Invoice $invoice, \App\Support\Invoices\LogisticsAllocator $allocator): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $allocator->clear($invoice);
 
         return back()->with('success', __('Logistika xərci silindi.'));
@@ -396,9 +375,6 @@ class InvoiceController extends Controller
     public function commission(Request $request, Invoice $invoice, \App\Support\Invoices\CommissionCalculator $calculator): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->status === 'cancelled') {
             return back()->with('error', __('Ləğv edilmiş fakturaya komissiya tətbiq olunmur.'));
         }
@@ -417,9 +393,6 @@ class InvoiceController extends Controller
     public function clearCommission(Invoice $invoice, \App\Support\Invoices\CommissionCalculator $calculator): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $calculator->clear($invoice);
 
         return back()->with('success', __('Komissiya silindi.'));
@@ -432,9 +405,6 @@ class InvoiceController extends Controller
     public function rub(Request $request, Invoice $invoice, \App\Support\Invoices\RubConverter $converter): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->status === 'cancelled') {
             return back()->with('error', __('Ləğv edilmiş fakturada çevirmə edilmir.'));
         }
@@ -460,9 +430,6 @@ class InvoiceController extends Controller
     public function rubRate(Request $request, Invoice $invoice, \App\Support\Invoices\RubConverter $converter): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if (! $invoice->hasRub()) {
             return back()->with('error', __('Əvvəlcə kursu tətbiq edin.'));
         }
@@ -491,9 +458,6 @@ class InvoiceController extends Controller
     public function overrideItems(Request $request, Invoice $invoice): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
             return back()->with('error', __('Yalnız import olunmuş satıcı fakturasının sətirləri redaktə olunur.'));
         }
@@ -534,22 +498,12 @@ class InvoiceController extends Controller
     public function clearRub(Invoice $invoice, \App\Support\Invoices\RubConverter $converter): RedirectResponse
     {
         $this->authorize('projects.update');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $converter->clear($invoice);
 
         return back()->with('success', __('RUB çevirməsi silindi.'));
     }
 
-    private function lockedMessage(Invoice $invoice): string
-    {
-        return $invoice->isApproved()
-            ? __('Faktura təsdiqlənib — düzəliş əməliyyatlarına icazə dayandırılıb.')
-            : __('Faktura təsdiqdədir — təsdiq bitənə və ya sorğu geri çəkilənə qədər düzəliş edilmir.');
-    }
-
-    /** Create the buyer's proforma + specification the first time the calculation is complete. */
+    /** Create the buyer's documents (proforma, specification, commercial invoice, packing list) the first time the calculation is complete. */
     private function documentsReady(Invoice $invoice): void
     {
         $created = app(\App\Support\Invoices\SalesDocumentBuilder::class)->ensureFor($invoice);
@@ -558,23 +512,17 @@ class InvoiceController extends Controller
         }
     }
 
-    /** Recreate a deleted proforma/specification (and a missing packing list) from the current calculation. */
+    /** Recreate a deleted or missing buyer document from the current calculation. */
     public function documents(Invoice $invoice, \App\Support\Invoices\SalesDocumentBuilder $builder): RedirectResponse
     {
         $this->authorize('projects.update');
         if ($invoice->isManual()) {
             return back()->with('error', __('Fakturasız məbləğ üçün sənəd hazırlanmır.'));
         }
-        $hasProforma = $invoice->salesDocuments()->where('kind', 'proforma')->exists();
-        $needsPacking = $hasProforma && ! $invoice->salesDocuments()->where('kind', 'packing')->exists();
-        // a locked invoice can still get its packing list (pallets and weights come later)
-        if ($invoice->isLocked() && ! $needsPacking) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         if (! $invoice->rubReady()) {
             return back()->with('error', __('Əvvəlcə 3 addımı tamamlayın: logistika, komissiya, RUB konvertasiyası.'));
         }
-        $created = $invoice->isLocked() ? [$builder->createPacking($invoice)] : $builder->ensureFor($invoice);
+        $created = $builder->ensureFor($invoice);
 
         return back()->with('success', $created ? __('Yaradıldı: ').collect($created)->map(fn ($d) => $d->title().' '.$d->number)->implode(', ').'.' : __('Sənədlər artıq mövcuddur.'));
     }
@@ -582,9 +530,6 @@ class InvoiceController extends Controller
     public function destroy(Invoice $invoice): RedirectResponse
     {
         $this->authorize('projects.delete');
-        if ($invoice->isLocked()) {
-            return back()->with('error', $this->lockedMessage($invoice));
-        }
         $deal = $invoice->deal_id;
         DB::transaction(function () use ($invoice) {
             $invoice->salesDocuments()->get()->each->delete();   // its proforma / specification / CI / PL go with it

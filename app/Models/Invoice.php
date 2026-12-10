@@ -121,17 +121,11 @@ class Invoice extends Model
         return $this->hasLogistics() && $this->hasCommission() && $this->hasRub();
     }
 
-    public const APPROVAL_STATUSES = ['pending' => ['Təsdiqdədir', 'amber'], 'approved' => ['Təsdiqlənib', 'green'], 'rejected' => ['Geri qaytarılıb', 'rose'], 'unlocked' => ['Müvəqqəti kilidsiz', 'amber']];
+    public const APPROVAL_STATUSES = ['pending' => ['Təsdiqdədir', 'amber'], 'approved' => ['Təsdiqlənib', 'green'], 'rejected' => ['Geri qaytarılıb', 'rose']];
 
     public function approvals(): HasMany
     {
         return $this->hasMany(InvoiceApproval::class)->orderBy('id');
-    }
-
-    /** No edits while an approval is running or after it was approved. */
-    public function isLocked(): bool
-    {
-        return in_array($this->approval_status, ['pending', 'approved'], true);
     }
 
     public function isApproved(): bool

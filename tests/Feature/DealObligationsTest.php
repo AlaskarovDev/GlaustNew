@@ -92,10 +92,10 @@ class DealObligationsTest extends TestCase
         $this->post(route('deals.payments.store', $deal), ['transaction_date' => $day, 'currency' => 'RUB', 'amount' => (string) $pf->grandTotal(), 'bank_account_id' => $rub->id])->assertSessionHasNoErrors();
         $this->post(route('deals.payments.store', $deal), ['direction' => 'out', 'payment_date' => $day, 'currency' => 'EUR', 'amount' => (string) ((float) $inv->total + 100), 'bank_account_id' => $eur->id])->assertSessionHasNoErrors();
 
-        // the commercial invoice comes out 673.14 lower than the proforma
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
+        // the commercial invoice (created with the proforma) comes out 673.14 lower, and the seller's invoice was wrong too
         $this->inTenant($admin, function () {
             $ci = \App\Models\SalesDocument::where('kind', 'commercial')->firstOrFail();
+            $ci->adjustSeller = true;
             $lines = $ci->lines;
             $lines[0]['total'] = round($lines[0]['total'] - 673.14, 2);
             $ci->update(['lines' => $lines, 'total' => round((float) $ci->total - 673.14, 2)]);

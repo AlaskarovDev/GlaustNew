@@ -80,7 +80,7 @@
             @if($invoice->contract)<a href="{{ route('contracts.show', $invoice->contract) }}" class="block font-mono font-semibold hover:text-brand-ink">{{ $invoice->contract->number }}</a>@else<div>—</div>@endif
             <div class="text-[11px] text-faint">{{ $invoice->type === 'supplier' ? __('alış müqaviləsi') : __('satış müqaviləsi') }}</div></div>
         <div class="card p-4" style="--i:4"><div class="text-xs text-muted">{{ __('Status') }}</div>
-            @if(auth()->user()->can('projects.update') && ! $invoice->isLocked())
+            @if(auth()->user()->can('projects.update'))
                 <form method="POST" action="{{ route('invoices.status', $invoice) }}" x-data class="mt-1">@csrf @method('PUT')
                     <select name="status" class="input !h-8 text-sm" @change="$el.form.requestSubmit()" aria-label="{{ __('Status') }}">
                         @foreach(\App\Models\Invoice::STATUSES as $k => [$l])<option value="{{ $k }}" @selected($invoice->status === $k)>{{ __($l) }}</option>@endforeach
@@ -94,7 +94,7 @@
     </div>
 
     @if($invoice->type === 'supplier')
-        @unless($manual)@include('invoices._approval')@endunless
+        @if(! $manual && \App\Services\InvoiceApprovalService::flowEnabled())@include('invoices._approval')@endif
         @if($manual)
             <div class="card p-4 mb-5 flex gap-3 text-sm bg-surface-2"><x-icon name="info" class="size-5 text-brand shrink-0"/>
                 <div>{{ __('Fakturasız məbləğ: mallar daxil edilmir, sənədlər hazırlanmır və hesablama aparılmır. Yekun məbləğ 0-cı addımda yazılır; logistika, komissiya və kurslar yalnız yadda saxlanılır.') }}</div></div>
@@ -123,7 +123,7 @@
         @include('partials.history', ['history' => $history])
         <div class="space-y-6">
             @include('partials.attachments', ['model' => $invoice, 'type' => 'invoice', 'ability' => 'projects.update'])
-            @if(auth()->user()->can('projects.delete') && ! $invoice->isLocked())
+            @if(auth()->user()->can('projects.delete'))
                 <x-delete-form :action="route('invoices.destroy', $invoice)" :label="__('Fakturanı sil')" button="btn btn-ghost w-full text-danger hover:!bg-danger-soft" :message="__('Faktura :v1, onun sətirləri və alıcı üçün sənədləri silinəcək.', ['v1' => $invoice->number])"/>
             @endif
         </div>

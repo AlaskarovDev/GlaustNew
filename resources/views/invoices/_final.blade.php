@@ -36,7 +36,7 @@
         </div>
     @endif
 
-    @if(auth()->user()->can('projects.update') && ! $invoice->isLocked())
+    @if(auth()->user()->can('projects.update'))
         <form method="POST" action="{{ route('invoices.final', $invoice) }}" x-show="editing" x-collapse {{ $has && ! $failed ? 'x-cloak' : '' }} class="px-5 pb-5 flex flex-wrap items-end gap-3">
             @csrf
             <x-field :label="__('Yekun məbləğ').' ('.$cur.')'" name="final_amount" required class="flex-1 min-w-[220px]">

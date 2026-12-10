@@ -30,13 +30,13 @@ class Signatories
         return $t === '' || str_starts_with($t, self::PREFIX['ru']) || str_starts_with($t, self::PREFIX['en']);
     }
 
-    /** Our director changed: documents not locked follow it (hand-typed signatories are kept). */
+    /** Our director changed: the documents follow it (hand-typed signatories are kept). */
     public static function syncCompany(Company $company): int
     {
         return self::sync(SalesDocument::query(), 'seller_signatory', $company->director_name);
     }
 
-    /** A buyer's director changed: its documents not locked follow it. */
+    /** A buyer's director changed: its documents follow it. */
     public static function syncCounterparty(Counterparty $cp): int
     {
         return self::sync(SalesDocument::where('counterparty_id', $cp->id), 'buyer_signatory', $cp->director_name);
@@ -46,7 +46,7 @@ class Signatories
     {
         $n = 0;
         foreach ($query->with('sourceInvoice')->get() as $doc) {
-            if ($doc->isLocked() || ! self::generated($doc->{$field})) {
+            if (! self::generated($doc->{$field})) {
                 continue;
             }
             $line = self::line($doc->kind, $name);

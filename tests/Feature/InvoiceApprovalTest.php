@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\CalculatedInvoice;
 use Tests\TestCase;
 
-/** Təsdiq axını: submit -> approvers in order -> commercial invoice, everything locked. */
+/** Təsdiq axını: submit -> approvers in order -> confirmed. Nothing is locked; the commercial invoice comes with the proforma. */
 class InvoiceApprovalTest extends TestCase
 {
     use CalculatedInvoice, RefreshDatabase;
@@ -36,76 +36,47 @@ class InvoiceApprovalTest extends TestCase
         return $this->inTenant($admin, fn () => Invoice::with('salesDocuments')->find($inv->id));
     }
 
-    /** Chain off (default): approve & lock in one step, unlock with a reason, correct, re-form; total changes are kept. */
-    public function test_lock_unlock_with_reason_and_reform(): void
+    /** No locks: the commercial invoice comes with the proforma, stays editable, and every change of its total keeps the difference. */
+    public function test_commercial_invoice_comes_with_the_proforma_and_keeps_its_differences(): void
     {
         [$admin, $inv] = $this->ready(false);
-        $this->actingAs($admin)->get(route('invoices.show', $inv))->assertOk()->assertSee('Fakturanı təsdiqlə və kilidlə')->assertDontSee('Fakturanı təsdiqə göndər');
-        $this->get(route('settings.index'))->assertDontSee('Təsdiq axını');
-
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
         $inv = $this->fresh($admin, $inv);
-        $this->assertTrue($inv->isLocked());
         $ci = $inv->salesDocuments->firstWhere('kind', 'commercial');
-        $this->assertNotNull($ci);
-        $this->post(route('invoices.commission', $inv), ['commission_rate' => '5'])->assertSessionHas('error');
-
-        // unlock needs a reason
-        $this->post(route('invoices.approval.unlock', $inv), ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->post(route('invoices.approval.unlock', $inv), ['reason' => 'Alıcı qiyməti dəyişdi'])->assertRedirect(route('invoices.show', [$inv, 'edit' => 1]));
-        $inv = $this->fresh($admin, $inv);
-        $this->assertSame('unlocked', $inv->approval_status);
-        $this->assertFalse($inv->isLocked());
-        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Alıcı qiyməti dəyişdi')->assertSee('Yenidən formalaşdır və kilidlə');
-
-        // correct: commission 3.5 % -> 5 %, refresh the documents, re-form
-        $this->post(route('invoices.commission', $inv), ['commission_rate' => '5'])->assertSessionHasNoErrors();
-        $this->applyRub($inv);
         $pf = $inv->salesDocuments->firstWhere('kind', 'proforma');
-        $sp = $inv->salesDocuments->firstWhere('kind', 'specification');
-        $before = (float) $pf->total;
-        $this->post(route('sales-documents.refresh', $pf))->assertSessionHasNoErrors();
-        $this->post(route('sales-documents.refresh', $sp))->assertSessionHasNoErrors();
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
+        $this->assertNotNull($ci, 'created together with the proforma');
+        $this->assertStringStartsWith('I1/', $ci->number);
+        $this->assertEqualsWithDelta($pf->grandTotal(), $ci->grandTotal(), 0.001);
+        $this->actingAs($admin)->get(route('invoices.show', $inv))->assertOk()->assertSee('Commercial Invoice')
+            ->assertDontSee('kilidlə')->assertDontSee('Fakturanı təsdiqə göndər');
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('Redaktə edilə bilən sənəd')->assertSee('Inv. Number');
 
-        $inv = $this->fresh($admin, $inv);
-        $this->assertTrue($inv->isApproved());
-        $ci2 = $inv->salesDocuments->firstWhere('kind', 'commercial');
-        $this->assertSame($ci->number, $ci2->number, 'the commercial invoice keeps its number');
-        $this->assertGreaterThan((float) $ci->total, (float) $ci2->total);
-        $revs = $this->inTenant($admin, fn () => \App\Models\SalesDocumentRevision::where('deal_id', $inv->deal_id)->get());
-        $pfRev = $revs->firstWhere('sales_document_id', $pf->id);
-        $this->assertEqualsWithDelta($before, (float) $pfRev->total_before, 0.001);
-        $this->assertEqualsWithDelta((float) $pfRev->total_after - $before, (float) $pfRev->difference, 0.001);
-        $ciRev = $revs->firstWhere('sales_document_id', $ci->id);
-        $this->assertSame('Alıcı qiyməti dəyişdi', $ciRev->reason, 'the unlock reason travels to the commercial invoice change');
+        // the calculation stays editable after the documents exist
+        $this->post(route('invoices.commission', $inv), ['commission_rate' => '5'])->assertSessionHasNoErrors();
 
-        $this->get(route('deals.show', $inv->deal_id))->assertOk()->assertSee('Proforma və Commercial Invoice məbləğləri')->assertSee('Alıcı qiyməti dəyişdi');
-    }
-
-    /** While unlocked the commercial invoice itself can be corrected; re-forming keeps those hand edits. */
-    public function test_commercial_invoice_lines_editable_while_unlocked(): void
-    {
-        [$admin, $inv] = $this->ready(false);
-        $this->actingAs($admin)->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
-        $ci = $this->fresh($admin, $inv)->salesDocuments->firstWhere('kind', 'commercial');
-        $payload = fn ($price) => ['number' => $ci->number, 'doc_date' => today()->toDateString(),
+        // a hand correction of the commercial invoice: difference and reason kept, the seller's invoice untouched unless asked
+        $payload = fn ($price, array $extra = []) => $extra + ['number' => $ci->number, 'doc_date' => today()->toDateString(),
             'lines' => [['description' => 'Corrected goods', 'hs_code' => '3215', 'uom' => 'kg', 'quantity' => '100', 'unit_price' => $price]]];
+        $this->put(route('sales-documents.update', $ci), $payload('10', ['revision_reason' => 'Alıcı miqdarı dəyişdi']))->assertSessionHasNoErrors();
+        $rev = $this->inTenant($admin, fn () => \App\Models\SalesDocumentRevision::where('sales_document_id', $ci->id)->latest('id')->firstOrFail());
+        $this->assertSame(['Alıcı miqdarı dəyişdi', 1000.0], [$rev->reason, (float) $rev->total_after]);
+        $this->assertEqualsWithDelta(1000 - (float) $ci->total, (float) $rev->difference, 0.001);
+        $this->assertSame(0, $this->inTenant($admin, fn () => \App\Models\InvoiceAdjustment::count()));
 
-        $this->put(route('sales-documents.update', $ci), $payload('10'))->assertSessionHas('error');   // locked
-        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('Inv. Number')->assertDontSee('Спецификация №');
+        $this->put(route('sales-documents.update', $ci), $payload('12,5', ['adjust_seller' => '1']))->assertSessionHasNoErrors();
+        $adj = $this->inTenant($admin, fn () => \App\Models\InvoiceAdjustment::firstOrFail());
+        $this->assertSame(round(250 * (float) $inv->total / 1000, 2), (float) $adj->amount, 'the seller invoice corrected by the same share');
 
-        $this->post(route('invoices.approval.unlock', $inv), ['reason' => 'Miqdar dəyişdi']);
-        $this->put(route('sales-documents.update', $ci), $payload('12,5'))->assertSessionHasNoErrors();
-        $this->post(route('invoices.approval.finalize', $inv))->assertSessionHasNoErrors();
-
-        $ci = $this->inTenant($admin, fn () => SalesDocument::find($ci->id));
-        $this->assertSame(1250.0, (float) $ci->total, 'hand edits made while unlocked are kept');
-        $this->assertSame('Corrected goods', $ci->lines[0]['description']);
-        $this->assertTrue($ci->isLocked());
+        // the commercial invoice differs from the specification now: it can follow it again
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('Spesifikasiyadan yenilə');
+        $this->post(route('sales-documents.refresh', $ci))->assertSessionHasNoErrors();
+        $ci2 = $this->inTenant($admin, fn () => SalesDocument::find($ci->id));
+        $this->assertSame($ci->number, $ci2->number, 'the commercial invoice keeps its number');
+        $this->assertEqualsWithDelta((float) $ci->total, (float) $ci2->total, 0.001);
+        $this->assertSame(1, $this->inTenant($admin, fn () => \App\Models\InvoiceAdjustment::count()), 'following the specification does not correct the seller');
+        $this->delete(route('invoices.destroy', $inv))->assertRedirect();
     }
 
-    public function test_full_flow_issues_the_commercial_invoice_and_locks_everything(): void
+    public function test_full_flow_confirms_the_invoice_without_locking(): void
     {
         [$admin, $inv, $first, $second] = $this->ready();
 
@@ -121,12 +92,8 @@ class InvoiceApprovalTest extends TestCase
         $this->assertSame($first->id, $inv->currentApproverId());
         $this->assertTrue($this->inTenant($admin, fn () => Reminder::where('user_id', $first->id)->where('source', 'approval')->exists()), 'approver is notified');
 
-        // Locked while pending: calculation and documents refuse changes.
-        $this->post(route('invoices.commission', $inv), ['commission_rate' => '5'])->assertSessionHas('error');
-        $this->assertSame(3.5, (float) $this->fresh($admin, $inv)->commission_rate);
         $sp = $inv->salesDocuments->firstWhere('kind', 'specification');
-        $this->put(route('sales-documents.update', $sp), ['number' => 'X', 'doc_date' => today()->toDateString(), 'lines' => $sp->lines])->assertSessionHas('error');
-        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Faktura təsdiqdədir');
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Təsdiqdədir');
 
         // Only the current approver decides.
         $this->actingAs($second)->post(route('invoices.approval.decide', $inv), ['decision' => 'approve'])->assertSessionHasErrors('approval');
@@ -134,18 +101,19 @@ class InvoiceApprovalTest extends TestCase
         $this->post(route('invoices.approval.decide', $inv), ['decision' => 'approve'])->assertSessionHasNoErrors();
         $this->assertSame($second->id, $this->fresh($admin, $inv)->currentApproverId());
 
-        // Rejection needs a reason; it unlocks and tells the submitter.
+        // Rejection needs a reason; it tells the submitter.
         $this->actingAs($second)->post(route('invoices.approval.decide', $inv), ['decision' => 'reject'])->assertSessionHasErrors('comment');
         $this->post(route('invoices.approval.decide', $inv), ['decision' => 'reject', 'comment' => 'Kursu yoxlayın'])->assertSessionHasNoErrors();
         $this->assertSame('rejected', $this->fresh($admin, $inv)->approval_status);
         $this->assertTrue($this->inTenant($admin, fn () => Reminder::where('user_id', $admin->id)->where('title', 'like', '%geri qaytarıldı%')->exists()));
         $this->actingAs($admin)->get(route('invoices.show', $inv))->assertSee('Kursu yoxlayın');
 
-        // Unlocked: edit the specification like the SP sheet, then resubmit and approve twice.
+        // Edit the specification like the SP sheet, let the commercial invoice follow it, then resubmit and approve twice.
         $lines = $sp->lines;
         $lines[8] = ['description' => $lines[8]['description'], 'hs_code' => $lines[8]['hs_code'], 'uom' => 'м2', 'quantity' => '7960', 'unit_price' => '69,15'];
         $lines[7]['unit_price'] = '1614,92';
         $this->put(route('sales-documents.update', $sp), ['number' => $sp->number, 'doc_date' => $sp->doc_date->toDateString(), 'lines' => $lines])->assertSessionHasNoErrors();
+        $this->post(route('sales-documents.refresh', $inv->salesDocuments->firstWhere('kind', 'commercial')))->assertSessionHasNoErrors();
         $this->post(route('invoices.approval.submit', $inv))->assertSessionHasNoErrors();
         $this->actingAs($first)->post(route('invoices.approval.decide', $inv), ['decision' => 'approve']);
         $this->actingAs($second)->post(route('invoices.approval.decide', $inv), ['decision' => 'approve', 'comment' => 'OK'])->assertSessionHasNoErrors();
@@ -161,16 +129,12 @@ class InvoiceApprovalTest extends TestCase
         $this->assertSame(550434.0, (float) $ci->lines[8]['total'], 'lines of the edited specification');
         $this->assertSame(19800178.0, $ci->grandTotal(), 'INVOICE sheet total');
 
-        // Approved: red notice, the commercial invoice downloads, nothing can be changed.
-        $this->actingAs($admin)->get(route('invoices.show', $inv))->assertOk()
-            ->assertSee('Fakturada düzəliş əməliyyatlarına icazə dayandırılıb')->assertSee('Commercial Invoice '.$ci->number);
+        // the commercial invoice downloads; everything stays editable
+        $this->actingAs($admin);
         $pdf = $this->get(route('sales-documents.pdf', $ci));
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
         $this->assertStringContainsString('Commercial', (string) $pdf->headers->get('content-disposition'));
-        $this->post(route('invoices.logistics', $inv), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '1', 'logistics_currency' => 'EUR'])->assertSessionHas('error');
-        $this->put(route('sales-documents.update', $ci), ['number' => 'X', 'doc_date' => today()->toDateString(), 'lines' => $ci->lines])->assertSessionHas('error');
-        $this->delete(route('invoices.destroy', $inv))->assertSessionHas('error');
-        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('təsdiqdən sonra yaradılıb');
+        $this->put(route('sales-documents.update', $ci), ['number' => $ci->number, 'doc_date' => today()->toDateString(), 'lines' => $ci->lines])->assertSessionHasNoErrors();
         $this->get(route('deals.show', $inv->deal_id))->assertOk()->assertSee('Commercial Invoice');
     }
 
@@ -184,8 +148,7 @@ class InvoiceApprovalTest extends TestCase
         $this->post(route('invoices.approval.submit', $inv))->assertSessionHasErrors('approval');
         $this->actingAs($first)->post(route('invoices.approval.withdraw', $inv))->assertSessionHasErrors('approval');
         $this->actingAs($admin)->post(route('invoices.approval.withdraw', $inv))->assertSessionHasNoErrors();
-        $this->assertFalse($this->fresh($admin, $inv)->isLocked());
         $this->post(route('invoices.commission', $inv), ['commission_rate' => '4'])->assertSessionHasNoErrors();
-        $this->assertSame(0, $this->inTenant($admin, fn () => SalesDocument::where('kind', 'commercial')->count()));
+        $this->assertSame(1, $this->inTenant($admin, fn () => SalesDocument::where('kind', 'commercial')->count()), 'it came with the proforma');
     }
 }

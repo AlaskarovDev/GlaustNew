@@ -27,7 +27,7 @@
         <x-icon name="pencil" class="size-4 text-brand-ink mt-0.5 shrink-0"/>
         <div class="flex-1 min-w-[220px]">
             <b class="text-brand-ink">{{ __('Redaktə edilə bilən sənəd.') }}</b>
-            {{ __('Proforma ilə birlikdə avtomatik yaradılıb: məhsullar 1-ci paletdədir. Paletləri, colli/ölçüləri, miqdarları və çəkiləri daxil edin — oxşar paletləri «Paleti kopyala» ilə tez əlavə edin. Faktura kilidlənəndən sonra da dəyişdirilə bilər.') }}
+            {{ __('Proforma ilə birlikdə avtomatik yaradılıb: məhsullar 1-ci paletdədir. Paletləri, colli/ölçüləri, miqdarları və çəkiləri daxil edin — oxşar paletləri «Paleti kopyala» ilə tez əlavə edin.') }}
         </div>
         <span class="text-xs text-muted">{{ __('Son dəyişiklik:') }} {{ azdate($doc->updated_at, true) }}{{ $doc->editor ? ' · '.$doc->editor->name : '' }}</span>
     </div>

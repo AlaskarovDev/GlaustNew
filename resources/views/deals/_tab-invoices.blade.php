@@ -32,11 +32,9 @@
                             <td class="text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1">
                                 <a href="{{ route('invoices.show', $inv) }}" class="btn btn-secondary btn-sm group-hover:!border-brand group-hover:!text-brand-ink">{{ __('Aç') }} <x-icon name="arrow-right" class="size-3.5"/></a>
-                                @if(auth()->user()->can('projects.delete') && ! $inv->isLocked())
+                                @can('projects.delete')
                                     <x-delete-form :action="route('invoices.destroy', $inv)" label="" :message="__('Faktura :v1, onun sətirləri və alıcı üçün sənədləri silinəcək.', ['v1' => $inv->number])"/>
-                                @elseif($inv->isLocked())
-                                    <span class="text-faint" title="{{ __('Təsdiqlənib — silmək üçün əvvəlcə kilidi açın') }}"><x-icon name="lock" class="size-4"/></span>
-                                @endif
+                                @endcan
                                 </div>
                             </td>
                         </tr>

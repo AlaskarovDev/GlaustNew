@@ -27,6 +27,7 @@ class SalesDocumentController extends Controller
         $sibling = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('id', '!=', $document->id)->first();
 
         if ($document->isPacking()) {
+            $builder->ensurePackingTable($document);
             $proforma = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('kind', 'proforma')->first();
 
             return view('sales-documents.packing', ['doc' => $document, 'history' => $history, 'proforma' => $proforma,
@@ -127,9 +128,10 @@ class SalesDocumentController extends Controller
         return back()->with('success', __('Sətirlər hesablamadan yeniləndi.'));
     }
 
-    public function pdf(Request $request, SalesDocument $document, PdfExporter $pdf): Response
+    public function pdf(Request $request, SalesDocument $document, PdfExporter $pdf, SalesDocumentBuilder $builder): Response
     {
         $document->load('deal');
+        $builder->ensurePackingTable($document);
         $company = tenant();
         $logo = null;
         if ($company->logo_path && Storage::disk('local')->exists($company->logo_path)) {
@@ -145,76 +147,22 @@ class SalesDocumentController extends Controller
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
     }
 
-    /** Packing list: header + pallets, each with its items and weights. */
+    /** Packing list: the header and its table (our PL form, or the manufacturer's list brought in by the AI). */
     private function updatePacking(Request $request, SalesDocument $document): RedirectResponse
     {
-        if ($document->hasTable() && $request->has('table_json')) {   // the manufacturer's list in our form, edited
-            $data = $request->validate([
-                'number' => ['required', 'string', 'max:64'], 'doc_date' => ['required', 'date'],
-                'contract_number' => ['nullable', 'string', 'max:64'], 'contract_date' => ['nullable', 'string', 'max:32'],
-                'heading' => ['nullable', 'string', 'max:120'], 'seller_block' => ['nullable', 'string', 'max:2000'],
-                'customer_block' => ['nullable', 'string', 'max:2000'], 'notes' => ['nullable', 'string', 'max:2000'],
-                'seller_signatory' => ['nullable', 'string', 'max:255'], 'table_json' => ['required', 'string', 'max:3000000'],
-            ], [], ['number' => __('Nömrə'), 'doc_date' => __('Tarix')]);
-            $table = json_decode($data['table_json'], true);
-            if (! is_array($table) || empty($table['columns'])) {
-                return back()->withInput()->with('error', __('Cədvəl oxunmadı — səhifəni yeniləyib yenidən cəhd edin.'));
-            }
-            unset($data['table_json']);
-            $data['packing_table'] = \App\Support\Packing\PackingTable::normalize($table + ['sources' => $document->packing_table['sources'] ?? []]);
-            $data['updated_by'] = $request->user()->id;
-            $document->update($data);
-
-            return back()->with('success', 'Packing List '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.'));
-        }
-        $num = fn ($v) => $v === null || trim((string) $v) === '' ? null : parse_number($v);
-        $pallets = [];
-        foreach (array_values((array) $request->input('pallets', [])) as $p) {
-            if (! is_array($p)) {
-                continue;
-            }
-            $items = [];
-            foreach (array_values((array) ($p['items'] ?? [])) as $it) {
-                if (! is_array($it) || trim((string) ($it['description'] ?? '').(string) ($it['code'] ?? '')) === '') {
-                    continue;
-                }
-                $items[] = ['code' => trim((string) ($it['code'] ?? '')), 'description' => trim((string) ($it['description'] ?? '')), 'package' => trim((string) ($it['package'] ?? '')),
-                    'quantity' => $num($it['quantity'] ?? null), 'qty_unit' => trim((string) ($it['qty_unit'] ?? '')),
-                    'total' => $num($it['total'] ?? null), 'total_unit' => trim((string) ($it['total_unit'] ?? '')), 'weight' => $num($it['weight'] ?? null)];
-            }
-            $pallets[] = ['title' => trim((string) ($p['title'] ?? '')), 'packing' => trim((string) ($p['packing'] ?? '')), 'weight' => $num($p['weight'] ?? null), 'items' => $items];
-        }
-        $request->merge(['pallets' => $pallets]);
         $data = $request->validate([
-            'number' => ['required', 'string', 'max:64'],
-            'doc_date' => ['required', 'date'],
-            'contract_number' => ['nullable', 'string', 'max:64'],
-            'contract_date' => ['nullable', 'string', 'max:32'],
-            'heading' => ['nullable', 'string', 'max:120'],
-            'seller_block' => ['nullable', 'string', 'max:2000'],
-            'customer_block' => ['nullable', 'string', 'max:2000'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-            'seller_signatory' => ['nullable', 'string', 'max:255'],
-            'pallets' => ['required', 'array', 'min:1', 'max:500'],
-            'pallets.*.title' => ['required', 'string', 'max:60'],
-            'pallets.*.packing' => ['nullable', 'string', 'max:120'],
-            'pallets.*.weight' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-            'pallets.*.items' => ['required', 'array', 'min:1', 'max:100'],
-            'pallets.*.items.*.code' => ['nullable', 'string', 'max:40'],
-            'pallets.*.items.*.description' => ['required', 'string', 'max:300'],
-            'pallets.*.items.*.package' => ['nullable', 'string', 'max:40'],
-            'pallets.*.items.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
-            'pallets.*.items.*.qty_unit' => ['nullable', 'string', 'max:16'],
-            'pallets.*.items.*.total' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
-            'pallets.*.items.*.total_unit' => ['nullable', 'string', 'max:16'],
-            'pallets.*.items.*.weight' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-        ], ['pallets.min' => __('Ən azı bir palet olmalıdır.'), 'pallets.*.items.required' => __('Hər paletdə ən azı bir məhsul olmalıdır.')], [
-            'number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'pallets.*.title' => __('Paletin adı'), 'pallets.*.items.*.description' => __('Təsvir'),
-            'pallets.*.weight' => __('Paletlə çəki'), 'pallets.*.items.*.weight' => __('Qablaşdırma ilə çəki'),
-        ]);
-        $data['lines'] = $data['pallets'];
-        unset($data['pallets']);
-        $data['total'] = 0;
+            'number' => ['required', 'string', 'max:64'], 'doc_date' => ['required', 'date'],
+            'contract_number' => ['nullable', 'string', 'max:64'], 'contract_date' => ['nullable', 'string', 'max:32'],
+            'heading' => ['nullable', 'string', 'max:120'], 'seller_block' => ['nullable', 'string', 'max:2000'],
+            'customer_block' => ['nullable', 'string', 'max:2000'], 'notes' => ['nullable', 'string', 'max:2000'],
+            'seller_signatory' => ['nullable', 'string', 'max:255'], 'table_json' => ['required', 'string', 'max:3000000'],
+        ], [], ['number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'table_json' => __('Cədvəl')]);
+        $table = json_decode($data['table_json'], true);
+        if (! is_array($table) || empty($table['columns'])) {
+            return back()->withInput()->with('error', __('Cədvəl oxunmadı — səhifəni yeniləyib yenidən cəhd edin.'));
+        }
+        unset($data['table_json']);
+        $data['packing_table'] = \App\Support\Packing\PackingTable::normalize($table + ['sources' => $document->packing_table['sources'] ?? []]);
         $data['updated_by'] = $request->user()->id;
         $document->update($data);
 

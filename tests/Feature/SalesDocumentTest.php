@@ -118,42 +118,50 @@ class SalesDocumentTest extends TestCase
     }
 
     /** Packing List (PL sheet): created with the proforma and the commercial invoice (its number), products in pallet 1, pallets edited by hand. */
-    public function test_packing_list_with_pallets(): void
+    public function test_packing_list_in_our_pl_form(): void
     {
         config(['glaust.invoice_approval_flow' => false]);
         [$admin, $inv] = $this->calculated();
         $this->applyRub($inv);
         [$pf, $ci, $pl] = $this->inTenant($admin, fn () => [SalesDocument::where('kind', 'proforma')->firstOrFail(), SalesDocument::where('kind', 'commercial')->firstOrFail(), SalesDocument::where('kind', 'packing')->firstOrFail()]);
         $this->assertSame($ci->number, $pl->number);
-        $this->assertCount(1, $pl->pallets());
-        $this->assertSame(count($pf->lines), count($pl->pallets()[0]['items']));
-        $this->assertSame((float) $pf->lines[0]['quantity'], (float) $pl->pallets()[0]['items'][0]['total']);
-        $this->assertSame('kg', $pl->pallets()[0]['items'][0]['total_unit']);
 
-        $this->actingAs($admin)->get(route('sales-documents.show', $pl))->assertOk()->assertSee('Packing List')->assertSee('Proforma ilə yoxlama');
-        $item = fn ($desc, $total) => ['code' => '510.1637.03', 'description' => $desc, 'package' => '200 kg', 'quantity' => (string) ($total / 200), 'qty_unit' => 'stck', 'total' => (string) $total, 'total_unit' => 'kg', 'weight' => '880'];
-        $desc = $pf->lines[0]['description'];
-        $this->put(route('sales-documents.update', $pl), [
-            'number' => $pl->number, 'doc_date' => today()->toDateString(),
-            'pallets' => [
-                ['title' => 'Pallet №1', 'packing' => '4 colli 115 x 115 x 105', 'weight' => '905', 'items' => [$item($desc, 800)]],
-                ['title' => 'Pallet №2', 'packing' => '4 colli 115 x 115 x 105', 'weight' => '905,5', 'items' => [$item($desc, 800), ['description' => '']]],
-            ],
-        ])->assertSessionHasNoErrors();
+        // the PL sheet: No | Description | HS Code | QTY | UOM | Netto (kg) | Brutto (kg) | N of Pallets, a row per product of the proforma
+        $t = $pl->packing_table;
+        $this->assertSame(['No', 'Description', 'HS Code', 'QTY', 'UOM', 'Netto (kg)', 'Brutto (kg)', 'N of Pallets'], array_column($t['columns'], 'label'));
+        $this->assertCount(count($pf->lines), $t['rows']);
+        $this->assertSame(['1', $pf->lines[0]['description'], (string) $pf->lines[0]['hs_code']], array_slice($t['rows'][0]['cells'], 0, 3));
+        $this->assertSame((float) $pf->lines[0]['quantity'], (float) $t['rows'][0]['cells'][3]);
+
+        $this->actingAs($admin)->get(route('sales-documents.show', $pl))->assertOk()->assertSee('Packing List')->assertSee('Proforma ilə yoxlama')->assertSee('N of Pallets');
+        $t['rows'][0]['cells'][5] = '20010';
+        $t['rows'][0]['cells'][6] = '20 530,5';
+        $t['rows'][0]['cells'][7] = '26';
+        $this->put(route('sales-documents.update', $pl), ['number' => $pl->number, 'doc_date' => today()->toDateString(), 'table_json' => json_encode($t)])->assertSessionHasNoErrors();
         $pl = $this->inTenant($admin, fn () => SalesDocument::find($pl->id));
-        $this->assertSame(['pallets' => 2, 'weight' => 1810.5, 'packed' => 1760.0], $pl->packingTotals());
-        $this->assertCount(1, $pl->pallets()[1]['items'], 'empty rows are dropped');
-        $this->assertSame('2 palet · '.num(1810.5).' kg', $pl->summary());
-        $this->put(route('sales-documents.update', $pl), ['number' => 'X', 'doc_date' => today()->toDateString(), 'pallets' => []])->assertSessionHasErrors('pallets');
+        $this->assertSame(['pallets' => 26, 'weight' => 20530.5, 'packed' => 20010.0], $pl->packingTotals(), 'TOTAL left empty: the sums of the rows');
+        $this->assertSame('26 palet · '.num(20530.5).' kg', $pl->summary());
+        $this->put(route('sales-documents.update', $pl), ['number' => 'X', 'doc_date' => today()->toDateString()])->assertSessionHasErrors('table_json');
 
         $pdf = $this->get(route('sales-documents.pdf', $pl));
         $pdf->assertOk();
         $this->assertStringContainsString('application/pdf', $pdf->headers->get('Content-Type'));
+        $html = view('pdf.packing', ['doc' => $pl, 'logo' => null, 'company' => $admin->company])->render();
+        $this->assertStringContainsString('BUYER:', $html);
+        $this->assertStringContainsString('20530.5', $html);
+        $this->assertStringContainsString('>TOTAL<', $html);
 
-        $this->put(route('sales-documents.update', $pl), [
-            'number' => $pl->number, 'doc_date' => today()->toDateString(),
-            'pallets' => [['title' => 'Pallet №1', 'packing' => '', 'weight' => '900', 'items' => [$item($desc, 800)]]],
-        ])->assertSessionHasNoErrors();
+        // a list kept the old way (pallets) opens in our form
+        $this->inTenant($admin, fn () => SalesDocument::whereKey($pl->id)->update(['packing_table' => null,
+            'lines' => json_encode([['title' => 'Pallet №1', 'packing' => '', 'weight' => 905, 'items' => [['description' => $pf->lines[0]['description'], 'total' => 800, 'total_unit' => 'kg', 'weight' => 880]]]])]));
+        $this->get(route('sales-documents.show', $pl))->assertOk();
+        $pl = $this->inTenant($admin, fn () => SalesDocument::find($pl->id));
+        $this->assertSame(['1', $pf->lines[0]['description'], (string) $pf->lines[0]['hs_code'], '800', 'kg', '880', '', ''], $pl->packing_table['rows'][0]['cells']);
+        $this->assertSame(['pallets' => 1, 'weight' => 905.0, 'packed' => 880.0], $pl->packingTotals());
+
+        // back to the start: the proforma's products again
+        $this->post(route('packing-ai.clear', $pl))->assertRedirect();
+        $this->assertCount(count($pf->lines), $this->inTenant($admin, fn () => SalesDocument::find($pl->id))->packing_table['rows']);
         $this->get(route('deals.show', $inv->deal_id))->assertOk()->assertSee('Packing List')->assertSee(__('Yalnız baxış'));
         $this->get(route('invoices.show', $inv))->assertOk()->assertSee(__('Bax'))->assertSee(str_replace('/', '\\/', route('sales-documents.pdf', [$pl, 'inline' => 1])), false);
         $this->get(route('sales-documents.pdf', [$pl, 'inline' => 1]))->assertOk()->assertHeader('Content-Disposition', 'inline; filename="Packing List '.\Illuminate\Support\Str::slug($pl->number).'.pdf"');

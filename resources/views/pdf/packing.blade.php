@@ -1,9 +1,9 @@
-{{-- Packing List (EN), laid out like the company's PL sheet: header as the invoice, then pallet by pallet. --}}
+{{-- Packing List (EN), laid out like the company's PL sheet: header as the invoice, SELLER / BUYER, a row per product
+     (or the manufacturer's columns), TOTAL, signature and date. --}}
 @php
     $n = fn ($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.');
     $block = fn ($text) => collect(preg_split('/\R/', (string) $text))->map(fn ($l) => e($l))
         ->map(fn ($l) => filter_var(trim(html_entity_decode($l)), FILTER_VALIDATE_EMAIL) ? '<span class="mail">'.$l.'</span>' : $l)->implode('<br>');
-    $totals = $doc->packingTotals();
 @endphp
 <!doctype html>
 <html lang="en">
@@ -54,76 +54,45 @@
     </tr>
 </table>
 
-<table class="bar" style="margin-top: 16px;"><tr><td style="width: 50%;">SELLER:</td><td>CUSTOMER:</td></tr></table>
+<table class="bar" style="margin-top: 16px;"><tr><td style="width: 50%;">SELLER:</td><td>BUYER:</td></tr></table>
 <table class="parties"><tr><td style="width: 50%;">{!! $block($doc->seller_block) !!}</td><td>{!! $block($doc->customer_block) !!}</td></tr></table>
 
-@if($doc->hasTable())
-    @php
-        $t = $doc->packing_table;
-        $cols = $t['columns'];
-        $nc = count($cols);
-        $roleOf = array_column($cols, 'role');
-        $tot = $t['totals'] ?? [];
-        $small = $nc > 11 ? '6.5px' : ($nc > 8 ? '7.5px' : '8.5px');
-    @endphp
-    <table class="items" style="font-size: {{ $small }};">
-        <thead><tr>@foreach($cols as $c)<th style="font-size: {{ $small }};">{{ $c['label'] }}</th>@endforeach</tr></thead>
-        <tbody>
-        @foreach($t['rows'] as $r)
-            @if($r['kind'] === 'note')
-                <tr><td colspan="{{ $nc }}" class="l" style="font-size: {{ $small }};">{{ implode(' ', array_filter($r['cells'], fn ($v) => $v !== '')) }}</td></tr>
-            @else
-                <tr @if($r['kind'] === 'subtotal') class="total" @endif>
-                    @foreach($r['cells'] as $ci => $v)
-                        <td @class(['l' => in_array($roleOf[$ci] ?? 'other', ['description', 'other'], true)]) style="font-size: {{ $small }};">{{ $v }}</td>
-                    @endforeach
-                </tr>
-            @endif
-        @endforeach
-        @if(array_filter($tot, fn ($v) => $v !== ''))
-            <tr class="total">
-                @foreach($cols as $ci => $c)
-                    @php $role = $c['role']; @endphp
-                    <td @class(['l' => $ci === 0]) style="font-size: {{ $small }};">
-                        @if($ci === 0)TOTAL
-                        @elseif($role === 'quantity'){{ $tot['quantity'] ?? '' }}
-                        @elseif($role === 'uom'){{ $tot['uom'] ?? '' }}
-                        @elseif(in_array($role, ['net', 'gross', 'pallets', 'packages'], true)){{ $tot[$role] ?? '' }}
-                        @endif
-                    </td>
+@php
+    $t = $doc->packing_table ?? ['columns' => [], 'rows' => [], 'totals' => []];
+    $cols = $t['columns'];
+    $nc = max(1, count($cols));
+    $roleOf = array_column($cols, 'role');
+    $tot = $t['totals'] ?? [];
+    $sum = \App\Support\Packing\PackingTable::totals($t);
+    $width = ['no' => '5%', 'hs_code' => '11%', 'quantity' => '10%', 'uom' => '6%', 'net' => '10%', 'gross' => '10%', 'pallets' => '9%', 'packages' => '8%'];
+    $small = $nc > 11 ? '6.5px' : ($nc > 8 ? '7.5px' : '8.5px');
+    // TOTAL: as written, else the sum of the rows (as on the PL sheet: Netto, Brutto, pallets)
+    $total = fn ($role) => ($tot[$role] ?? '') !== '' ? $tot[$role] : match ($role) {
+        'net' => $n($sum['packed'] ?: null), 'gross' => $n($sum['weight'] ?: null), 'pallets' => $sum['pallets'] ?: '',
+        'packages' => $n($sum['packages'] ?: null), default => '',
+    };
+@endphp
+<table class="items">
+    <thead><tr>@foreach($cols as $c)<th style="font-size: {{ $small }};{{ $nc <= 9 && isset($width[$c['role']]) ? ' width: '.$width[$c['role']].';' : '' }}">{{ $c['label'] }}</th>@endforeach</tr></thead>
+    <tbody>
+    @foreach($t['rows'] as $r)
+        @if($r['kind'] === 'note')
+            <tr><td colspan="{{ $nc }}" class="l" style="font-size: {{ $small }};">{{ implode(' ', array_filter($r['cells'], fn ($v) => $v !== '')) }}</td></tr>
+        @else
+            <tr @if($r['kind'] === 'subtotal') class="total" @endif>
+                @foreach($r['cells'] as $ci => $v)
+                    <td @class(['l' => in_array($roleOf[$ci] ?? 'other', ['description', 'other'], true)]) style="font-size: {{ $small }};">{{ $v }}</td>
                 @endforeach
             </tr>
         @endif
-        </tbody>
-    </table>
-@else
-<table class="items">
-    <thead>
-    <tr>
-        <th style="width: 5%;">No.</th><th style="width: 12%;">Code</th><th>Description</th><th style="width: 9%;">Package</th>
-        <th style="width: 10%;">Quantity</th><th style="width: 11%;">Total</th><th style="width: 10%;">Weight with packing</th><th style="width: 10%;">Weight with pallet</th>
-    </tr>
-    </thead>
-    <tbody>
-    @foreach($doc->pallets() as $p)
-        @php $items = $p['items'] ?? []; @endphp
-        <tr class="pallet"><td colspan="8">{{ $p['title'] }}@if(! empty($p['packing'])) &nbsp;·&nbsp; {{ $p['packing'] }}@endif</td></tr>
-        @foreach($items as $j => $it)
-            <tr>
-                <td>{{ $j + 1 }}</td><td>{{ $it['code'] ?? '' }}</td><td class="l">{{ $it['description'] }}</td><td>{{ $it['package'] ?? '' }}</td>
-                <td>{{ $n($it['quantity'] ?? null) }} {{ $it['qty_unit'] ?? '' }}</td><td>{{ $n($it['total'] ?? null) }} {{ $it['total_unit'] ?? '' }}</td>
-                <td>{{ $n($it['weight'] ?? null) }}</td>
-                @if($j === 0)<td rowspan="{{ count($items) }}" style="vertical-align: middle;">{{ $n($p['weight'] ?? null) }}</td>@endif
-            </tr>
-        @endforeach
     @endforeach
     <tr class="total">
-        <td colspan="6" style="text-align: left;">Total : {{ $totals['pallets'] }} {{ $totals['pallets'] === 1 ? 'Pallet' : 'Pallets' }}</td>
-        <td>{{ $n($totals['packed']) }}</td><td>{{ $n($totals['weight']) }}</td>
+        @foreach($cols as $ci => $c)
+            <td @class(['l' => $ci === 0]) style="font-size: {{ $small }};">{{ $ci === 0 ? 'TOTAL' : $total($c['role']) }}</td>
+        @endforeach
     </tr>
     </tbody>
 </table>
-@endif
 @if($doc->notes)<p style="margin-top: 10px;">{!! nl2br(e($doc->notes)) !!}</p>@endif
 
 <table class="sign">

@@ -122,10 +122,10 @@ class PackingAiTest extends TestCase
         $this->put(route('sales-documents.update', $pl), ['number' => $pl->number, 'doc_date' => today()->toDateString(), 'table_json' => json_encode($table)])->assertSessionHasNoErrors();
         $this->assertSame('390.0', $this->inTenant($admin, fn () => SalesDocument::find($pl->id))->packing_table['rows'][0]['cells'][5]);
 
-        // back to what it was: the pallets
+        // back to what it was: our form with the proforma's products
         $this->post(route('packing-ai.undo', $pl))->assertRedirect();
         $pl = $this->inTenant($admin, fn () => SalesDocument::find($pl->id));
-        $this->assertFalse($pl->hasTable());
+        $this->assertSame('N of Pallets', $pl->packing_table['columns'][7]['label']);
         $this->get(route('sales-documents.show', $pl))->assertOk()->assertSee('Proforma ilə yoxlama');
     }
 
@@ -137,7 +137,7 @@ class PackingAiTest extends TestCase
 
         $r = $this->post(route('packing-ai.start', $pl), ['files' => [UploadedFile::fake()->image('pl.png')]])->assertOk()->assertJson(['ok' => true]);
         $this->get($r->json('url'))->assertOk()->assertJson(['status' => 'failed', 'message' => __('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.')]);
-        $this->assertFalse($this->inTenant($admin, fn () => SalesDocument::find($pl->id))->hasTable());
+        $this->assertCount(8, $this->inTenant($admin, fn () => SalesDocument::find($pl->id))->packing_table['columns'], 'our form unchanged');
 
         $this->post(route('packing-ai.start', $pl), ['files' => [UploadedFile::fake()->create('virus.exe', 10)]])->assertOk()->assertJson(['ok' => false]);
     }

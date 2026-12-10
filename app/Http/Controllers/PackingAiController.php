@@ -78,13 +78,14 @@ class PackingAiController extends Controller
         return back()->with('success', __('AI-ın dəyişikliyi geri alındı.'));
     }
 
-    /** Leave the manufacturer's table: the packing list is the pallets again. */
-    public function clear(Request $request, SalesDocument $document): RedirectResponse
+    /** Back to our form as it starts: a row per product of the proforma. */
+    public function clear(Request $request, SalesDocument $document, \App\Support\Invoices\SalesDocumentBuilder $builder): RedirectResponse
     {
         $this->authorize('projects.update');
         abort_unless($document->isPacking(), 404);
-        $document->forceFill(['packing_table' => null, 'updated_by' => $request->user()->id])->save();
+        $builder->ensurePackingTable($document, fresh: true);
+        $document->forceFill(['updated_by' => $request->user()->id])->save();
 
-        return back()->with('success', __('Cədvəl silindi — Packing List yenidən paletlərlə qurulur.'));
+        return back()->with('success', __('Packing List standart formaya qaytarıldı: proformanın məhsulları ilə.'));
     }
 }

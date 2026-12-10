@@ -2,6 +2,7 @@
 
 namespace App\Support\Invoices;
 
+use App\Support\Packing\PackingTable;
 use App\Models\Invoice;
 use App\Models\SalesDocument;
 use Illuminate\Support\Facades\DB;
@@ -172,17 +173,13 @@ class SalesDocumentBuilder
     }
 
     /**
-     * Packing List (the PL sheet): header like the proforma, the products in «Pallet №1» with their
-     * total quantity; pallets, colli, package sizes and weights are filled in by hand.
+     * Packing List (the PL sheet): header like the proforma, a row per product (No, Description, HS Code, QTY, UOM)
+     * — Netto, Brutto and the pallets are filled in by hand, or the manufacturer's list is brought in by the AI.
      */
     public function createPacking(Invoice $invoice): SalesDocument
     {
         $proforma = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'proforma')->firstOrFail();
         $commercial = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'commercial')->first();
-        $items = array_map(fn ($l) => [
-            'code' => '', 'description' => (string) ($l['description'] ?? ''), 'package' => '', 'quantity' => null, 'qty_unit' => 'stck',
-            'total' => (float) ($l['quantity'] ?? 0), 'total_unit' => $this->enUnit((string) ($l['uom'] ?? '')), 'weight' => null,
-        ], $proforma->lines ?? []);
 
         return SalesDocument::create([
             'deal_id' => $proforma->deal_id, 'project_id' => $proforma->project_id, 'source_invoice_id' => $invoice->id, 'kind' => 'packing',
@@ -190,9 +187,28 @@ class SalesDocumentBuilder
             'contract_number' => $proforma->contract_number, 'contract_date' => $proforma->contract_date, 'counterparty_id' => $proforma->counterparty_id,
             'currency' => $proforma->currency, 'heading' => $proforma->heading, 'seller_block' => $proforma->seller_block, 'customer_block' => $proforma->customer_block,
             'seller_signatory' => $proforma->seller_signatory, 'buyer_signatory' => $proforma->buyer_signatory,
-            'lines' => [['title' => 'Pallet №1', 'packing' => '', 'weight' => null, 'items' => $items]], 'total' => 0,
+            'lines' => [], 'packing_table' => PackingTable::standard($this->packingSource($proforma)), 'total' => 0,
             'created_by' => auth()->id(), 'updated_by' => auth()->id(),
         ]);
+    }
+
+    /** A packing list without its table (made the old way, or taken back to the start): our form from its pallets or the proforma. */
+    public function ensurePackingTable(SalesDocument $doc, bool $fresh = false): void
+    {
+        if (! $doc->isPacking() || ($doc->hasTable() && ! $fresh)) {
+            return;
+        }
+        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first();
+        $lines = $proforma ? $this->packingSource($proforma) : [];
+        $pallets = array_filter($doc->pallets(), fn ($p) => ! empty($p['items']));
+        $table = ! $fresh && $pallets ? PackingTable::fromPallets($pallets, $lines) : PackingTable::standard($lines);
+        $doc->forceFill(['packing_table' => $table])->saveQuietly();
+    }
+
+    /** The proforma's products (their units as on the PL sheet: m2, kg, pcs). */
+    private function packingSource(SalesDocument $proforma): array
+    {
+        return array_values((array) ($proforma->lines ?? []));
     }
 
     /** The packing list refers to the commercial invoice once it exists (its number and date). */

@@ -29,6 +29,14 @@ class PackingAiTest extends TestCase
         return [$admin, $this->inTenant($admin, fn () => SalesDocument::where('kind', 'packing')->firstOrFail())];
     }
 
+    /** Claude's answer first: the CBAR fake answers every other request (and would shadow a stub added after it). */
+    private function fakeClaude($response): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['api.anthropic.com/*' => $response]);
+        $this->fakeCbar();
+    }
+
     private function manufacturerXlsx(): UploadedFile
     {
         $book = new Spreadsheet;
@@ -78,7 +86,7 @@ class PackingAiTest extends TestCase
         $this->assertTrue($this->inTenant($admin, fn () => PackingAi::configured()));
         $this->get(route('settings.ai'))->assertOk()->assertDontSee('sk-ant-test_123');
 
-        Http::fake(['api.anthropic.com/*' => Http::response($this->answer())]);
+        $this->fakeClaude(Http::response($this->answer()));
         $r = $this->post(route('packing-ai.start', $pl), ['files' => [$this->manufacturerXlsx(), UploadedFile::fake()->create('scan.pdf', 50, 'application/pdf')]])
             ->assertOk()->assertJson(['ok' => true]);
         $this->get($r->json('url'))->assertOk()->assertJson(['ok' => true, 'status' => 'done']);
@@ -125,7 +133,7 @@ class PackingAiTest extends TestCase
     {
         [$admin, $pl] = $this->packing();
         $this->put(route('settings.ai.update'), ['anthropic_key' => 'sk-ant-wrong']);
-        Http::fake(['api.anthropic.com/*' => Http::response(['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid x-api-key']], 401)]);
+        $this->fakeClaude(Http::response(['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid x-api-key']], 401));
 
         $r = $this->post(route('packing-ai.start', $pl), ['files' => [UploadedFile::fake()->image('pl.png')]])->assertOk()->assertJson(['ok' => true]);
         $this->get($r->json('url'))->assertOk()->assertJson(['status' => 'failed', 'message' => __('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.')]);

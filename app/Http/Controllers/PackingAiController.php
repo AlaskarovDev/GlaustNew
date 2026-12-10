@@ -72,7 +72,7 @@ class PackingAiController extends Controller
         if (! $run) {
             return back()->with('error', __('Geri alınacaq AI dəyişikliyi yoxdur.'));
         }
-        $document->forceFill(['table' => $run->previous, 'updated_by' => $request->user()->id])->save();
+        $document->forceFill(['packing_table' => $run->previous, 'updated_by' => $request->user()->id])->save();
         $run->update(['status' => 'undone']);
 
         return back()->with('success', __('AI-ın dəyişikliyi geri alındı.'));
@@ -83,7 +83,7 @@ class PackingAiController extends Controller
     {
         $this->authorize('projects.update');
         abort_unless($document->isPacking(), 404);
-        $document->forceFill(['table' => null, 'updated_by' => $request->user()->id])->save();
+        $document->forceFill(['packing_table' => null, 'updated_by' => $request->user()->id])->save();
 
         return back()->with('success', __('Cədvəl silindi — Packing List yenidən paletlərlə qurulur.'));
     }

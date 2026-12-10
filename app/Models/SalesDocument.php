@@ -72,7 +72,7 @@ class SalesDocument extends Model
 
     protected function casts(): array
     {
-        return ['doc_date' => 'date', 'lines' => 'array', 'table' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
     }
 
     public function deal(): BelongsTo
@@ -130,7 +130,7 @@ class SalesDocument extends Model
     /** The packing list made from the manufacturer's files (a table of its own columns) instead of pallets. */
     public function hasTable(): bool
     {
-        return $this->isPacking() && ! empty($this->table['columns']);
+        return $this->isPacking() && ! empty($this->packing_table['columns']);
     }
 
     public function isPacking(): bool
@@ -148,7 +148,7 @@ class SalesDocument extends Model
     public function packingTotals(): array
     {
         if ($this->hasTable()) {   // the manufacturer's list in our form: its totals
-            return array_intersect_key(\App\Support\Packing\PackingTable::totals($this->table), array_flip(['pallets', 'weight', 'packed']));
+            return array_intersect_key(\App\Support\Packing\PackingTable::totals($this->packing_table), array_flip(['pallets', 'weight', 'packed']));
         }
         $p = $this->pallets();
 

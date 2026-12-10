@@ -34,7 +34,7 @@
 
     @php
         $aiActive = $aiRun && in_array($aiRun->status, ['queued', 'running'], true) && $aiRun->created_at->gt(now()->subMinutes(20));
-        $tableData = $doc->hasTable() ? $doc->table : null;
+        $tableData = $doc->hasTable() ? $doc->packing_table : null;
         $roleLabels = ['no' => 'No', 'description' => 'Description', 'hs_code' => 'HS Code', 'quantity' => 'QTY', 'uom' => 'UOM', 'net' => 'Netto',
             'gross' => 'Brutto', 'pallets' => 'Pallets', 'packages' => 'Packages', 'other' => __('İstehsalçının')];
     @endphp

@@ -106,10 +106,10 @@ class PackingAiTest extends TestCase
 
         $pl = $this->inTenant($admin, fn () => SalesDocument::find($pl->id));
         $this->assertTrue($pl->hasTable());
-        $this->assertCount(10, $pl->table['columns']);
-        $this->assertSame('BJ9930437', $pl->table['rows'][1]['cells'][8]);
+        $this->assertCount(10, $pl->packing_table['columns']);
+        $this->assertSame('BJ9930437', $pl->packing_table['rows'][1]['cells'][8]);
         $this->assertSame(['pallets' => 2, 'weight' => 818.9, 'packed' => 778.3], $pl->packingTotals());
-        $this->assertSame(['manufacturer PL.xlsx', 'scan.pdf'], $pl->table['sources']);
+        $this->assertSame(['manufacturer PL.xlsx', 'scan.pdf'], $pl->packing_table['sources']);
         $run = $this->inTenant($admin, fn () => PackingAiRun::latest('id')->first());
         $this->assertSame(1200, $run->usage['input_tokens']);
         $this->assertDirectoryDoesNotExist(storage_path('app/packing-ai/'.$admin->company_id.'/'.$run->id), 'uploaded files are not kept');
@@ -117,10 +117,10 @@ class PackingAiTest extends TestCase
         // the page edits it, the PDF prints it (landscape: many columns)
         $this->get(route('sales-documents.show', $pl))->assertOk()->assertSee('Packing List cədvəli')->assertSee('HS kodu proformadan götürüldü.')->assertSee(__('AI dəyişikliyini geri al'));
         $this->get(route('sales-documents.pdf', $pl))->assertOk();
-        $table = $pl->table;
+        $table = $pl->packing_table;
         $table['rows'][0]['cells'][5] = '390.0';
         $this->put(route('sales-documents.update', $pl), ['number' => $pl->number, 'doc_date' => today()->toDateString(), 'table_json' => json_encode($table)])->assertSessionHasNoErrors();
-        $this->assertSame('390.0', $this->inTenant($admin, fn () => SalesDocument::find($pl->id))->table['rows'][0]['cells'][5]);
+        $this->assertSame('390.0', $this->inTenant($admin, fn () => SalesDocument::find($pl->id))->packing_table['rows'][0]['cells'][5]);
 
         // back to what it was: the pallets
         $this->post(route('packing-ai.undo', $pl))->assertRedirect();

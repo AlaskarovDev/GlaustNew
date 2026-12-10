@@ -140,7 +140,7 @@ class SalesDocumentController extends Controller
         }
         $name = ['proforma' => 'Proforma ', 'specification' => 'Specification ', 'commercial' => 'Commercial Invoice ', 'packing' => 'Packing List '][$document->kind].Str::slug($document->number).'.pdf';
 
-        $wide = $document->hasTable() && count($document->table['columns']) > 8;   // the manufacturer's many columns: landscape
+        $wide = $document->hasTable() && count($document->packing_table['columns']) > 8;   // the manufacturer's many columns: landscape
 
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
     }
@@ -161,7 +161,7 @@ class SalesDocumentController extends Controller
                 return back()->withInput()->with('error', __('Cədvəl oxunmadı — səhifəni yeniləyib yenidən cəhd edin.'));
             }
             unset($data['table_json']);
-            $data['table'] = \App\Support\Packing\PackingTable::normalize($table + ['sources' => $document->table['sources'] ?? []]);
+            $data['packing_table'] = \App\Support\Packing\PackingTable::normalize($table + ['sources' => $document->packing_table['sources'] ?? []]);
             $data['updated_by'] = $request->user()->id;
             $document->update($data);
 

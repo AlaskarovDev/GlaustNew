@@ -59,7 +59,7 @@
 
 @if($doc->hasTable())
     @php
-        $t = $doc->table;
+        $t = $doc->packing_table;
         $cols = $t['columns'];
         $nc = count($cols);
         $roleOf = array_column($cols, 'role');

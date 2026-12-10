@@ -40,8 +40,8 @@ class ConvertPackingList implements ShouldQueue
             $doc = $run->document;
             try {
                 $out = $ai->convert($run->files ?? [], $doc);
-                $run->update(['previous' => $doc->table, 'usage' => $out['usage']]);
-                $doc->forceFill(['table' => $out['table'], 'updated_by' => $run->user_id])->save();
+                $run->update(['previous' => $doc->packing_table, 'usage' => $out['usage']]);
+                $doc->forceFill(['packing_table' => $out['table'], 'updated_by' => $run->user_id])->save();
                 $run->update(['status' => 'done', 'finished_at' => now()]);
             } catch (\Throwable $e) {
                 if (! $e instanceof \RuntimeException) {

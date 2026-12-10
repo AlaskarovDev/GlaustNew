@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('sales_documents', function (Blueprint $t) {
-            $t->json('table')->nullable()->after('lines');
+            $t->json('packing_table')->nullable()->after('lines');
         });
         Schema::create('packing_ai_runs', function (Blueprint $t) {
             $t->id();
@@ -35,6 +35,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('packing_ai_runs');
-        Schema::table('sales_documents', fn (Blueprint $t) => $t->dropColumn('table'));
+        Schema::table('sales_documents', fn (Blueprint $t) => $t->dropColumn('packing_table'));
     }
 };

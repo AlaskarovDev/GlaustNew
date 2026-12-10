@@ -1,0 +1,170 @@
+@php
+    $map = collect($analysis['map'])->map(fn ($c) => (int) $c)->all();
+    $missing = collect($fields)->filter(fn ($f, $k) => ! array_key_exists($k, $map))->keys()->all();
+    $requiredMissing = collect($fields)->filter(fn ($f, $k) => $f[1] && ! array_key_exists($k, $map))->keys()->all();
+    $rowErrors = session('import_errors', []);
+    $initialRows = old('rows', $rows);
+    $currencies = config('glaust.currencies');
+@endphp
+<x-layouts.app :title="__('Faktura importu — yoxlama')" wide>
+    <x-page-header :title="__('Satıcının fakturası — yoxlayın və təsdiq edin')" :back="route('deals.show', $deal)"
+                   :subtitle="$import['name'].' · '.($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Trade '.$deal->code"/>
+
+    <form method="POST" action="{{ route('invoices.import.confirm', [$deal, $token]) }}" class="space-y-6" x-data="{
+            raw: @js($analysis['raw']),
+            headers: @js($analysis['headers']),
+            map: @js((object) $map),
+            rows: @js(array_values($initialRows)),
+            fields: @js(collect($fields)->map(fn ($f) => ['label' => $f[0], 'required' => $f[1]])),
+            codes: ['proforma', 'product_code', 'hs_code', 'line_no'],
+            edited: false,
+            busy: false,
+            num(v) { if (v === null || v === undefined) return null; const s = String(v).replace(/[\s ]/g, '').replace(',', '.'); if (s === '') return null; const n = parseFloat(s); return isNaN(n) ? null : n; },
+            text(v) { if (v === null || v === undefined) return ''; if (typeof v === 'number' && Number.isInteger(v)) return String(v); return String(v).trim(); },
+            build() {
+                const out = [];
+                for (const r of this.raw) {
+                    const line = { row: r.r };
+                    for (const f of Object.keys(this.fields)) {
+                        const c = this.map[f];
+                        line[f] = (c === undefined || c === null || c === '') ? '' : this.text(r.c[c]);
+                    }
+                    if (line.description === '' && line.quantity === '') continue;
+                    out.push(line);
+                }
+                this.rows = out;
+                this.edited = false;
+            },
+            setColumn(f, v) { if (v === '') delete this.map[f]; else this.map[f] = parseInt(v); this.build(); },
+            empty(r, f) { return String(r[f] ?? '').trim() === ''; },
+            derivedTotal(r) { const q = this.num(r.quantity), p = this.num(r.unit_price); return q !== null && p !== null ? Math.round(q * p * 100) / 100 : null; },
+            mismatch(r) { const t = this.num(r.total), d = this.derivedTotal(r); return t !== null && d !== null && Math.abs(t - d) > Math.max(0.05, Math.abs(t) * 0.005); },
+            problem(r) {
+                if (this.empty(r, 'description')) return true;
+                const q = this.num(r.quantity); if (q === null || q <= 0) return true;
+                if (this.num(r.unit_price) === null && this.num(r.total) === null) return true;
+                return this.mismatch(r);
+            },
+            sum() { return Math.round(this.rows.reduce((s, r) => s + (this.num(r.total) ?? this.derivedTotal(r) ?? 0), 0) * 100) / 100; },
+            add() { this.rows.push({ row: 0, proforma: '', line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.edited = true; },
+            remove(i) { this.rows.splice(i, 1); this.edited = true; },
+            fmt: (v) => glaustFmt.fmt(v, 2),
+         }" @submit="busy = true">
+        @csrf
+
+        {{-- What was taken from where --}}
+        <section class="card overflow-hidden">
+            <header class="px-5 py-4 bg-brand-soft border-b-2 border-brand/30 border-l-4 border-l-brand">
+                <h2 class="text-base font-semibold text-brand-ink flex items-center gap-2"><x-icon name="sparkles" class="size-5"/> {{ __('Faylı analiz etdim — bu sütunları götürdüm') }}</h2>
+                <p class="text-xs text-ink-2">{{ __('Hər sahənin hansı sütundan götürüldüyünü yoxlayın; səhvdirsə başqa sütun seçin. Tapılmayan sahələri cədvəldə əl ilə doldura bilərsiniz.') }}</p>
+            </header>
+            <div class="p-5 grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                @foreach($fields as $key => [$label, $required])
+                    <label class="rounded-xl border px-3 py-2.5 space-y-1.5" :class="map[@js($key)] === undefined ? '{{ $required ? 'border-danger/50 bg-danger-soft/40' : 'border-saffron/50 bg-saffron-soft/40' }}' : 'border-line bg-surface'">
+                        <span class="flex items-center justify-between gap-2 text-xs font-semibold">
+                            <span>{{ $label }}@if($required)<span class="text-danger">*</span>@endif</span>
+                            <span x-show="map[@js($key)] === undefined" class="{{ $required ? 'text-danger' : 'text-saffron' }} font-normal">{{ __('tapılmadı') }}</span>
+                            <span x-show="map[@js($key)] !== undefined" x-cloak class="text-success font-normal">✓ {{ __('götürüldü') }}</span>
+                        </span>
+                        <select class="input !h-9 text-sm" @change="setColumn(@js($key), $event.target.value)">
+                            <option value="" @selected(! array_key_exists($key, $map))>{{ __('— yoxdur, əl ilə —') }}</option>
+                            @foreach($analysis['headers'] as $i => $h)
+                                <option value="{{ $i }}" @selected(($map[$key] ?? null) === $i)>{{ $h }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endforeach
+            </div>
+            @if($requiredMissing || $missing)
+                <div class="mx-5 mb-5 rounded-xl border border-saffron/40 bg-saffron-soft/50 px-4 py-3 text-sm" role="status">
+                    <b>{{ __('Faylda tapılmayan data:') }}</b> {{ collect($missing)->map(fn ($k) => $fields[$k][0])->implode(', ') }}.
+                    {{ __('Bunları aşağıdakı cədvəldə əl ilə əlavə edə bilərsiniz.') }}
+                    @if(in_array('total', $missing, true) || in_array('unit_price', $missing, true))
+                        {{ __('Total və ya Unit Price-dan biri varsa, digəri Quantity ilə hesablanacaq.') }}
+                    @endif
+                </div>
+            @endif
+            @if(! $analysis['header_row'])
+                <p class="mx-5 mb-5 text-sm text-muted">{{ __('Başlıq sətri tanınmadı — faylın bütün sətirləri göstərilir; yuxarıda hər sahə üçün sütunu seçin.') }}</p>
+            @endif
+        </section>
+
+        {{-- Invoice details --}}
+        <section class="card p-5">
+            <div class="grid sm:grid-cols-3 gap-4">
+                <x-field :label="__('Proforma nömrəsi (sətirdə yoxdursa)')" name="number">
+                    <input name="number" value="{{ old('number', $analysis['number']) }}" class="input font-mono" placeholder="{{ __('məs: 10040') }}">
+                    @unless($analysis['number'])<p class="text-[11px] text-saffron mt-1">{{ __('Faylda nömrə tapılmadı — yazın (və ya cədvəldə «Proforma №» sütununu doldurun).') }}</p>@endunless
+                </x-field>
+                <x-field :label="__('Faktura tarixi')" name="invoice_date" required>
+                    <input type="date" name="invoice_date" value="{{ old('invoice_date', $import['invoice_date']) }}" max="{{ today()->toDateString() }}" class="input" required>
+                </x-field>
+                <x-field :label="__('Valyuta')" name="currency">
+                    <select name="currency" class="input">@foreach($currencies as $c)<option value="{{ $c }}" @selected(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR') === $c)>{{ $c }}</option>@endforeach</select>
+                    <p class="text-[11px] mt-1 {{ $analysis['currency'] ? 'text-muted' : 'text-saffron' }}">{{ $analysis['currency'] ? __('Fayldan götürüldü') : __('Faylda valyuta tapılmadı — yoxlayın') }}</p>
+                </x-field>
+            </div>
+        </section>
+
+        {{-- The lines --}}
+        <section class="card overflow-hidden">
+            <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
+                <div>
+                    <h2 class="text-base font-semibold">{{ __('Məhsul sətirləri') }} <span class="font-mono font-normal text-sm opacity-70" x-text="rows.length"></span></h2>
+                    <p class="text-xs text-ink-2">{{ __('Qırmızı xanalar boşdur və ya uyğunsuzdur — doldurun. Cəm və başlıq sətirləri avtomatik çıxarılıb.') }}</p>
+                </div>
+                <span class="text-sm">{{ __('Cəmi:') }} <b class="font-mono" x-text="fmt(sum())"></b></span>
+            </header>
+            @if($rowErrors)
+                <div class="mx-5 mt-4 rounded-xl border border-danger/30 bg-danger-soft/40 p-4" role="alert">
+                    <div class="text-sm font-semibold text-danger mb-2">{{ __('Bu sətirlərdə çatışmayan data var (heç nə yadda saxlanmadı):') }}</div>
+                    <ul class="text-xs space-y-1 max-h-48 overflow-y-auto">
+                        @foreach($rowErrors as $line => $msg)
+                            <li><span class="font-mono text-muted">{{ $line ? $line.__('-ci sətir') : __('Fayl') }}:</span> {{ $msg }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+            <div class="overflow-x-auto">
+                <table class="table-g text-sm">
+                    <thead><tr>
+                        <th class="w-14">{{ __('Sətir') }}</th>
+                        @foreach($fields as $key => [$label, $required])
+                            <th @class(['!text-right' => in_array($key, ['quantity', 'unit_price', 'total'], true)])>{{ $label }}@if($required)<span class="text-danger">*</span>@endif</th>
+                        @endforeach
+                        <th class="w-10"></th>
+                    </tr></thead>
+                    <tbody>
+                    <template x-for="(r, i) in rows" :key="i">
+                        <tr :class="problem(r) && 'bg-danger-soft/30'">
+                            <td class="font-mono text-xs text-muted"><span x-text="r.row || '+'"></span><input type="hidden" :name="`rows[${i}][row]`" :value="r.row"></td>
+                            @foreach($fields as $key => [$label, $required])
+                                @php $isNum = in_array($key, ['quantity', 'unit_price', 'total'], true); @endphp
+                                <td class="!p-1">
+                                    <input :name="`rows[${i}][{{ $key }}]`" x-model="r.{{ $key }}" @input="edited = true"
+                                           @class(['input !h-8 text-sm', 'font-mono text-right w-28' => $isNum, 'min-w-[260px]' => $key === 'description', 'font-mono w-28' => in_array($key, ['proforma', 'product_code', 'hs_code'], true), 'w-14' => $key === 'line_no', 'w-20' => $key === 'uom'])
+                                           @if($required) :class="(empty(r, '{{ $key }}'){{ $key === 'unit_price' ? " && empty(r, 'total')" : '' }}{{ $key === 'total' ? " && empty(r, 'unit_price') || mismatch(r)" : '' }}) && '!border-danger !bg-danger-soft/50'" @endif
+                                           @if($key === 'total') :placeholder="derivedTotal(r) !== null ? fmt(derivedTotal(r)) : ''" @endif>
+                                </td>
+                            @endforeach
+                            <td class="!p-1"><button type="button" class="btn btn-ghost btn-sm text-danger" @click="remove(i)" title="{{ __('Sətri sil') }}"><x-icon name="trash" class="size-4"/></button></td>
+                        </tr>
+                    </template>
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-5 py-3 border-t border-line flex flex-wrap items-center gap-3">
+                <button type="button" class="btn btn-secondary btn-sm" @click="add()"><x-icon name="plus" class="size-4"/> {{ __('Sətir əlavə et') }}</button>
+                <span class="text-xs text-muted" x-show="edited" x-cloak>{{ __('Diqqət: yuxarıda sütunu dəyişsəniz, əl ilə edilən dəyişikliklər fayldan yenidən oxunacaq.') }}</span>
+            </div>
+        </section>
+
+        <div class="sticky bottom-4 z-20 flex justify-end">
+            <div class="card !shadow-[var(--shadow-pop)] flex flex-wrap items-center gap-3 px-4 py-3">
+                <a href="{{ route('deals.show', $deal) }}" class="btn btn-ghost">{{ __('Ləğv et') }}</a>
+                <span class="text-sm text-muted hidden sm:inline"><span x-text="rows.length"></span> {{ __('sətir') }} · <span class="font-mono text-ink" x-text="fmt(sum())"></span></span>
+                <button class="btn btn-primary" :disabled="busy || rows.length === 0"><x-icon name="check" class="size-4"/> {{ __('Uyğundur — təsdiq et və yarat') }}</button>
+            </div>
+        </div>
+    </form>
+</x-layouts.app>

@@ -184,6 +184,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::delete('/deals/{deal}/logistics-payments/{payment}', [LogisticsActController::class, 'destroyPayment'])->name('deals.logistics-payments.destroy');
         Route::get('/invoices/template', [InvoiceController::class, 'template'])->name('invoices.template');
         Route::post('/deals/{deal}/invoices/import', [InvoiceController::class, 'import'])->name('invoices.import');
+        Route::get('/deals/{deal}/invoices/import/{token}', [InvoiceController::class, 'importReview'])->name('invoices.import.review');
+        Route::post('/deals/{deal}/invoices/import/{token}', [InvoiceController::class, 'importConfirm'])->name('invoices.import.confirm');
         Route::post('/deals/{deal}/invoices/manual', [InvoiceController::class, 'manual'])->name('invoices.manual');
         Route::post('/invoices/{invoice}/final', [InvoiceController::class, 'final'])->name('invoices.final');
         Route::delete('/invoices/{invoice}/final', [InvoiceController::class, 'clearFinal'])->name('invoices.final.clear');

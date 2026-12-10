@@ -257,7 +257,7 @@ class SupplierInvoiceSheet
     }
 
     /** A code typed as a number (9615223136) stays as written, not 9.6E+9 or 9615223136.0. */
-    private static function code(mixed $v): string
+    public static function code(mixed $v): string
     {
         if (is_float($v) && floor($v) === $v && abs($v) < 1e15) {
             return number_format($v, 0, '', '');

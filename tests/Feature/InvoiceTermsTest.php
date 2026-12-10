@@ -43,8 +43,9 @@ class InvoiceTermsTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'inv').'.xlsx';
         (new Xlsx($book))->save($path);
 
-        $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'f.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])
+        $res = $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'f.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])
             ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->post($res->headers->get('Location'), [])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $inv = $this->inTenant($admin, fn () => Invoice::with('items')->firstOrFail());
         $this->assertSame(['9615223136', null], $inv->items->pluck('product_code')->all(), 'a number stays as written; empty is allowed');
         $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Product Code')->assertSee('9615223136')->assertSee('Faktura daxili navlun və endirim');

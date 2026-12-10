@@ -62,6 +62,17 @@ class DealInvoiceTest extends TestCase
         return new UploadedFile($path, 'proforma.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
     }
 
+    /** Upload, look at the review screen, confirm what was found. */
+    private function importAndConfirm(Deal $deal, UploadedFile $file, string $date)
+    {
+        $res = $this->post(route('invoices.import', $deal), ['file' => $file, 'invoice_date' => $date])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $url = $res->headers->get('Location');
+        $this->assertStringContainsString('/invoices/import/', $url);
+        $this->get($url)->assertOk()->assertSee('bu sütunları götürdüm');
+
+        return $this->post($url, []);
+    }
+
     private function deal($admin, array $d): Deal
     {
         return $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => 'TD-1', 'title' => 'Partiya 1', 'deal_date' => today(),
@@ -136,8 +147,8 @@ class DealInvoiceTest extends TestCase
         $deal = $this->deal($admin, $d);
         $date = now()->subDays(2)->toDateString();
 
-        $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => $date])
-            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin);
+        $this->importAndConfirm($deal, $this->companySheet(self::ROWS), $date)->assertRedirect()->assertSessionHasNoErrors()->assertSessionMissing('error');
 
         $inv = $this->inTenant($admin, fn () => Invoice::with('items')->firstOrFail());
         $this->assertSame('supplier', $inv->type);
@@ -161,7 +172,7 @@ class DealInvoiceTest extends TestCase
         $this->get(route('invoices.export', [$inv, 'format' => 'pdf']))->assertOk();
 
         // The same proforma again is refused.
-        $this->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => $date])->assertSessionHas('error');
+        $this->importAndConfirm($deal, $this->companySheet(self::ROWS), $date)->assertSessionHas('error');
         $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
     }
 
@@ -183,8 +194,7 @@ class DealInvoiceTest extends TestCase
         $file = new UploadedFile($resaved, 'Faktura 221619.xlsx', 'application/octet-stream', null, true);
         $this->assertNotSame('xlsx', $file->guessExtension(), 'reproduces the server: content sniffing does not say xlsx');
 
-        $this->post(route('invoices.import', $deal), ['file' => $file, 'invoice_date' => now()->subDays(2)->toDateString()])
-            ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->importAndConfirm($deal, $file, now()->subDays(2)->toDateString())->assertSessionHasNoErrors()->assertSessionMissing('error');
         $inv = $this->inTenant($admin, fn () => Invoice::with('items')->firstOrFail());
         $this->assertSame('221619', $inv->number);
         $this->assertSame(16448.0, (float) $inv->total);
@@ -208,7 +218,8 @@ class DealInvoiceTest extends TestCase
         $rows[1][7] = 99999;          // Total ≠ Quantity × Unit Price
         $rows[2][4] = '';             // missing quantity
 
-        $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => $this->companySheet($rows, false), 'invoice_date' => today()->toDateString()])
+        $this->actingAs($admin);
+        $this->importAndConfirm($deal, $this->companySheet($rows, false), today()->toDateString())
             ->assertSessionHas('import_errors', fn ($e) => count($e) === 2 && str_contains($e[3], 'uyğun gəlmir') && str_contains($e[4], 'Quantity'));
         $this->assertSame(0, $this->inTenant($admin, fn () => Invoice::count()));
     }
@@ -221,9 +232,44 @@ class DealInvoiceTest extends TestCase
         $rows = self::ROWS;
         $rows[2][0] = '221700';
 
-        $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => $this->companySheet($rows), 'invoice_date' => now()->subDay()->toDateString()])
-            ->assertRedirect(route('deals.show', $deal));
+        $this->actingAs($admin);
+        $this->importAndConfirm($deal, $this->companySheet($rows), now()->subDay()->toDateString())->assertRedirect(route('deals.show', $deal));
         $this->assertSame(['221619', '221700'], $this->inTenant($admin, fn () => Invoice::orderBy('number')->pluck('number')->all()));
+    }
+
+    /** Not our template: Russian headers on the second sheet, the number above the table, no HS code, a totals row. */
+    public function test_any_excel_layout_is_read_reviewed_and_confirmed(): void
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $book = new Spreadsheet;
+        $book->getActiveSheet()->setTitle('Cover')->setCellValue('A1', 'Hello');
+        $s = $book->createSheet()->setTitle('Счет');
+        $s->setCellValue('B2', 'Invoice No:');
+        $s->setCellValue('C2', 'INV-501');
+        $s->fromArray(['№', 'Наименование', 'Кол-во', 'Ед.', 'Цена', 'Сумма, EUR'], null, 'A6');
+        $s->fromArray([[1, 'Ink Cyan', 100, 'kg', 4.5, 450], [2, 'Ink Black', 50, 'kg', 3, 150]], null, 'A7');
+        $s->fromArray(['Итого', null, null, null, null, 600], null, 'A9');
+        $path = tempnam(sys_get_temp_dir(), 'any').'.xlsx';
+        (new Xlsx($book))->save($path);
+
+        $this->actingAs($admin);
+        $url = $this->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'seller.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])
+            ->assertSessionHasNoErrors()->headers->get('Location');
+        $this->get($url)->assertOk()->assertSee('INV-501')->assertSee('Ink Cyan')->assertSee('Faylda tapılmayan data:')->assertSee('HS Code');
+        $this->post($url, [])->assertRedirect()->assertSessionMissing('error');
+
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items')->firstOrFail());
+        $this->assertSame(['INV-501', 'EUR', 600.0, 2], [$inv->number, $inv->currency, (float) $inv->total, $inv->items->count()]);
+        $this->assertSame('Ink Black', $inv->items[1]->description);
+
+        // a row completed by hand on the review screen
+        $url = $this->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'seller.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])->headers->get('Location');
+        $this->post($url, ['number' => 'INV-502', 'currency' => 'EUR', 'rows' => [['row' => 7, 'description' => 'Ink Cyan', 'quantity' => '100', 'unit_price' => '4,5', 'hs_code' => '321519']]])
+            ->assertSessionMissing('error');
+        $this->assertSame('321519', $this->inTenant($admin, fn () => Invoice::where('number', 'INV-502')->firstOrFail()->items()->first()->hs_code), 'the total follows from quantity × price');
     }
 
     public function test_import_requires_the_sellers_contract(): void

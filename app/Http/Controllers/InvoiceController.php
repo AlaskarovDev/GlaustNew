@@ -10,11 +10,13 @@ use App\Services\Cbar\RateUnavailable;
 use App\Support\Export\PdfExporter;
 use App\Support\Export\SpreadsheetExporter;
 use App\Rules\SpreadsheetFile;
+use App\Support\Invoices\AnyInvoiceSheet;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -33,10 +35,10 @@ class InvoiceController extends Controller
     }
 
     /**
-     * The seller's proforma from Excel -> supplier invoice(s) of this deal, bound to the
-     * deal's purchase contract. All-or-nothing: any bad row and nothing is saved.
+     * The seller's invoice from any Excel: the file is read, the columns we need are found by their
+     * headers on whichever sheet has them, and the user reviews what was taken before anything is saved.
      */
-    public function import(Request $request, Deal $deal, CurrencyRates $rates): RedirectResponse
+    public function import(Request $request, Deal $deal): RedirectResponse
     {
         $this->authorize('projects.create');
         $request->validate([
@@ -48,58 +50,102 @@ class InvoiceController extends Controller
             return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə Trade-də «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
         }
 
+        $file = $request->file('file');
         try {
-            $parsed = SupplierInvoiceSheet::parse($request->file('file')->getRealPath());
+            $analysis = AnyInvoiceSheet::analyze($file->getRealPath());
         } catch (\Throwable $e) {
             report($e);
 
-            return back()->with('error', __('Fayl oxunmadı. TradeFlow şablonundan və ya .xlsx formatından istifadə edin.'));
+            return back()->with('error', __('Fayl Excel kimi oxunmadı (.xlsx, .xls və ya .csv olmalıdır).'));
         }
+
+        $token = (string) Str::uuid();
+        $dir = self::importDir();
+        $file->storeAs($dir, $token.'.'.(strtolower($file->getClientOriginalExtension()) ?: 'xlsx'), 'local');
+        Storage::disk('local')->put($dir.'/'.$token.'.json', json_encode([
+            'deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr($file->getClientOriginalName(), 0, 190),
+            'ext' => strtolower($file->getClientOriginalExtension()) ?: 'xlsx', 'mime' => $file->getMimeType(), 'size' => $file->getSize(),
+            'invoice_date' => $request->input('invoice_date'), 'analysis' => $analysis,
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+
+        return redirect()->route('invoices.import.review', [$deal, $token]);
+    }
+
+    /** What was found in the file, editable; nothing is saved until it is confirmed. */
+    public function importReview(Deal $deal, string $token): View
+    {
+        $this->authorize('projects.create');
+        $import = $this->pendingImport($deal, $token);
+        $a = $import['analysis'];
+
+        return view('invoices.import-review', [
+            'deal' => $deal, 'token' => $token, 'import' => $import, 'analysis' => $a,
+            'rows' => AnyInvoiceSheet::rows($a['raw'], $a['map']), 'fields' => AnyInvoiceSheet::FIELDS,
+        ]);
+    }
+
+    /** The confirmed rows become the invoice(s); rows not sent mean «as found». All or nothing. */
+    public function importConfirm(Request $request, Deal $deal, string $token, CurrencyRates $rates): RedirectResponse
+    {
+        $this->authorize('projects.create');
+        $import = $this->pendingImport($deal, $token);
+        $data = $request->validate([
+            'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'currency' => ['nullable', Rule::in(config('glaust.currencies'))],
+            'number' => ['nullable', 'string', 'max:60'],
+            'rows' => ['nullable', 'array', 'max:1000'],
+        ], [], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi')]);
+        $a = $import['analysis'];
+        $rows = $request->has('rows') ? (array) $request->input('rows') : AnyInvoiceSheet::rows($a['raw'], $a['map']);
+        $parsed = AnyInvoiceSheet::finalize($rows, $data['number'] ?? $a['number'] ?? null);
         if ($parsed['errors']) {
-            return back()->with('import_errors', $parsed['errors'])->with('error', count($parsed['errors']).__(' sətirdə xəta var — heç nə yadda saxlanmadı. Faylı düzəldib yenidən yükləyin.'));
+            return back()->withInput()->with('import_errors', $parsed['errors'])
+                ->with('error', count($parsed['errors']).__(' sətirdə çatışmayan və ya uyğunsuz data var — düzəldin və yenidən təsdiq edin.'));
         }
 
         $existing = $deal->invoices()->where('type', 'supplier')->whereIn('number', array_map('strval', array_keys($parsed['invoices'])))->pluck('number')->all();
-        if (! $existing) {
-            self::purgeDeleted($deal, array_keys($parsed['invoices']));   // a deleted invoice with the same number may be imported again
-        }
         if ($existing) {
-            return back()->with('error', __('Bu proforma(lar) artıq bu Trade-də var: ').implode(', ', $existing).__('. Təkrar import edilmədi.'));
+            return back()->withInput()->with('error', __('Bu proforma(lar) artıq bu Trade-də var: ').implode(', ', $existing).__('. Təkrar import edilmədi.'));
         }
+        self::purgeDeleted($deal, array_keys($parsed['invoices']));   // a deleted invoice with the same number may be imported again
 
-        $currency = 'EUR'; // the sheet's money column is Total/EUR
+        $currency = $data['currency'] ?? $a['currency'] ?? 'EUR';
+        $date = $data['invoice_date'] ?? $import['invoice_date'];
         try {
-            $rate = $rates->rate($currency, $request->input('invoice_date'));
+            $rate = $rates->rate($currency, $date);
         } catch (RateUnavailable $e) {
-            return back()->with('error', $e->getMessage().__(' Faktura yadda saxlanmadı.'));
+            return back()->withInput()->with('error', $e->getMessage().__(' Faktura yadda saxlanmadı.'));
         }
 
-        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate) {
+        $dir = self::importDir();
+        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token) {
             $out = [];
             foreach ($parsed['invoices'] as $number => $items) {
                 $total = round(array_sum(array_column($items, 'total')), 2);
                 $invoice = $deal->invoices()->create([
                     'project_id' => $deal->project_id, 'type' => 'supplier', 'number' => (string) $number,
-                    'invoice_date' => $request->input('invoice_date'), 'counterparty_id' => $deal->supplier_id,
+                    'invoice_date' => $date, 'counterparty_id' => $deal->supplier_id,
                     'contract_id' => $deal->purchase_contract_id, 'currency' => $currency, 'total' => $total,
                     'cbar_rate' => $rate, 'total_azn' => round($total * $rate, 2), 'status' => 'draft',
-                    'source_file' => mb_substr($request->file('file')->getClientOriginalName(), 0, 190),
-                    'created_by' => $request->user()->id,
+                    'source_file' => $import['name'], 'created_by' => $request->user()->id,
                 ]);
                 $invoice->items()->createMany($items);
                 $out[] = $invoice;
             }
-            // Keep the uploaded file with the first invoice.
-            $file = $request->file('file');
-            $path = $file->storeAs('attachments/'.tenant()->id.'/'.now()->format('Y/m'), Str::uuid().'.'.$file->extension(), 'local');
-            $out[0]->attachments()->create(['original_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'path' => $path,
-                'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'uploaded_by' => $request->user()->id]);
+            // the uploaded file stays with the first invoice
+            $path = 'attachments/'.tenant()->id.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.$import['ext'];
+            if (Storage::disk('local')->exists($dir.'/'.$token.'.'.$import['ext'])) {
+                Storage::disk('local')->move($dir.'/'.$token.'.'.$import['ext'], $path);
+                $out[0]->attachments()->create(['original_name' => $import['name'], 'path' => $path,
+                    'mime' => $import['mime'], 'size' => $import['size'], 'uploaded_by' => $request->user()->id]);
+            }
             if (in_array($deal->status, ['draft', 'active'], true)) {
                 $deal->update(['status' => 'invoiced']);
             }
 
             return $out;
         });
+        Storage::disk('local')->delete($dir.'/'.$token.'.json');
 
         $lines = array_sum(array_map('count', $parsed['invoices']));
         $msg = count($created) === 1
@@ -107,6 +153,22 @@ class InvoiceController extends Controller
             : count($created).__(' faktura import edildi (:v1 sətir).', ['v1' => $lines]);
 
         return redirect()->route(count($created) === 1 ? 'invoices.show' : 'deals.show', count($created) === 1 ? $created[0] : $deal)->with('success', $msg);
+    }
+
+    private static function importDir(): string
+    {
+        return 'imports/'.tenant()->id;
+    }
+
+    /** @return array<string, mixed> the stored upload of this Trade, or 404 */
+    private function pendingImport(Deal $deal, string $token): array
+    {
+        abort_unless(Str::isUuid($token), 404);
+        $json = Storage::disk('local')->get(self::importDir().'/'.$token.'.json');
+        $import = $json ? json_decode($json, true) : null;
+        abort_unless(is_array($import) && (int) ($import['deal_id'] ?? 0) === $deal->id, 404);
+
+        return $import;
     }
 
     /** Fakturasız: only the Total (as in the Total column) without lines; logistics, commission and RUB follow as usual. */

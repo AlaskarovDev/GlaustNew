@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *   TOTAL PRICE RUR     O = N × E
  *   UNIT PRICE RUR      P = ROUND(N, 2)       (the yellow columns)
  *   TOTAL PRICE RUR     Q = P × E
- * Each is null until the inputs it needs have been entered.
+ * Each is null until the inputs it needs have been entered. Any of them may be typed by hand (`overrides`, column key →
+ * figure): the typed figure replaces the formula and the later columns are worked from it.
  */
 class InvoiceItem extends Model
 {
@@ -26,12 +27,35 @@ class InvoiceItem extends Model
     {
         return ['quantity' => 'decimal:3', 'unit_price' => 'decimal:4', 'total' => 'decimal:2', 'logistics_original' => 'decimal:2', 'logistics' => 'decimal:2',
             'commission' => 'decimal:2', 'extra' => 'array',
-            'base_unit_price' => 'decimal:4', 'base_total' => 'decimal:2', 'freight' => 'decimal:2', 'discount' => 'decimal:2'];
+            'base_unit_price' => 'decimal:4', 'base_total' => 'decimal:2', 'freight' => 'decimal:2', 'discount' => 'decimal:2', 'overrides' => 'array'];
     }
 
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** The computed columns a line's figure may be typed over, in the sheet's order. */
+    public const OVERRIDABLE = ['logistics', 'unit_price_log', 'fee', 'unit_price_ccl_eur', 'total_ccl_eur', 'unit_price_rur', 'total_rur', 'unit_price_rur_rounded', 'total_rur_rounded'];
+
+    /** The figure typed over a computed column, or null when the formula stands. */
+    public function override(string $key): ?float
+    {
+        $v = ($this->overrides ?? [])[$key] ?? null;
+
+        return $v === null || $v === '' ? null : (float) $v;
+    }
+
+    /** K: our commission on the line (typed or Total × rate). */
+    public function commissionValue(): ?float
+    {
+        return $this->override('fee') ?? ($this->commission === null ? null : (float) $this->commission);
+    }
+
+    /** I as shown: the typed figure or the stored share. */
+    public function logisticsValue(): ?float
+    {
+        return $this->override('logistics') ?? ($this->logistics === null ? null : (float) $this->logistics);
     }
 
     /**
@@ -41,6 +65,9 @@ class InvoiceItem extends Model
      */
     public function logisticsExact(): ?float
     {
+        if (($typed = $this->override('logistics')) !== null) {
+            return $this->logistics === null ? null : $typed;
+        }
         if ($this->logistics === null) {
             return null;
         }
@@ -56,6 +83,9 @@ class InvoiceItem extends Model
 
     public function unitPriceLog(): ?float
     {
+        if (($typed = $this->override('unit_price_log')) !== null) {
+            return $this->logistics === null ? null : $typed;
+        }
         $i = $this->logisticsExact();
 
         return $i === null || (float) $this->quantity <= 0 ? null : ((float) $this->total + $i) / (float) $this->quantity;
@@ -65,13 +95,26 @@ class InvoiceItem extends Model
     public function totalCcl(): ?float
     {
         $i = $this->logisticsExact();
+        $k = $this->commissionValue();
+        if ($i === null || $k === null) {
+            return null;
+        }
+        if (($typed = $this->override('total_ccl_eur')) !== null) {
+            return $typed;
+        }
+        if (($l = $this->override('unit_price_ccl_eur')) !== null) {   // a typed unit price: M = L × E
+            return $l * (float) $this->quantity;
+        }
 
-        return $i === null || $this->commission === null ? null : (float) $this->total + $i + (float) $this->commission;
+        return (float) $this->total + $i + $k;
     }
 
     public function unitPriceCcl(): ?float
     {
         $m = $this->totalCcl();
+        if ($m !== null && ($typed = $this->override('unit_price_ccl_eur')) !== null) {
+            return $typed;
+        }
 
         return $m === null || (float) $this->quantity <= 0 ? null : $m / (float) $this->quantity;
     }
@@ -85,28 +128,31 @@ class InvoiceItem extends Model
     {
         $l = $this->unitPriceCcl();
         $rate = $this->rubRate();
+        if ($l === null || $rate === null) {
+            return null;
+        }
 
-        return $l === null || $rate === null ? null : $l * $rate;
+        return $this->override('unit_price_rur') ?? $l * $rate;
     }
 
     public function totalRub(): ?float
     {
         $n = $this->unitPriceRub();
 
-        return $n === null ? null : $n * (float) $this->quantity; // unrounded, like the sheet: its column total is the sum of exact values
+        return $n === null ? null : $this->override('total_rur') ?? $n * (float) $this->quantity; // unrounded, like the sheet: its column total is the sum of exact values
     }
 
     public function unitPriceRubRounded(): ?float
     {
         $n = $this->unitPriceRub();
 
-        return $n === null ? null : round($n, 2);
+        return $n === null ? null : $this->override('unit_price_rur_rounded') ?? round($n, 2);
     }
 
     public function totalRubRounded(): ?float
     {
         $p = $this->unitPriceRubRounded();
 
-        return $p === null ? null : round($p * (float) $this->quantity, 2);
+        return $p === null ? null : $this->override('total_rur_rounded') ?? round($p * (float) $this->quantity, 2);
     }
 }

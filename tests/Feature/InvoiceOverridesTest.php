@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Invoice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Concerns\CalculatedInvoice;
+use Tests\TestCase;
+
+/** Computed columns typed over per line, and «Round» on the conversion rate. */
+class InvoiceOverridesTest extends TestCase
+{
+    use CalculatedInvoice, RefreshDatabase;
+
+    public function test_round_uses_the_computed_rate_rounded_to_the_digits_asked(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv)->assertSessionHasNoErrors();
+
+        // 2,0005 / 0,0211 = 94,8104…
+        $this->patch(route('invoices.rub.rate', $inv), ['round_digits' => '1'])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(94.8, (float) $this->inTenant($admin, fn () => Invoice::findOrFail($inv->id))->fx_rate, 1e-9);
+
+        $this->patch(route('invoices.rub.rate', $inv), ['round_digits' => '2'])->assertSessionHasNoErrors();
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items')->findOrFail($inv->id));
+        $this->assertEqualsWithDelta(94.81, (float) $inv->fx_rate, 1e-9);
+        $item = $inv->items->first()->setRelation('invoice', $inv);
+        $this->assertEqualsWithDelta($item->unitPriceCcl() * 94.81, $item->unitPriceRub(), 1e-6);
+
+        $this->patch(route('invoices.rub.rate', $inv), ['round_digits' => '12'])->assertSessionHasErrors('round_digits');
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Round');
+    }
+
+    public function test_a_typed_computed_figure_replaces_the_formula_and_the_later_columns_follow(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv)->assertSessionHasNoErrors();
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items')->findOrFail($inv->id));
+        $item = $inv->items->first();
+
+        $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [$item->id => ['unit_price_ccl_eur' => '100,50', 'total_rur_rounded' => '']]])
+            ->assertSessionHasNoErrors();
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items')->findOrFail($inv->id));
+        $it = $inv->items->firstWhere('id', $item->id)->setRelation('invoice', $inv);
+        $this->assertSame(['unit_price_ccl_eur' => 100.5], $it->overrides);
+        $this->assertEqualsWithDelta(100.5, $it->unitPriceCcl(), 1e-9);
+        $this->assertEqualsWithDelta(100.5 * (float) $it->quantity, $it->totalCcl(), 1e-6);
+        $this->assertEqualsWithDelta(round(100.5 * (float) $inv->fx_rate, 2), $it->unitPriceRubRounded(), 1e-9);
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee(__('Hesablanan sütunları redaktə et'));
+
+        // a typed commission moves the invoice's commission total
+        $before = (float) $inv->commission_total;
+        $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [$item->id => ['fee' => '0']]])->assertSessionHasNoErrors();
+        $inv = $this->inTenant($admin, fn () => Invoice::findOrFail($inv->id));
+        $this->assertEqualsWithDelta($before - (float) $it->commission, (float) $inv->commission_total, 0.01);
+
+        // empty fields: the formulas again
+        $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [$item->id => ['unit_price_ccl_eur' => '', 'fee' => '']]])->assertSessionHasNoErrors();
+        $this->assertNull($this->inTenant($admin, fn () => Invoice::with('items')->findOrFail($inv->id))->items->firstWhere('id', $item->id)->overrides);
+
+        $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [$item->id => ['fee' => 'abc']]])->assertSessionHasErrors();
+        $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [999999 => ['fee' => '1']]])->assertNotFound();
+    }
+}

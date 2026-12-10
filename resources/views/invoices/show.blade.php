@@ -132,7 +132,7 @@
             'unit_price_rur_rounded' => __('UNIT PRICE RUR 2 rəqəmə yuvarlaqlaşdırılmış'), 'total_rur_rounded' => 'Yuvarlaq UNIT PRICE RUR × Quantity',
         ];
         $cell = fn ($it, $k) => match ($k) {
-            'logistics' => $it->logistics, 'unit_price_log' => $it->unitPriceLog(), 'fee' => $it->commission,
+            'logistics' => $it->logisticsValue(), 'unit_price_log' => $it->unitPriceLog(), 'fee' => $it->commissionValue(),
             'unit_price_ccl_eur' => $it->unitPriceCcl(), 'total_ccl_eur' => $it->totalCcl(),
             'unit_price_rur' => $it->unitPriceRub(), 'total_rur' => $it->totalRub(),
             'unit_price_rur_rounded' => $it->unitPriceRubRounded(), 'total_rur_rounded' => $it->totalRubRounded(), default => $it->extra[$k] ?? null,
@@ -152,10 +152,27 @@
             $later = [];
         }
         $pending = $manual ? 0 : collect($later)->keys()->reject(fn ($k) => $liveCols[$k] ?? false)->count();
+        // the computed columns can be typed over (an empty field: the formula again)
+        $canOverride = $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update')
+            && ! $invoice->isLocked() && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
+        $ovrFailed = collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'parsed.'));
+        $typedCount = $invoice->items->sum(fn ($it) => count($it->overrides ?? []));
     @endphp
 
     @if($invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update') && ! $invoice->isLocked() && $invoice->status !== 'cancelled')
         @include('invoices._items_edit')
+    @endif
+    @if($canOverride)
+    <form method="POST" action="{{ route('invoices.items.overrides', $invoice) }}" x-data="{ ovr: {{ $ovrFailed ? 'true' : 'false' }} }">
+        @csrf @method('PATCH')
+        <div class="flex flex-wrap items-center justify-end gap-2 mb-3">
+            @if($typedCount)<span class="text-xs text-muted mr-auto"><span class="inline-block size-2 rounded-full bg-saffron align-middle"></span> {{ __(':n xana əl ilə yazılıb — düstur əvəzinə o rəqəm götürülür.', ['n' => $typedCount]) }}</span>@endif
+            <button type="button" class="btn btn-secondary btn-sm" x-show="!ovr" @click="ovr = true"><x-icon name="pencil" class="size-3.5"/> {{ __('Hesablanan sütunları redaktə et') }}</button>
+            <template x-if="ovr"><span class="text-xs text-muted">{{ __('Boş buraxılan xana düsturla hesablanır; sonrakı sütunlar yazdığınız rəqəmdən hesablanır.') }}</span></template>
+            <button type="button" class="btn btn-ghost btn-sm" x-show="ovr" x-cloak @click="ovr = false">{{ __('Ləğv et') }}</button>
+            <button class="btn btn-primary btn-sm" x-show="ovr" x-cloak><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button>
+        </div>
+        @if($ovrFailed)<p class="field-error mb-2">{{ collect($errors->getMessages())->filter(fn ($v, $k) => str_starts_with($k, 'parsed.'))->flatten()->first() }}</p>@endif
     @endif
     <section class="card overflow-hidden mb-6">
         <div class="overflow-x-auto">
@@ -186,7 +203,16 @@
                         @foreach($later as $k => $c)
                             @php $v = ($liveCols[$k] ?? false) ? $cell($it, $k) : ($it->extra[$k] ?? null); @endphp
                             @if($liveCols[$k] ?? false)
-                                <td @class(['num font-medium text-ink', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>{{ $v === null ? '—' : num($v) }}
+                                @php $typed = $it->override($k); @endphp
+                                <td @class(['num font-medium text-ink', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>
+                                    @if($canOverride)
+                                        <span x-show="!ovr">@if($typed !== null)<span class="inline-block size-1.5 rounded-full bg-saffron align-middle mr-1" title="{{ __('Əl ilə yazılıb') }}"></span>@endif{{ $v === null ? '—' : num($v) }}</span>
+                                        <input x-show="ovr" x-cloak name="ovr[{{ $it->id }}][{{ $k }}]" value="{{ old('ovr.'.$it->id.'.'.$k, $typed === null ? '' : rtrim(rtrim(number_format($typed, 4, ',', ''), '0'), ',')) }}"
+                                               placeholder="{{ $v === null ? '' : num($typed === null ? $v : $v) }}" inputmode="decimal" aria-label="{{ $k }}"
+                                               @class(['input !h-8 font-mono text-right min-w-[110px]', 'is-invalid' => $errors->has('parsed.'.$it->id.'.'.$k)])>
+                                    @else
+                                        {{ $v === null ? '—' : num($v) }}
+                                    @endif
                                     @if($k === 'logistics' && $invoice->logistics_currency !== $invoice->currency)<div class="text-[11px] text-faint">{{ num($it->logistics_original) }} {{ $invoice->logistics_currency }}</div>@endif
                                 </td>
                             @else
@@ -213,6 +239,7 @@
                 </tfoot>
             </table>
         </div>
+        @if($canOverride)<p class="px-5 py-2 border-t border-line text-[11px] text-muted" x-show="ovr" x-cloak>{{ __('Hazırlanmış sənədlərin sətirləri «Yenilə» ilə yenilənir.') }}</p>@endif
         @if($pending)
             <p class="px-5 py-3 border-t border-line text-xs text-muted">
                 @if(! $invoice->hasLogistics() && ! $invoice->hasCommission()) {{ __('Boz sütunlar logistika xərci və komissiya faizi daxil edildikdən sonra hesablanır.') }}
@@ -223,6 +250,7 @@
             </p>
         @endif
     </section>
+    @if($canOverride)</form>@endif
 
     @if($invoice->type === 'supplier' && ! $manual)
         @include('invoices._documents')

@@ -69,7 +69,7 @@ class SalesDocumentBuilder
                 'uom' => $kind === 'specification' ? $this->ruUnit((string) $it->uom) : (string) $it->uom,
                 'quantity' => $qty,
                 'unit_price' => $price,
-                'total' => $price === null ? 0.0 : round($qty * $price, 2),
+                'total' => $price === null ? 0.0 : round($it->totalRubRounded(), 2),   // P × E, or the total typed on the line
             ];
         })->values()->all();
     }

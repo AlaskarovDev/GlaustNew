@@ -166,6 +166,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('/invoices/{invoice}/status', [InvoiceController::class, 'status'])->name('invoices.status');
         Route::post('/invoices/{invoice}/terms', [InvoiceController::class, 'terms'])->name('invoices.terms');
         Route::put('/invoices/{invoice}/items', [InvoiceController::class, 'updateItems'])->name('invoices.items.update');
+        Route::patch('/invoices/{invoice}/items/overrides', [InvoiceController::class, 'overrideItems'])->name('invoices.items.overrides');
         Route::post('/invoices/{invoice}/logistics', [InvoiceController::class, 'logistics'])->name('invoices.logistics');
         Route::delete('/invoices/{invoice}/logistics', [InvoiceController::class, 'clearLogistics'])->name('invoices.logistics.clear');
         Route::post('/invoices/{invoice}/commission', [InvoiceController::class, 'commission'])->name('invoices.commission');

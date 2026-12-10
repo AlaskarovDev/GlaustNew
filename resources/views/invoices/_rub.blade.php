@@ -21,6 +21,8 @@
         rub: @js((string) old('fx_target_azn', $isForecast ? rate_fmt($invoice->fx_target_azn) : '')),
         editing: {{ ! $invoice->hasRub() || $failed ? 'true' : 'false' }},
         rateEdit: {{ $errors->has('fx_rate') ? 'true' : 'false' }},
+        roundOpen: {{ $errors->has('round_digits') ? 'true' : 'false' }}, digits: @js((string) old('round_digits', '2')),
+        roundPreview(base) { const d = parseInt(this.digits, 10); return isNaN(d) || d < 0 || d > 8 ? '—' : glaustFmt.fmt(Math.round(base * 10 ** d) / 10 ** d, Math.max(d, 0)); },
         cbar: null, loading: false, error: '',
         future() { return this.date > this.today; },
         async load() {
@@ -70,6 +72,28 @@
                             aria-label="{{ __('Kursu dəyiş') }}" title="{{ __('Kursu dəyiş') }}"><x-icon name="pencil" class="size-4"/></button>
                 @endif
             </div>
+            @if($canEdit)
+                @php $roundBase = $computed ?? (float) $invoice->fx_rate; @endphp
+                <div class="mt-2">
+                    <button type="button" class="btn btn-secondary btn-sm" x-show="!roundOpen" @click="roundOpen = true; $nextTick(() => $refs.digits.select())">Round</button>
+                    <form method="POST" action="{{ route('invoices.rub.rate', $invoice) }}" x-show="roundOpen" x-cloak class="space-y-1.5">
+                        @csrf @method('PATCH')
+                        <label class="field-label" for="fx-round">{{ __('Kurs vergüldən sonra neçə rəqəmə yuvarlaqlaşdırılsın?') }}</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach([0, 1, 2, 3, 4] as $dg)
+                                <button type="button" class="btn btn-sm" :class="digits === '{{ $dg }}' ? 'btn-primary' : 'btn-secondary'" @click="digits = '{{ $dg }}'">{{ $dg }}</button>
+                            @endforeach
+                            <input id="fx-round" x-ref="digits" name="round_digits" x-model="digits" type="number" min="0" max="8" class="input !h-9 font-mono text-right w-16 @error('round_digits') is-invalid @enderror">
+                        </div>
+                        <p class="text-xs text-muted">{{ rate_fmt(round($roundBase, 4)) }} → <span class="font-mono font-semibold text-ink" x-text="roundPreview({{ $roundBase }})"></span></p>
+                        @error('round_digits')<p class="field-error">{{ $message }}</p>@enderror
+                        <div class="flex gap-2">
+                            <button class="btn btn-primary btn-sm"><x-icon name="check" class="size-4"/> {{ __('Tətbiq et') }}</button>
+                            <button type="button" class="btn btn-ghost btn-sm" @click="roundOpen = false">{{ __('Ləğv et') }}</button>
+                        </div>
+                    </form>
+                </div>
+            @endif
             @if($overridden)
                 <div class="step-meta">{{ __('Əl ilə düzəldilib, hesablanan:') }} <span class="font-mono">{{ num($computed, 4) }}</span></div>
             @endif

@@ -458,13 +458,69 @@ class InvoiceController extends Controller
         if (! $invoice->hasRub()) {
             return back()->with('error', __('Əvvəlcə kursu tətbiq edin.'));
         }
-        $request->merge(['fx_rate' => parse_number($request->input('fx_rate'))]);
-        $data = $request->validate(['fx_rate' => ['required', 'numeric', 'gt:0', 'max:1000000']], [], ['fx_rate' => __('Kurs')]);
-
-        $converter->override($invoice, (float) $data['fx_rate']);
+        if ($request->filled('round_digits')) {   // «Round»: the calculated rate rounded to as many decimals as asked
+            $data = $request->validate(['round_digits' => ['integer', 'min:0', 'max:8']], [], ['round_digits' => __('Rəqəm sayı')]);
+            $base = \App\Support\Invoices\RubConverter::computed($invoice) ?? (float) $invoice->fx_rate;
+            $rounded = round($base, (int) $data['round_digits']);
+            if ($rounded <= 0) {
+                return back()->with('error', __('Bu qədər yuvarlaqlaşdırmada kurs 0 olur.'));
+            }
+            $converter->override($invoice, $rounded);
+        } else {
+            $request->merge(['fx_rate' => parse_number($request->input('fx_rate'))]);
+            $data = $request->validate(['fx_rate' => ['required', 'numeric', 'gt:0', 'max:1000000']], [], ['fx_rate' => __('Kurs')]);
+            $converter->override($invoice, (float) $data['fx_rate']);
+        }
         $invoice->refresh();
 
         return back()->with('success', __('Kurs dəyişdi: 1 ').$invoice->currency.' = '.rate_fmt($invoice->fx_rate).' '.\App\Support\Invoices\RubConverter::target($invoice).'.');
+    }
+
+    /**
+     * The computed columns of the lines typed by hand: rows[item id][column key] = figure; an empty field brings the formula
+     * back. The invoice's commission total follows the lines' commissions; documents already made keep their lines until refreshed.
+     */
+    public function overrideItems(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        if ($invoice->isLocked()) {
+            return back()->with('error', $this->lockedMessage($invoice));
+        }
+        if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
+            return back()->with('error', __('Yalnız import olunmuş satıcı fakturasının sətirləri redaktə olunur.'));
+        }
+        $items = $invoice->items()->get()->keyBy('id');
+        $given = (array) $request->input('ovr', []);
+        if (array_diff(array_map('intval', array_keys($given)), $items->keys()->all())) {
+            abort(404);
+        }
+        $parsed = [];
+        foreach ($given as $id => $cols) {
+            foreach (array_intersect_key((array) $cols, array_flip(\App\Models\InvoiceItem::OVERRIDABLE)) as $k => $v) {
+                $v = trim((string) $v);
+                $parsed[(int) $id][$k] = $v === '' ? null : (parse_number($v) ?? $v);   // text stays text, so it fails validation
+            }
+        }
+        $request->merge(['parsed' => $parsed]);
+        $request->validate(['parsed.*.*' => ['nullable', 'numeric', 'min:0', 'max:999999999999']], [], ['parsed.*.*' => __('Rəqəm')]);
+
+        $changed = 0;
+        DB::transaction(function () use ($parsed, $items, $invoice, &$changed) {
+            foreach ($parsed as $id => $cols) {
+                $item = $items[$id];
+                $now = array_filter(array_replace($item->overrides ?? [], $cols), fn ($v) => $v !== null);
+                $now = array_map(fn ($v) => round((float) $v, 4), $now);
+                if ($now != ($item->overrides ?? [])) {
+                    $item->update(['overrides' => $now ?: null]);
+                    $changed++;
+                }
+            }
+            if ($invoice->hasCommission()) {
+                $invoice->update(['commission_total' => round((float) $invoice->items()->get()->sum(fn ($it) => (float) $it->commissionValue()), 2)]);
+            }
+        });
+
+        return back()->with('success', $changed ? __(':n sətir yeniləndi. Boş xana düsturla hesablanır.', ['n' => $changed]) : __('Dəyişiklik yoxdur.'));
     }
 
     public function clearRub(Invoice $invoice, \App\Support\Invoices\RubConverter $converter): RedirectResponse
@@ -539,9 +595,9 @@ class InvoiceController extends Controller
         foreach (SupplierInvoiceSheet::COLUMNS as $key => [$label, $fillable]) {
             $both = $invoice->hasLogistics() && $invoice->hasCommission();
             $computed = $invoice->isManual() ? null : match (true) {   // a manual entry's figure is entered, not computed
-                $key === 'logistics' && $invoice->hasLogistics() => Column::make($label.' ('.$invoice->currency.')', 'logistics', 'money', total: true),
+                $key === 'logistics' && $invoice->hasLogistics() => Column::make($label.' ('.$invoice->currency.')', fn ($it) => $it->logisticsValue(), 'money', total: true),
                 $key === 'unit_price_log' && $invoice->hasLogistics() => Column::make($label, fn ($it) => $it->unitPriceLog(), 'money'),
-                $key === 'fee' && $invoice->hasCommission() => Column::make('Commission '.$invoice->commissionLabel().'%', 'commission', 'money', total: true),
+                $key === 'fee' && $invoice->hasCommission() => Column::make('Commission '.$invoice->commissionLabel().'%', fn ($it) => $it->commissionValue(), 'money', total: true),
                 $key === 'unit_price_ccl_eur' && $both => Column::make($label, fn ($it) => $it->unitPriceCcl(), 'money'),
                 $key === 'total_ccl_eur' && $both => Column::make($label, fn ($it) => $it->totalCcl(), 'money', total: true),
                 $key === 'unit_price_rur' && $rub => Column::make($label, fn ($it) => $it->unitPriceRub(), 'money'),

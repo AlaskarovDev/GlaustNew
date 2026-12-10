@@ -19,7 +19,7 @@ class CommissionCalculator
             foreach ($invoice->items()->get() as $item) {
                 $fee = round((float) $item->total * $rate / 100, 2);
                 $item->update(['commission' => $fee]);
-                $sum += $fee;
+                $sum += $item->override('fee') ?? $fee;   // a commission typed on the line stands
             }
             $invoice->update(['commission_rate' => $rate, 'commission_total' => round($sum, 2), 'commission_updated_at' => now()]);
         });

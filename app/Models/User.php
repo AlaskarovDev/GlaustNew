@@ -26,7 +26,7 @@ class User extends Authenticatable
         'theme', 'locale', 'daily_digest', 'email_reminders', 'dashboard_layout',
     ];
 
-    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'invitation_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'invitation_token', 'calendar_token'];
 
     /** Bookkeeping columns that change on every login; not worth an audit row. */
     public array $auditExclude = [

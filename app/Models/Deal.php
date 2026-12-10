@@ -89,6 +89,12 @@ class Deal extends Model
         return $this->hasMany(Expense::class);
     }
 
+    /** The Trade's card on the Layihə idarəetməsi board. */
+    public function workflow(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(DealWorkflow::class);
+    }
+
     public function logisticsActs(): HasMany
     {
         return $this->hasMany(LogisticsAct::class)->orderBy('logistics_invoice_date')->orderBy('id');

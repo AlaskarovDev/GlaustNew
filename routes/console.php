@@ -37,6 +37,11 @@ Artisan::command('glaust:reminders {--send-only}', function () use ($eachCompany
     try {
         $result = $eachCompany(function (Company $c) {
             $created = $this->option('send-only') ? 0 : app(ReminderService::class)->generate($c);
+            if (! $this->option('send-only')) {   // Layihə idarəetməsi: cards moved on by the system, stage deadlines
+                $wf = app(\App\Support\Workflow\WorkflowService::class);
+                $wf->sync($c, 240);
+                $created += $wf->dueReminders();
+            }
             $sent = app(NotificationMailer::class)->sendDueReminders($c);
 
             return "yaradıldı: {$created}, mail: {$sent}";

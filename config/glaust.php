@@ -177,6 +177,10 @@ return [
         'shipment_delay' => 'Gecikən yük',
         'approval' => 'Təsdiq',
         'logistics_payment' => 'Logistika ödənişi',
+        'workflow_handoff' => 'Layihə idarəetməsi: sizə ötürüldü',
+        'workflow_comment' => 'Layihə idarəetməsi: şərh',
+        'workflow_due' => 'Layihə idarəetməsi: son müddət',
+        'workflow_late' => 'Layihə idarəetməsi: gecikmə',
     ],
 
     // Defaults for company settings (merged with companies.settings JSON).

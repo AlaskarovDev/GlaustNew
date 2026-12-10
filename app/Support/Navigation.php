@@ -17,6 +17,7 @@ class Navigation
             ]],
             ['label' => __('İş'), 'items' => [
                 ['label' => __('Öhdəliklərim'), 'route' => 'obligations.index', 'active' => 'obligations.*', 'icon' => 'scale', 'can' => 'projects.view'],
+                ['label' => __('Layihə idarəetməsi'), 'route' => 'workflow.index', 'active' => 'workflow.*', 'icon' => 'kanban', 'can' => 'projects.view'],
                 ['label' => __('Layihələr'), 'route' => 'projects.index', 'active' => 'projects.*|tasks.*', 'icon' => 'folder', 'can' => 'projects.view'],
                 ['label' => 'CRM', 'route' => 'counterparties.index', 'active' => 'counterparties.*', 'icon' => 'users', 'can' => 'crm.view'],
                 ['label' => __('Üzləşmə aktları'), 'route' => 'reconciliation.index', 'active' => 'reconciliation.*', 'icon' => 'scale', 'can' => 'crm.view'],

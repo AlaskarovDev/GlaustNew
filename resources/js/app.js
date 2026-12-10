@@ -620,6 +620,59 @@ Alpine.data('kanban', (moveUrl) => ({
     recount() { this.$el.querySelectorAll('[data-count-for]').forEach((c) => { c.textContent = this.$el.querySelector(`[data-column="${c.dataset.countFor}"]`).querySelectorAll('[data-id]').length; }); },
 }));
 
+/* ---------- Layihə idarəetməsi: the Trades' board — drag between stages, the card in a drawer ---------- */
+Alpine.data('workflowBoard', (base, back) => ({
+    cardOpen: false, cardHtml: '', cardUrl: '', loading: false, calendarOpen: false, current: null,
+    async boot(open) {
+        if (open) this.openCard(open);
+        const board = this.$refs.board;
+        if (!board) return;
+        const { default: Sortable } = await import('sortablejs');
+        board.querySelectorAll('[data-column]').forEach((col) => {
+            Sortable.create(col, {
+                group: 'workflow', draggable: '[data-movable]', animation: reducedMotion() ? 0 : 180, ghostClass: 'opacity-40', dragClass: 'rotate-1',
+                delay: 120, delayOnTouchOnly: true,
+                onEnd: async (evt) => {
+                    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
+                    const [c, d] = evt.item.dataset.id.split('-');
+                    const order = [...evt.to.querySelectorAll('[data-id]')].map((n) => n.dataset.id).filter((k) => k.split('-')[0] === c).map((k) => k.split('-')[1]);
+                    this.recount();
+                    try {
+                        const r = await api(`${base}/${c}/${d}/move`, { method: 'POST', body: { stage: evt.to.dataset.column, order } });
+                        if (!r.ok) { toast('error', r.message); setTimeout(() => window.location.reload(), 1600); return; }
+                        if (evt.from !== evt.to) toast('success', t('Addım') + ': ' + r.stage);
+                    } catch (e) { toast('error', e.message); setTimeout(() => window.location.reload(), 1200); }
+                },
+            });
+        });
+    },
+    recount() {
+        this.$el.querySelectorAll('[data-count-for]').forEach((c) => {
+            const col = this.$el.querySelector(`[data-column="${c.dataset.countFor}"]`);
+            if (!col) return;
+            const limit = c.textContent.includes('/') ? '/' + c.textContent.split('/')[1] : '';
+            c.textContent = col.querySelectorAll('[data-id]').length + limit;
+        });
+    },
+    async openCard(key) {
+        const [c, d] = String(key).split('-');
+        if (!c || !d) return;
+        this.current = key; this.cardOpen = true; this.loading = true; this.cardHtml = '';
+        this.cardUrl = `${base}/${c}/${d}?back=${encodeURIComponent(back)}`;
+        try {
+            const res = await fetch(this.cardUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html' }, credentials: 'same-origin' });
+            if (!res.ok) throw new Error(t('Kart açılmadı') + ' (' + res.status + ')');
+            this.cardHtml = await res.text();
+            const u = new URL(window.location.href); u.searchParams.set('open', key); history.replaceState(null, '', u);
+        } catch (e) { toast('error', e.message); this.cardOpen = false; }
+        this.loading = false;
+    },
+    closeCard() {
+        this.cardOpen = false; this.cardHtml = '';
+        const u = new URL(window.location.href); u.searchParams.delete('open'); history.replaceState(null, '', u);
+    },
+}));
+
 /* ---------- dashboard widget layout (hide / reorder) ---------- */
 Alpine.data('dashboardLayout', (initial, all) => ({
     editing: false, order: initial.order, hidden: initial.hidden, all,

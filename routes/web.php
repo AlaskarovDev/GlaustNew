@@ -55,6 +55,10 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [Auth\LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
+/* Layihə idarəetməsi: a user's calendar feed for Google Calendar / Outlook / iPhone — by its secret link, no session */
+Route::get('/calendar/{token}.ics', \App\Http\Controllers\Workflow\CalendarFeedController::class)->where('token', '[A-Za-z0-9]{40,64}')
+    ->middleware('throttle:60,1')->name('workflow.feed');
+
 /* ---------- platform owner ---------- */
 /* Interface language — for guests (login page) and signed-in users alike */
 Route::post('/locale', function (\Illuminate\Http\Request $request) {
@@ -129,6 +133,28 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::delete('/{rate}', [\App\Http\Controllers\CurrencyImportController::class, 'destroy'])->name('destroy');
     });
     Route::get('/fx-difference', [\App\Http\Controllers\FxDifferenceController::class, 'index'])->middleware('can:currency.view')->name('fx-difference.index');
+
+    /* Layihə idarəetməsi — the Trades' board (separate from the projects & tasks below) */
+    Route::middleware('can:projects.view')->prefix('workflow')->name('workflow.')->group(function () {
+        $W = \App\Http\Controllers\Workflow\WorkflowController::class;
+        Route::get('/', [$W, 'index'])->name('index');
+        Route::post('/sync', [$W, 'sync'])->middleware('throttle:20,1')->name('sync');
+        Route::post('/calendar-token', [$W, 'calendarToken'])->name('calendar-token');
+        Route::get('/settings', [\App\Http\Controllers\Workflow\WorkflowStageController::class, 'edit'])->middleware('can:settings.update')->name('settings');
+        Route::put('/settings', [\App\Http\Controllers\Workflow\WorkflowStageController::class, 'update'])->middleware('can:settings.update')->name('settings.update');
+        Route::prefix('/card/{company}/{deal}')->whereNumber(['company', 'deal'])->group(function () use ($W) {
+            Route::get('/', [$W, 'show'])->name('card');
+            Route::post('/move', [$W, 'move'])->name('move');
+            Route::post('/stage', [$W, 'moveForm'])->name('stage');
+            Route::post('/handoff', [$W, 'handoff'])->name('handoff');
+            Route::post('/next', [$W, 'next'])->name('next');
+            Route::put('/meta', [$W, 'meta'])->name('meta');
+            Route::post('/comments', [$W, 'comment'])->name('comment');
+            Route::post('/items', [$W, 'storeItem'])->name('items.store');
+            Route::post('/items/{item}', [$W, 'toggleItem'])->whereNumber('item')->name('items.toggle');
+            Route::delete('/items/{item}', [$W, 'destroyItem'])->whereNumber('item')->name('items.destroy');
+        });
+    });
 
     /* Projects & tasks */
     Route::middleware('can:projects.view')->group(function () {

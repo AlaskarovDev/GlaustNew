@@ -202,6 +202,11 @@
     .segmented > label { @apply flex items-center justify-center h-8 rounded-lg text-[13px] font-medium text-ink-2 cursor-pointer select-none; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
     .segmented > label:hover { @apply text-ink; }
     .segmented > label.is-on { @apply bg-surface text-brand-ink; box-shadow: var(--shadow-card); }
+    /* links as a segmented switch (e.g. one company / all companies) */
+    .segmented:has(> a) { @apply inline-flex; }
+    .segmented > a { @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-medium text-ink-2 select-none whitespace-nowrap; transition: background-color 150ms ease, color 150ms ease; }
+    .segmented > a:hover { @apply text-ink; }
+    .segmented > a.is-on { @apply bg-surface text-brand-ink; box-shadow: var(--shadow-card); }
     .segmented > label:has(:focus-visible) { @apply ring-2 ring-brand/40; }
 
     /* Mənfəətin hesablanması: four stages from forecast to the final result */

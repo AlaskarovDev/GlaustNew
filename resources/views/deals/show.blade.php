@@ -7,9 +7,6 @@
     <x-page-header :title="$deal->title" :back="route('projects.show', [$deal->project, 'tab' => 'deals'])"
                    :subtitle="'Trade '.$deal->code.' · '.azdate($deal->deal_date).__(' · Layihə ').$deal->project->code">
         <x-slot:actions>
-            @can('reports.view')
-                <a href="{{ route('profit.deal', $deal) }}" class="btn btn-secondary"><x-icon name="target" class="size-4"/> {{ __('Mənfəət') }}</a>
-            @endcan
             @can('warehouse.create')
                 <a href="{{ route('warehouse.documents.create', ['type' => 'issue', 'deal' => $deal->id]) }}" class="btn btn-secondary"><x-icon name="package" class="size-4"/> {{ __('Anbardan məxaric') }}</a>
             @endcan

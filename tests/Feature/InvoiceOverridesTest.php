@@ -61,4 +61,15 @@ class InvoiceOverridesTest extends TestCase
         $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [$item->id => ['fee' => 'abc']]])->assertSessionHasErrors();
         $this->patch(route('invoices.items.overrides', $inv), ['ovr' => [999999 => ['fee' => '1']]])->assertNotFound();
     }
+
+    public function test_the_trade_page_shows_each_invoice_calculation_in_full(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv)->assertSessionHasNoErrors();
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'deal')->findOrFail($inv->id));
+
+        $this->get(route('deals.show', $inv->deal))->assertOk()
+            ->assertSee(__('Fakturada redaktə et'))->assertSee($inv->items->first()->description)->assertSee('UNIT PRICE RUR')
+            ->assertDontSee(__('Hesablanan sütunları redaktə et'));
+    }
 }

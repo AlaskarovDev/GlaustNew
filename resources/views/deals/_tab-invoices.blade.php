@@ -101,6 +101,23 @@
     </section>
 
 
+    {{-- Each imported seller invoice's calculation in full, as on its own page (read only; edited there) --}}
+    @foreach($supplierInvoices->reject(fn ($i) => $i->isManual() || ! $i->items_count) as $calcInv)
+        <div x-data="{ open: true }" class="mb-6">
+            <div class="flex flex-wrap items-center gap-3 mb-3">
+                <button type="button" class="flex items-center gap-2 text-sm font-semibold text-ink-2 hover:text-brand-ink" @click="open = !open" :aria-expanded="open">
+                    <x-icon name="chevron-down" class="size-4 transition-transform" ::class="!open && '-rotate-90'"/>
+                    {{ __('Hesablama') }} · <span class="font-mono">{{ $calcInv->number }}</span>
+                    <span class="font-normal text-muted">{{ $calcInv->counterparty?->name }}</span>
+                </button>
+                <a href="{{ route('invoices.show', $calcInv) }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Fakturada redaktə et') }} <x-icon name="arrow-right" class="size-3.5"/></a>
+            </div>
+            <div x-show="open" x-collapse>
+                @include('invoices._lines', ['invoice' => $calcInv, 'readonly' => true])
+            </div>
+        </div>
+    @endforeach
+
     {{-- Documents for the buyer, generated from each calculated seller invoice --}}
     <section class="card overflow-hidden mb-6">
         <header class="px-5 py-4 border-b border-line">

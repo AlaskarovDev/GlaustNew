@@ -132,6 +132,46 @@
     .assistant-md code { font-family: var(--font-mono, monospace); font-size: .85em; padding: 0 .25rem; border-radius: .25rem; background: rgb(0 0 0 / .06); }
     .assistant-md h1, .assistant-md h2, .assistant-md h3 { font-weight: 600; }
 
+    /* the AI assistant's button: a glowing orb with a turning halo, pulse rings and a twinkling star */
+    .assistant-fab { gap: .6rem; }
+    .assistant-fab-orb {
+        position: relative; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 9999px; color: #fff;
+        background: radial-gradient(circle at 30% 25%, color-mix(in oklab, var(--g-brand) 55%, white) 0%, var(--g-brand) 45%, color-mix(in oklab, var(--g-brand) 70%, black) 100%);
+        box-shadow: 0 10px 28px -6px color-mix(in oklab, var(--g-brand) 65%, transparent), inset 0 1px 0 rgb(255 255 255 / .35);
+        transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+        animation: assistant-float 4s ease-in-out infinite;
+    }
+    .assistant-fab-orb::before {   /* the turning halo */
+        content: ''; position: absolute; inset: -3px; border-radius: inherit; z-index: -1;
+        background: conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--g-brand) 30%, white) 90deg, transparent 180deg, color-mix(in oklab, var(--g-brand) 40%, #f5c26b) 270deg, transparent 360deg);
+        animation: assistant-spin 3.2s linear infinite;
+    }
+    .assistant-fab-ring {
+        position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--g-brand); opacity: 0; pointer-events: none;
+        animation: assistant-ring 2.4s cubic-bezier(.2, .6, .4, 1) infinite;
+    }
+    .assistant-fab-icon { position: relative; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .25)); animation: assistant-twinkle 3s ease-in-out infinite; }
+    .assistant-fab-dot {
+        position: absolute; top: .3rem; right: .3rem; width: .7rem; height: .7rem; border-radius: 9999px;
+        background: #34d399; box-shadow: 0 0 0 2px var(--g-surface, #fff);
+    }
+    .assistant-fab-label {
+        order: -1; padding: .45rem .8rem; border-radius: 9999px; font-size: .8rem; font-weight: 600; white-space: nowrap;
+        background: var(--g-surface, #fff); color: var(--g-ink, #111); box-shadow: 0 6px 20px -6px rgb(0 0 0 / .25);
+        opacity: 0; transform: translateX(.5rem) scale(.95); transition: opacity .2s, transform .25s; pointer-events: none;
+    }
+    .assistant-fab:hover .assistant-fab-orb, .assistant-fab:focus-visible .assistant-fab-orb { transform: scale(1.08) rotate(-6deg); animation-play-state: paused; }
+    .assistant-fab:hover .assistant-fab-icon { animation-duration: 1s; }
+    .assistant-fab:hover .assistant-fab-label, .assistant-fab:focus-visible .assistant-fab-label { opacity: 1; transform: none; }
+    .assistant-fab:active .assistant-fab-orb { transform: scale(.95); }
+    @keyframes assistant-spin { to { transform: rotate(360deg); } }
+    @keyframes assistant-ring { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.7); opacity: 0; } }
+    @keyframes assistant-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+    @keyframes assistant-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 15% { transform: scale(1.18) rotate(18deg); } 30% { transform: scale(.95) rotate(-6deg); } 45% { transform: scale(1) rotate(0); } }
+    @media (prefers-reduced-motion: reduce) {
+        .assistant-fab-orb, .assistant-fab-orb::before, .assistant-fab-ring, .assistant-fab-icon { animation: none; }
+    }
+
     .card {
         @apply bg-surface border border-line rounded-[var(--radius-card)];
         box-shadow: var(--shadow-card);

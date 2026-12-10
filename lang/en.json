@@ -3439,5 +3439,10 @@
     "Ən çox 5 fayl.": "At most 5 files.",
     "Hər fayl ən çox 10 MB.": "Each file at most 10 MB.",
     "Şəkil, PDF və ya mətn faylı göndərin.": "Send an image, a PDF or a text file.",
-    "Sualınızı yazın və ya şəkil əlavə edin.": "Type your question or attach a picture."
+    "Sualınızı yazın və ya şəkil əlavə edin.": "Type your question or attach a picture.",
+    "Söhbəti sil": "Delete conversation",
+    "Bütün söhbətləri sil": "Delete all conversations",
+    "Bu söhbət silinsin? Geri qaytarmaq olmayacaq.": "Delete this conversation? It cannot be restored.",
+    "Bütün söhbətləriniz silinsin? Geri qaytarmaq olmayacaq.": "Delete all your conversations? They cannot be restored.",
+    "Söhbət silindi.": "Conversation deleted."
 }

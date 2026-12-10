@@ -752,6 +752,19 @@ Alpine.data('assistant', (cfg) => ({
         this.showList = !this.showList;
         if (this.showList) { try { this.list = (await api(cfg.base + '/conversations')).conversations; } catch (e) { this.error = e.message; } }
     },
+    async forget(id) {
+        if (!confirm(cfg.labels.forget)) return;
+        try { await api(cfg.base + '/conversations/' + id, { method: 'DELETE' }); } catch (e) { this.error = e.message; return; }
+        this.list = this.list.filter((c) => c.id !== id);
+        if (id === this.conv) this.fresh();
+        toast('success', cfg.labels.deleted);
+    },
+    async forgetAll() {
+        if (!confirm(cfg.labels.forgetAll)) return;
+        try { await api(cfg.base + '/conversations', { method: 'DELETE' }); } catch (e) { this.error = e.message; return; }
+        this.list = []; this.fresh();
+        toast('success', cfg.labels.deleted);
+    },
     pickConv(id) { this.conv = id; localStorage.setItem('glaust-assistant-conv', id); this.messages = []; this.showList = false; this.load(); },
     fresh() { this.conv = null; this.messages = []; this.error = ''; this.showList = false; localStorage.removeItem('glaust-assistant-conv'); this.$nextTick(() => this.$refs.input?.focus()); },
     add(list) {

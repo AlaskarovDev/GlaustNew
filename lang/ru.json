@@ -3439,5 +3439,10 @@
     "Ən çox 5 fayl.": "Не более 5 файлов.",
     "Hər fayl ən çox 10 MB.": "Каждый файл не более 10 МБ.",
     "Şəkil, PDF və ya mətn faylı göndərin.": "Отправьте изображение, PDF или текстовый файл.",
-    "Sualınızı yazın və ya şəkil əlavə edin.": "Напишите вопрос или прикрепите изображение."
+    "Sualınızı yazın və ya şəkil əlavə edin.": "Напишите вопрос или прикрепите изображение.",
+    "Söhbəti sil": "Удалить беседу",
+    "Bütün söhbətləri sil": "Удалить все беседы",
+    "Bu söhbət silinsin? Geri qaytarmaq olmayacaq.": "Удалить эту беседу? Восстановить будет нельзя.",
+    "Bütün söhbətləriniz silinsin? Geri qaytarmaq olmayacaq.": "Удалить все ваши беседы? Восстановить будет нельзя.",
+    "Söhbət silindi.": "Беседа удалена."
 }

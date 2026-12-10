@@ -138,6 +138,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::prefix('assistant')->name('assistant.')->group(function () {
         Route::get('/conversations', [\App\Http\Controllers\AssistantController::class, 'conversations'])->name('conversations');
         Route::get('/conversations/{conversation}', [\App\Http\Controllers\AssistantController::class, 'show'])->name('show');
+        Route::delete('/conversations/{conversation}', [\App\Http\Controllers\AssistantController::class, 'destroy'])->name('destroy');
+        Route::delete('/conversations', [\App\Http\Controllers\AssistantController::class, 'destroyAll'])->name('destroy-all');
         Route::post('/send', [\App\Http\Controllers\AssistantController::class, 'send'])->middleware('throttle:20,1')->name('send');
     });
 

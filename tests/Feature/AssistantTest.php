@@ -75,5 +75,14 @@ class AssistantTest extends TestCase
         $other = $this->makeUser($admin->company, 'manager', 'm@test.az');
         $this->actingAs($other)->get(route('assistant.show', $conv))->assertNotFound();
         $this->assertSame(1, $this->inTenant($admin, fn () => AssistantConversation::count()));
+
+        // deleting: only the owner; the ticket stays
+        $this->actingAs($other)->delete(route('assistant.destroy', $conv))->assertNotFound();
+        $this->delete(route('assistant.destroy-all'))->assertOk()->assertJson(['ok' => true]);   // the other user's (none) only
+        $this->assertSame(1, $this->inTenant($admin, fn () => AssistantConversation::count()));
+        $this->actingAs($admin)->delete(route('assistant.destroy', $conv))->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame(0, $this->inTenant($admin, fn () => AssistantConversation::count() + \App\Models\AssistantMessage::count()));
+        $this->assertSame(1, $this->inTenant($admin, fn () => SupportTicket::count()));
+        $this->get(route('assistant.show', $conv))->assertNotFound();
     }
 }

@@ -8,6 +8,7 @@ use App\Models\SupportTicket;
 use App\Support\Ai\Assistant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -32,6 +33,30 @@ class AssistantController extends Controller
             ->reject->isToolTurn()->filter(fn ($m) => $m->text() !== '' || $m->files())->values();
 
         return response()->json(['ok' => true, 'id' => $conversation->id, 'messages' => $msgs->map(fn ($m) => $this->present($m))]);
+    }
+
+    /** Deletes one of the user's conversations with its files (a ticket made from it stays, it holds its own text). */
+    public function destroy(Request $request, AssistantConversation $conversation): JsonResponse
+    {
+        abort_unless($conversation->user_id === $request->user()->id, 404);
+        $this->forget($conversation);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Clears all of the user's conversations. */
+    public function destroyAll(Request $request): JsonResponse
+    {
+        AssistantConversation::where('user_id', $request->user()->id)->get()->each(fn ($c) => $this->forget($c));
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function forget(AssistantConversation $c): void
+    {
+        Storage::disk('local')->deleteDirectory('assistant/'.$c->company_id.'/'.$c->id);
+        AssistantMessage::where('conversation_id', $c->id)->delete();
+        $c->delete();
     }
 
     public function send(Request $request, Assistant $assistant): JsonResponse

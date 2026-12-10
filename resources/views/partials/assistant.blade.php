@@ -1,12 +1,19 @@
 {{-- The AI assistant: a button at the bottom-right of every page, a chat that takes text, pasted screenshots and files. --}}
 @php
     $assistantCfg = ['base' => url('assistant'), 'ready' => \App\Support\Ai\Assistant::configured(),
-        'labels' => ['error' => __('Cavab alınmadı — yenidən cəhd edin.'), 'ticket' => __('Müraciət #:n developerə göndərildi.')]];
+        'labels' => ['error' => __('Cavab alınmadı — yenidən cəhd edin.'), 'ticket' => __('Müraciət #:n developerə göndərildi.'),
+            'forget' => __('Bu söhbət silinsin? Geri qaytarmaq olmayacaq.'), 'forgetAll' => __('Bütün söhbətləriniz silinsin? Geri qaytarmaq olmayacaq.'),
+            'deleted' => __('Söhbət silindi.')]];
 @endphp
 <div x-data="assistant(@js($assistantCfg))" class="no-print" @keydown.escape.window="open = false">
-    <button type="button" x-show="!open" @click="toggle()" aria-label="{{ __('AI köməkçi') }}" title="{{ __('AI köməkçi') }}"
-            class="fixed bottom-5 right-5 z-[80] grid place-items-center size-14 rounded-full bg-brand text-white shadow-[var(--shadow-pop)] hover:scale-105 transition-transform">
-        <x-icon name="sparkles" class="size-6"/>
+    <button type="button" x-show="!open" x-transition.scale.origin.bottom.right @click="toggle()" aria-label="{{ __('AI köməkçi') }}"
+            class="assistant-fab group fixed bottom-5 right-5 z-[80] flex items-center">
+        <span class="assistant-fab-label">{{ __('AI köməkçi') }}</span>
+        <span class="assistant-fab-orb">
+            <span class="assistant-fab-ring"></span><span class="assistant-fab-ring [animation-delay:1.2s]"></span>
+            <x-icon name="sparkles" class="assistant-fab-icon size-8"/>
+            <span class="assistant-fab-dot"></span>
+        </span>
     </button>
 
     <section x-cloak x-show="open" x-transition.origin.bottom.right role="dialog" aria-label="{{ __('AI köməkçi') }}"
@@ -27,11 +34,18 @@
 
         <div x-show="showList" class="border-b border-line max-h-60 overflow-y-auto bg-surface">
             <template x-for="c in list" :key="c.id">
-                <button type="button" class="w-full text-left px-4 py-2 hover:bg-surface-2 flex gap-2 text-sm" @click="pickConv(c.id)" :class="c.id === conv ? 'bg-brand-soft/40' : ''">
-                    <span class="truncate flex-1" x-text="c.title"></span><span class="text-[10px] text-faint font-mono shrink-0" x-text="c.at"></span>
-                </button>
+                <div class="group/row flex items-center hover:bg-surface-2" :class="c.id === conv ? 'bg-brand-soft/40' : ''">
+                    <button type="button" class="min-w-0 flex-1 text-left pl-4 pr-2 py-2 flex gap-2 text-sm" @click="pickConv(c.id)">
+                        <span class="truncate flex-1" x-text="c.title"></span><span class="text-[10px] text-faint font-mono shrink-0" x-text="c.at"></span>
+                    </button>
+                    <button type="button" class="shrink-0 mr-2 grid place-items-center size-7 rounded-md text-faint hover:text-danger hover:bg-danger-soft/60 sm:opacity-0 sm:group-hover/row:opacity-100 focus:opacity-100 transition"
+                            @click="forget(c.id)" title="{{ __('Söhbəti sil') }}" aria-label="{{ __('Söhbəti sil') }}"><x-icon name="trash" class="size-3.5"/></button>
+                </div>
             </template>
             <p x-show="!list.length" class="px-4 py-3 text-xs text-muted">{{ __('Hələ söhbət yoxdur.') }}</p>
+            <div x-show="list.length > 1" class="px-4 py-2 border-t border-line text-right">
+                <button type="button" class="text-xs text-muted hover:text-danger inline-flex items-center gap-1" @click="forgetAll()"><x-icon name="trash" class="size-3.5"/>{{ __('Bütün söhbətləri sil') }}</button>
+            </div>
         </div>
 
         <div x-ref="body" class="flex-1 overflow-y-auto px-3 py-3 space-y-3 relative">

@@ -157,6 +157,32 @@ class User extends Authenticatable
         return (bool) $this->role?->is_admin;
     }
 
+    /**
+     * The ability in another company of the user's (the one they are in now: hasPermission) — the membership's role and
+     * permission exceptions there, and only for a module that company has.
+     */
+    public function canIn(Company $company, string $ability): bool
+    {
+        if ((int) $this->company_id === $company->id) {
+            return $this->hasPermission($ability);
+        }
+        $m = $this->is_active ? $this->membershipIn($company->id) : null;
+        if (! $m || ! $company->hasModule(explode('.', $ability, 2)[0])) {
+            return false;
+        }
+        $o = $m->permission_overrides ?? [];
+        if ($o && ! $m->role?->is_admin) {
+            if (\App\Support\Permissions::denied($o['deny'] ?? [], $ability)) {
+                return false;
+            }
+            if (\App\Support\Permissions::listed($o['grant'] ?? [], $ability)) {
+                return true;
+            }
+        }
+
+        return (bool) $m->role?->allows($ability);
+    }
+
     public function hasPermission(string $ability): bool
     {
         if (! $this->is_active) {

@@ -107,7 +107,7 @@
             <div class="flex flex-wrap items-center gap-3 mb-3">
                 <button type="button" class="flex items-center gap-2 text-sm font-semibold text-ink-2 hover:text-brand-ink" @click="open = !open" :aria-expanded="open">
                     <x-icon name="chevron-down" class="size-4 transition-transform" ::class="!open && '-rotate-90'"/>
-                    {{ __('Hesablama') }} · <span class="font-mono">{{ $calcInv->number }}</span>
+                    {{ __('Məhsul qiyməti formalaşdırma mərhələsi') }} · <span class="font-mono">{{ $calcInv->number }}</span>
                     <span class="font-normal text-muted">{{ $calcInv->counterparty?->name }}</span>
                 </button>
                 <a href="{{ route('invoices.show', $calcInv) }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Fakturada redaktə et') }} <x-icon name="arrow-right" class="size-3.5"/></a>

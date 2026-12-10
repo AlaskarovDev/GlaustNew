@@ -739,3 +739,62 @@ Alpine.start();
 
 // Flash messages rendered by the server.
 for (const f of pageData('glaust-flash', [])) toast(f.type, f.message);
+
+/* ---------- AI assistant: the chat at the bottom-right corner of every page ---------- */
+Alpine.data('assistant', (cfg) => ({
+    open: false, wide: false, loading: false, busy: false, ready: cfg.ready,
+    conv: Number(localStorage.getItem('glaust-assistant-conv')) || null,
+    messages: [], list: [], showList: false, text: '', files: [], error: '', over: false,
+    toggle() { this.open = !this.open; if (this.open) { this.load(); this.$nextTick(() => this.$refs.input?.focus()); } },
+    async load() {
+        if (!this.conv || this.messages.length) { this.scroll(); return; }
+        this.loading = true;
+        try { const d = await api(cfg.base + '/conversations/' + this.conv); this.messages = d.messages; }
+        catch { this.conv = null; localStorage.removeItem('glaust-assistant-conv'); }
+        this.loading = false; this.scroll();
+    },
+    async history() {
+        this.showList = !this.showList;
+        if (this.showList) { try { this.list = (await api(cfg.base + '/conversations')).conversations; } catch (e) { this.error = e.message; } }
+    },
+    pickConv(id) { this.conv = id; localStorage.setItem('glaust-assistant-conv', id); this.messages = []; this.showList = false; this.load(); },
+    fresh() { this.conv = null; this.messages = []; this.error = ''; this.showList = false; localStorage.removeItem('glaust-assistant-conv'); this.$nextTick(() => this.$refs.input?.focus()); },
+    add(list) {
+        for (const f of Array.from(list || [])) {
+            if (this.files.length >= 5) break;
+            f.preview = f.type.startsWith('image/') ? URL.createObjectURL(f) : null;
+            this.files.push(f);
+        }
+    },
+    paste(e) {
+        const imgs = Array.from(e.clipboardData?.items || []).filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+        if (imgs.length) { e.preventDefault(); this.add(imgs.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], 'ekran-' + (Date.now() + i) + '.png', { type: f.type })))); }
+    },
+    drop(e) { this.over = false; this.add(e.dataTransfer.files); },
+    remove(i) { this.files.splice(i, 1); },
+    key(e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } },
+    scroll() { this.$nextTick(() => { const b = this.$refs.body; if (b) b.scrollTop = b.scrollHeight; }); },
+    async send() {
+        const text = this.text.trim();
+        if (this.busy || (!text && !this.files.length)) return;
+        const fd = new FormData();
+        fd.append('text', text);
+        if (this.conv) fd.append('conversation', this.conv);
+        fd.append('page', location.pathname + location.search);
+        fd.append('title', document.title);
+        this.files.forEach((f) => fd.append('files[]', f));
+        this.messages.push({ id: 'u' + Date.now(), role: 'user', html: text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>'),
+            files: this.files.map((f) => ({ name: f.name, kind: f.type.startsWith('image/') ? 'image' : 'document', preview: f.preview })) });
+        this.text = ''; this.files = []; this.error = ''; this.busy = true; this.scroll();
+        try {
+            const res = await fetch(cfg.base + '/send', { method: 'POST', body: fd, credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() } });
+            if (res.status === 419) { location.reload(); return; }
+            const d = await res.json();
+            if (d.conversation) { this.conv = d.conversation; localStorage.setItem('glaust-assistant-conv', d.conversation); }
+            if (!d.ok) { this.error = d.message || cfg.labels.error; }
+            else { this.messages.push(d.message); if (d.ticket) toast('success', cfg.labels.ticket.replace(':n', d.ticket.id)); }
+        } catch { this.error = cfg.labels.error; }
+        this.busy = false; this.scroll();
+    },
+}));

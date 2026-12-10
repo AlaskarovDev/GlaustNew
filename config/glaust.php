@@ -198,6 +198,9 @@ return [
         ],
     ],
 
+    // the AI assistant's tickets (a missing feature, a fault) go to the developer here
+    'support_email' => env('SUPPORT_EMAIL', 'info@cronotech.az'),
+
     'upload' => [
         'max_kb' => 15360,
         'mimes' => 'pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt,zip',

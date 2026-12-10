@@ -134,6 +134,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     });
     Route::get('/fx-difference', [\App\Http\Controllers\FxDifferenceController::class, 'index'])->middleware('can:currency.view')->name('fx-difference.index');
 
+    /* The AI assistant at the corner of every page */
+    Route::prefix('assistant')->name('assistant.')->group(function () {
+        Route::get('/conversations', [\App\Http\Controllers\AssistantController::class, 'conversations'])->name('conversations');
+        Route::get('/conversations/{conversation}', [\App\Http\Controllers\AssistantController::class, 'show'])->name('show');
+        Route::post('/send', [\App\Http\Controllers\AssistantController::class, 'send'])->middleware('throttle:20,1')->name('send');
+    });
+
     /* Layihə idarəetməsi — the Trades' board (separate from the projects & tasks below) */
     Route::middleware('can:projects.view')->prefix('workflow')->name('workflow.')->group(function () {
         $W = \App\Http\Controllers\Workflow\WorkflowController::class;
@@ -373,6 +380,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
             Route::get('/mail', [Settings\SettingsController::class, 'mail'])->name('mail');
             Route::put('/mail', [Settings\SettingsController::class, 'updateMail'])->middleware('can:settings.update')->name('mail.update');
             Route::get('/ai', [Settings\SettingsController::class, 'ai'])->name('ai');
+            Route::get('/tickets', [\App\Http\Controllers\AssistantController::class, 'tickets'])->name('tickets');
             Route::put('/ai', [Settings\SettingsController::class, 'updateAi'])->middleware('can:settings.update')->name('ai.update');
             Route::post('/mail/test', [Settings\SettingsController::class, 'testMail'])->middleware('can:settings.update')->name('mail.test');
             Route::get('/approvals', [Settings\SettingsController::class, 'approvals'])->name('approvals');

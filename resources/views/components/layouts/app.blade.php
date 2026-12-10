@@ -556,6 +556,8 @@
     </template>
 </div>
 
+@include('partials.assistant')
+
 <script type="application/json" id="glaust-commands">@json(Navigation::commands($user))</script>
 <script type="application/json" id="glaust-shortcuts">@json(Navigation::shortcuts($user))</script>
 <script type="application/json" id="glaust-flash">@json($flash)</script>

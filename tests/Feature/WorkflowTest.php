@@ -35,9 +35,9 @@ class WorkflowTest extends TestCase
         [$admin, $inv] = $this->calculated();
 
         // contracts, the seller invoice, logistics and commission are there; the conversion is not
-        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertSee('Hesablama')->assertSee(__('Konvertasiya kursunu tətbiq et'));
+        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertSee('Qiymət və sənədlər')->assertSee(__('Konvertasiya kursunu tətbiq et'));
         $card = $this->card($admin, $inv->deal_id);
-        $this->assertSame('calculation', $card->stage->key);
+        $this->assertSame('pricing', $card->stage->key);
         $this->assertTrue($this->inTenant($admin, fn () => WorkflowItem::where('deal_id', $inv->deal_id)->where('rule', 'logistics')->first())->isDone());
 
         // the conversion makes the buyer's documents; no approval flow: on to the buyer's payment
@@ -45,7 +45,7 @@ class WorkflowTest extends TestCase
         WorkflowRules::forget();
         $this->post(route('workflow.sync'))->assertRedirect();
         $card = $this->card($admin, $inv->deal_id);
-        $this->assertSame('buyer_payment', $card->stage->key);
+        $this->assertSame('payments', $card->stage->key);
         $this->assertNotNull($card->stage_due_at);
         $this->assertTrue($this->inTenant($admin, fn () => WorkflowEvent::where('deal_id', $inv->deal_id)->where('type', 'auto')->exists()));
     }
@@ -56,21 +56,22 @@ class WorkflowTest extends TestCase
         $this->get(route('workflow.index'))->assertOk();
         $c = $admin->company_id;
 
-        $this->postJson(route('workflow.move', [$c, $inv->deal_id]), ['stage' => 'buyer_documents'])
-            ->assertOk()->assertJson(['ok' => false])->assertJsonFragment(['message' => __('«:stage» addımında tamamlanmamış işlər var: :items', ['stage' => 'Hesablama', 'items' => __('Konvertasiya kursunu tətbiq et')])]);
-        $this->assertSame('calculation', $this->card($admin, $inv->deal_id)->stage->key);
+        $r = $this->postJson(route('workflow.move', [$c, $inv->deal_id]), ['stage' => 'payments'])->assertOk()->assertJson(['ok' => false]);
+        $this->assertStringContainsString('«Qiymət və sənədlər» addımında tamamlanmamış işlər var', $r->json('message'));
+        $this->assertStringContainsString(__('Konvertasiya kursunu tətbiq et'), $r->json('message'));
+        $this->assertSame('pricing', $this->card($admin, $inv->deal_id)->stage->key);
 
         // back is always allowed; the system then leaves it there
-        $this->postJson(route('workflow.move', [$c, $inv->deal_id]), ['stage' => 'contracts'])->assertJson(['ok' => true]);
+        $this->postJson(route('workflow.move', [$c, $inv->deal_id]), ['stage' => 'start'])->assertJson(['ok' => true]);
         $card = $this->card($admin, $inv->deal_id);
-        $this->assertSame('contracts', $card->stage->key);
+        $this->assertSame('start', $card->stage->key);
         $this->assertTrue($card->manual_stage);
         $this->post(route('workflow.sync'));
-        $this->assertSame('contracts', $this->card($admin, $inv->deal_id)->stage->key);
+        $this->assertSame('start', $this->card($admin, $inv->deal_id)->stage->key);
 
         // an admin may force it on
-        $this->post(route('workflow.stage', [$c, $inv->deal_id]), ['stage_id' => $this->inTenant($admin, fn () => WorkflowStage::where('key', 'approval')->value('id')), 'force' => 1])->assertRedirect();
-        $this->assertSame('approval', $this->card($admin, $inv->deal_id)->stage->key);
+        $this->post(route('workflow.stage', [$c, $inv->deal_id]), ['stage_id' => $this->inTenant($admin, fn () => WorkflowStage::where('key', 'payments')->value('id')), 'force' => 1])->assertRedirect();
+        $this->assertSame('payments', $this->card($admin, $inv->deal_id)->stage->key);
     }
 
     public function test_hand_over_next_doer_comments_and_items_notify_and_are_timed(): void
@@ -120,7 +121,7 @@ class WorkflowTest extends TestCase
         $token = $admin->fresh()->calendar_token;
         auth()->logout();
         $this->get(route('workflow.feed', $token))->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=utf-8')
-            ->assertSee('BEGIN:VEVENT')->assertSee('TD-1 · Hesablama');
+            ->assertSee('BEGIN:VEVENT')->assertSee('TD-1 · Qiymət və sənədlər');
         $this->get('/calendar/'.str_repeat('a', 48).'.ics')->assertNotFound();
     }
 
@@ -136,12 +137,20 @@ class WorkflowTest extends TestCase
         });
         $admin = $admin->fresh();
 
-        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertDontSee('TD-77');
-        $this->get(route('workflow.index', ['scope' => 'all']))->assertOk()->assertSee('TD-1')->assertSee('TD-77')->assertSee('İkinci MMC');
+        // all companies by default; one company when chosen, and «always this one» remembered for the user
+        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertSee('TD-77')->assertSee('İkinci MMC')->assertSee(__('Mənim üçün həmişə bu şirkətdən göstər'), false);
+        $this->get(route('workflow.index', ['scope' => $admin->company_id]))->assertOk()->assertSee('TD-1')->assertDontSee('TD-77');
+        $this->post(route('workflow.board-company'), ['company' => $other->company_id])->assertRedirect();
+        $this->assertSame($other->company_id, (int) $admin->fresh()->board_company_id);
+        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-77')->assertDontSee('TD-1')->assertSee(__('Sizin seçiminiz'));
+        $this->post(route('workflow.board-company'), ['company' => 'all'])->assertRedirect();
+        $this->assertNull($admin->fresh()->board_company_id);
+        $stranger0 = $this->makeCompany('Üçüncü MMC', 'three@test.az');
+        $this->post(route('workflow.board-company'), ['company' => $stranger0->company_id])->assertSessionHas('error');
 
-        $this->postJson(route('workflow.move', [$other->company_id, $second->id]), ['stage' => 'seller_invoice'])->assertJson(['ok' => false]);   // contracts not chosen
-        $this->postJson(route('workflow.move', [$other->company_id, $second->id]), ['stage' => 'seller_invoice', 'force' => true])->assertJson(['ok' => true]);
-        $this->assertSame('seller_invoice', $this->inTenant($other, fn () => DealWorkflow::with('stage')->where('deal_id', $second->id)->first()->stage->key));
+        $this->postJson(route('workflow.move', [$other->company_id, $second->id]), ['stage' => 'pricing'])->assertJson(['ok' => false]);   // contracts not chosen
+        $this->postJson(route('workflow.move', [$other->company_id, $second->id]), ['stage' => 'pricing', 'force' => true])->assertJson(['ok' => true]);
+        $this->assertSame('pricing', $this->inTenant($other, fn () => DealWorkflow::with('stage')->where('deal_id', $second->id)->first()->stage->key));
         $this->assertSame($admin->company_id, $admin->fresh()->company_id);   // the user stays where they were
 
         // a company that is not the user's
@@ -152,20 +161,20 @@ class WorkflowTest extends TestCase
     public function test_the_steps_are_edited_in_the_settings(): void
     {
         [$admin] = $this->calculated();
-        $this->get(route('workflow.settings'))->assertOk()->assertSee('Müqavilələr')->assertSee('Satıcıya ödəniş');
+        $this->get(route('workflow.settings'))->assertOk()->assertSee('Başlanğıc')->assertSee('Ödənişlər');
         $stages = $this->inTenant($admin, fn () => WorkflowStage::orderBy('position')->get());
         $rows = $stages->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'color' => $s->color, 'sla_days' => $s->sla_days, 'rule' => $s->rule,
             'checklist' => collect($s->checklist)->map(fn ($i) => ($i['required'] ? '* ' : '').$i['title'])->implode("\n")])->all();
-        $rows[1]['sla_days'] = 7;
-        $rows[1]['checklist'] .= "\n* Satıcıdan orijinalı al";
+        $rows[0]['sla_days'] = 7;
+        $rows[0]['checklist'] .= "\n* Satıcıdan orijinalı al";
         array_splice($rows, 2, 0, [['name' => 'Gömrük', 'color' => 'amber', 'sla_days' => 2, 'checklist' => '* Bəyannamə']]);
 
         $this->put(route('workflow.settings.update'), ['stages' => $rows, 'final' => count($rows) - 1])->assertSessionHasNoErrors();
         $after = $this->inTenant($admin, fn () => WorkflowStage::orderBy('position')->get());
         $this->assertSame('Gömrük', $after[2]->name);
-        $this->assertSame(7, $after[1]->sla_days);
-        $this->assertSame('seller_invoice', collect($after[1]->checklist)->firstWhere('title', 'Satıcının proformasını import et')['rule']);
-        $this->assertTrue(collect($after[1]->checklist)->firstWhere('title', 'Satıcıdan orijinalı al')['required']);
+        $this->assertSame(7, $after[0]->sla_days);
+        $this->assertSame('seller_invoice', collect($after[0]->checklist)->firstWhere('title', 'Satıcının proformasını import et')['rule']);
+        $this->assertTrue(collect($after[0]->checklist)->firstWhere('title', 'Satıcıdan orijinalı al')['required']);
 
         // a stage with cards on it stays
         $this->get(route('workflow.index'))->assertOk();

@@ -1,7 +1,8 @@
 @use(App\Models\WorkflowStage)
 <x-layouts.app :title="__('Layihə idarəetməsi')" wide>
     @php
-        $q = fn (array $over) => request()->fullUrlWithQuery($over + ['open' => null]);
+        $scopeVal = $all ? 'all' : $companies->first()->id;
+        $q = fn (array $over) => request()->fullUrlWithQuery($over + ['open' => null, 'scope' => $scopeVal]);
         $openCount = $cards->reject->isFinished()->count();
         $lateCount = $cards->filter->isLate()->count();
         $mineCount = $cards->reject->isFinished()->filter(fn ($c) => $c->assignee_id === auth()->id())->count();
@@ -26,7 +27,7 @@
     <div x-data="workflowBoard(@js(url('workflow/card')), @js($back))" x-init="boot(@js(request('open')))">
     <x-page-header :title="__('Layihə idarəetməsi')" icon="kanban" :subtitle="__('Trade-lər addım-addım: müqavilədən bağlanışa qədər — kimdə, hansı işdə, nə qədər vaxt qalıb')">
         <x-slot:actions>
-            <form method="POST" action="{{ route('workflow.sync') }}">@csrf <input type="hidden" name="scope" value="{{ $all ? 'all' : '' }}">
+            <form method="POST" action="{{ route('workflow.sync') }}">@csrf <input type="hidden" name="scope" value="{{ $scopeVal }}">
                 <button class="btn btn-secondary" title="{{ __('Sistemdəki faktları indi yenidən oxu') }}"><x-icon name="refresh" class="size-4"/> {{ __('Yenilə') }}</button>
             </form>
             <button type="button" class="btn btn-secondary" @click="calendarOpen = true"><x-icon name="calendar" class="size-4"/> {{ __('Təqvimə qoş') }}</button>
@@ -38,9 +39,22 @@
 
     <div class="flex flex-wrap items-center gap-3 mb-4">
         @if($multi)
-            <div class="segmented" role="group" aria-label="{{ __('Şirkətlər') }}">
-                <a href="{{ $q(['scope' => null]) }}" @class(['is-on' => ! $all])><x-icon name="building" class="size-4"/> {{ tenant()->name }}</a>
-                <a href="{{ $q(['scope' => 'all']) }}" @class(['is-on' => $all])><x-icon name="layers" class="size-4"/> {{ __('Bütün şirkətlər üzrə bax') }}</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="segmented flex-wrap" role="group" aria-label="{{ __('Şirkətlər') }}">
+                    <a href="{{ $q(['scope' => 'all']) }}" @class(['is-on' => $all])><x-icon name="layers" class="size-4"/> {{ __('Bütün şirkətlər') }}</a>
+                    @foreach($choices as $c)
+                        <a href="{{ $q(['scope' => $c->id]) }}" @class(['is-on' => ! $all && $scopeVal === $c->id])><x-icon name="building" class="size-4"/> {{ $c->name }}</a>
+                    @endforeach
+                </div>
+                @if($pinned === $scopeVal)
+                    <span class="inline-flex items-center gap-1 text-xs text-brand-ink" title="{{ __('Lövhə sizin üçün həmişə bununla açılır') }}"><x-icon name="flag" class="size-3.5"/> {{ __('Sizin seçiminiz') }}</span>
+                @else
+                    <form method="POST" action="{{ route('workflow.board-company') }}">@csrf
+                        <input type="hidden" name="company" value="{{ $scopeVal }}">
+                        @if($view !== 'board')<input type="hidden" name="view" value="{{ $view }}">@endif
+                        <button class="btn btn-ghost btn-sm text-brand-ink"><x-icon name="flag" class="size-3.5"/> {{ $all ? __('Mənim üçün həmişə bütün şirkətləri göstər') : __('Mənim üçün həmişə bu şirkətdən göstər') }}</button>
+                    </form>
+                @endif
             </div>
         @endif
         <div class="flex flex-wrap gap-2 text-xs ml-auto">
@@ -57,7 +71,7 @@
     </nav>
 
     <form method="GET" class="card p-3 mb-5 flex flex-wrap items-center gap-3">
-        @foreach(['view' => $view === 'board' ? null : $view, 'scope' => $all ? 'all' : null, 'month' => request('month')] as $k => $v)
+        @foreach(['view' => $view === 'board' ? null : $view, 'scope' => $scopeVal, 'month' => request('month')] as $k => $v)
             @if($v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
         @endforeach
         <div class="relative flex-1 min-w-52">
@@ -73,7 +87,7 @@
         <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="done" value="1" @checked($f['done']) class="checkbox"> {{ __('Bütün bitənlər') }}</label>
         <button class="btn btn-primary btn-sm"><x-icon name="filter" class="size-4"/> {{ __('Tətbiq et') }}</button>
         @if($f['q'] !== '' || $f['assignee'] || $f['mine'] || $f['late'] || $f['done'])
-            <a href="{{ route('workflow.index', array_filter(['view' => $view === 'board' ? null : $view, 'scope' => $all ? 'all' : null])) }}" class="btn btn-ghost btn-sm">{{ __('Təmizlə') }}</a>
+            <a href="{{ route('workflow.index', array_filter(['view' => $view === 'board' ? null : $view, 'scope' => $scopeVal])) }}" class="btn btn-ghost btn-sm">{{ __('Təmizlə') }}</a>
         @endif
     </form>
 
@@ -106,12 +120,25 @@
                                 </div>
                                 <div class="mt-1 text-sm font-medium leading-snug line-clamp-2">{{ $card->deal->title }}</div>
                                 <div class="mt-0.5 text-xs text-muted truncate">{{ $card->deal->counterparty?->name ?? '—' }} ← {{ $card->deal->supplier?->name ?? '—' }}</div>
-                                @if($card->now_title && ! $card->isFinished())
-                                    <div class="mt-2 rounded-md bg-brand-soft/50 px-2 py-1.5 text-xs">
-                                        <span class="text-muted">{{ __('İndi') }}:</span>
-                                        @if($card->now_url)<a href="{{ $card->now_url }}" class="font-medium text-brand-ink hover:underline">{{ $card->now_title }} →</a>
-                                        @else<span class="font-medium text-ink">{{ $card->now_title }}</span>@endif
-                                    </div>
+                                @if($card->stage_items->isNotEmpty() && ! $card->isFinished())
+                                    <ul class="mt-2.5 space-y-1 rounded-lg bg-surface-2/60 px-2.5 py-2" aria-label="{{ __('Bu addımın işləri') }}">
+                                        @foreach($card->stage_items as $it)
+                                            @php $isNow = $it->id === $card->now_id; @endphp
+                                            <li class="flex items-start gap-2 text-[11.5px] leading-snug">
+                                                @if($it->done_at)
+                                                    <span class="mt-px grid place-items-center size-3.5 shrink-0 rounded-full bg-success text-white"><x-icon name="check" class="size-2.5" stroke="3"/></span>
+                                                    <span class="text-muted line-through decoration-line-strong">{{ $it->title }}</span>
+                                                @elseif($isNow)
+                                                    <span class="mt-px size-3.5 shrink-0 rounded-full border-2 border-brand bg-brand-soft"></span>
+                                                    @if($card->now_url)<a href="{{ $card->now_url }}" class="font-semibold text-brand-ink hover:underline">{{ $it->title }} →</a>
+                                                    @else<span class="font-semibold text-ink">{{ $it->title }}</span>@endif
+                                                @else
+                                                    <span class="mt-px size-3.5 shrink-0 rounded-full border border-line-strong"></span>
+                                                    <span class="text-ink-2">{{ $it->title }}@if($it->required)<span class="text-danger"> *</span>@endif</span>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 @endif
                                 @if($used !== null)
                                     <div class="mt-2 h-1 rounded-full bg-surface-2 overflow-hidden" title="{{ __('Addımın vaxtının :p%-i keçib', ['p' => $used]) }}">
@@ -135,40 +162,60 @@
                 </section>
             @endforeach
         </div>
-        <p class="text-xs text-muted mt-1">{{ __('Kartı sürüşdürüb başqa addıma keçirin. Sistemdə iş görüləndə (faktura import, ödəniş, akt…) kart özü növbəti addıma keçir. Əl ilə qoyulan kartı (🔒) sistem yerindən tərpətmir.') }}</p>
+        <p class="text-xs text-muted mt-1">{{ __('Hər addımın işləri kartın içindədir. Kartı sürüşdürüb başqa addıma keçirin. Sistemdə iş görüləndə (faktura import, ödəniş, akt…) kart özü növbəti addıma keçir. Əl ilə qoyulan kartı (🔒) sistem yerindən tərpətmir.') }}</p>
 
     @elseif($view === 'calendar')
         @php $prev = $month->subMonth()->format('Y-m'); $next = $month->addMonth()->format('Y-m'); @endphp
-        <div class="card overflow-hidden">
-            <header class="flex items-center justify-between px-5 h-14 border-b border-line">
-                <a href="{{ $q(['month' => $prev]) }}" class="btn btn-ghost btn-sm btn-icon" aria-label="{{ __('Əvvəlki ay') }}"><x-icon name="chevron-left" class="size-4"/></a>
-                <h2 class="text-base font-semibold">{{ az_month($month->month) }} {{ $month->year }}</h2>
-                <a href="{{ $q(['month' => $next]) }}" class="btn btn-ghost btn-sm btn-icon" aria-label="{{ __('Növbəti ay') }}"><x-icon name="chevron-right" class="size-4"/></a>
+        <div class="card overflow-hidden max-w-5xl mx-auto">
+            <header class="flex items-center gap-2 px-4 h-12">
+                <h2 class="text-sm font-semibold">{{ az_month($month->month) }} <span class="text-muted font-normal">{{ $month->year }}</span></h2>
+                <div class="ml-auto flex items-center gap-1">
+                    <a href="{{ $q(['month' => now()->format('Y-m')]) }}" class="btn btn-ghost btn-sm !h-7 !px-2 text-xs">{{ __('Bu gün') }}</a>
+                    <a href="{{ $q(['month' => $prev]) }}" class="btn btn-ghost btn-icon !size-7" aria-label="{{ __('Əvvəlki ay') }}"><x-icon name="chevron-left" class="size-4"/></a>
+                    <a href="{{ $q(['month' => $next]) }}" class="btn btn-ghost btn-icon !size-7" aria-label="{{ __('Növbəti ay') }}"><x-icon name="chevron-right" class="size-4"/></a>
+                </div>
             </header>
-            <div class="hidden md:grid grid-cols-7 border-b border-line bg-surface-2 text-xs font-medium text-muted">
-                @foreach(['B.e', __('Ç.a'), __('Ç'), 'C.a', 'C', __('Ş'), 'B'] as $d)<div class="px-3 py-2">{{ $d }}</div>@endforeach
+            <div class="hidden md:grid grid-cols-7 border-y border-line text-[10px] font-semibold uppercase tracking-wider text-faint">
+                @foreach(['B.e', __('Ç.a'), __('Ç'), 'C.a', 'C', __('Ş'), 'B'] as $d)<div class="px-2 py-1.5 text-center">{{ $d }}</div>@endforeach
             </div>
             <div class="grid md:grid-cols-7">
                 @for($d = $calFrom; $d->lte($calTo); $d = $d->addDay())
-                    @php $list = $events[$d->format('Y-m-d')] ?? []; $inMonth = $d->month === $month->month; @endphp
-                    <div @class(['md:min-h-[120px] border-b md:border-r border-line p-2', 'bg-surface-2/50' => ! $inMonth, 'hidden md:block' => ! $inMonth && ! $list])>
-                        <div class="flex items-center justify-between mb-1">
-                            <span @class(['text-xs font-mono grid place-items-center size-6 rounded-full', 'bg-brand text-white font-semibold' => $d->isToday(), 'text-faint' => ! $inMonth, 'text-ink-2' => $inMonth && ! $d->isToday()])>{{ $d->day }}</span>
+                    @php
+                        $list = $events[$d->format('Y-m-d')] ?? [];
+                        $inMonth = $d->month === $month->month;
+                        $done = array_values(array_filter($list, fn ($e) => $e['kind'] === 'done'));
+                        $rest = array_values(array_filter($list, fn ($e) => $e['kind'] !== 'done'));
+                    @endphp
+                    <div @class(['md:h-[92px] md:overflow-hidden border-b md:border-r border-line/70 px-1.5 py-1 [&:nth-child(7n)]:border-r-0', 'bg-surface-2/40' => ! $inMonth, 'bg-brand-soft/30' => $d->isToday(), 'hidden md:block' => ! $inMonth && ! $list])>
+                        <div class="flex items-center gap-1 mb-0.5">
+                            <span @class(['text-[11px] font-mono grid place-items-center size-5 rounded-full', 'bg-brand text-white font-semibold' => $d->isToday(), 'text-faint' => ! $inMonth, 'text-ink-2' => $inMonth && ! $d->isToday()])>{{ $d->day }}</span>
                             <span class="md:hidden text-xs text-muted">{{ az_weekday($d) }}</span>
+                            @if($done)
+                                <span class="ml-auto inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 text-[10px] font-medium text-success" title="{{ __('Bitən Trade-lər') }}: {{ collect($done)->pluck('title')->map(fn ($t) => ltrim($t, '✓ '))->implode(', ') }}"><x-icon name="check" class="size-2.5" stroke="3"/>{{ count($done) }}</span>
+                            @endif
                         </div>
-                        <div class="space-y-1">
-                            @foreach(array_slice($list, 0, 5) as $e)
-                                <button type="button" @click="openCard(@js($e['open']))"
-                                        @class(['block w-full text-left truncate rounded-md px-1.5 py-1 text-[11px] font-medium', WorkflowStage::BADGE[$e['color'] ?? 'slate'] ?? 'badge-slate', '!bg-danger-soft !text-danger' => $e['late']])
-                                        title="{{ $e['title'] }}{{ $e['who'] ? ' · '.$e['who'] : '' }}">{{ $e['title'] }}</button>
+                        <div class="space-y-0.5">
+                            @foreach(array_slice($rest, 0, 3) as $e)
+                                <button type="button" @click="openCard(@js($e['open']))" title="{{ $e['title'] }}{{ $e['who'] ? ' · '.$e['who'] : '' }}"
+                                        class="flex w-full items-center gap-1 rounded px-1 py-px text-left text-[10.5px] leading-4 hover:bg-surface-2">
+                                    <span @class(['size-1.5 shrink-0 rounded-full', WorkflowStage::DOT[$e['color'] ?? 'slate'] ?? 'bg-slate-400' => ! $e['late'], 'bg-danger' => $e['late']])></span>
+                                    <span @class(['truncate', 'text-danger font-medium' => $e['late'], 'text-ink-2' => ! $e['late']])>{{ $e['title'] }}</span>
+                                </button>
                             @endforeach
-                            @if(count($list) > 5)<div class="text-[11px] text-muted px-1">+{{ count($list) - 5 }} {{ __('daha') }}</div>@endif
+                            @if(count($rest) > 3)<div class="text-[10px] text-muted px-1">+{{ count($rest) - 3 }} {{ __('daha') }}</div>@endif
                         </div>
                     </div>
                 @endfor
             </div>
+            <footer class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-[11px] text-muted">
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-violet-500"></span>{{ __('addımın son müddəti') }}</span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-rose-500"></span>🏁 {{ __('Trade-in hədəfi') }}</span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-blue-500"></span>{{ __('kartdakı iş') }}</span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-danger"></span>{{ __('gecikir') }}</span>
+                <span class="inline-flex items-center gap-1 text-success"><x-icon name="check" class="size-3"/>{{ __('bitən Trade-lər') }}</span>
+                <button type="button" class="ml-auto text-brand-ink hover:underline" @click="calendarOpen = true">{{ __('Öz təqviminizə qoşun') }}</button>
+            </footer>
         </div>
-        <p class="text-xs text-muted mt-2">{{ __('Addımların son müddətləri, Trade-in hədəf tarixi (🏁), kartdakı işlərin son tarixləri və bitən Trade-lər (✓). Öz təqviminizə qoşmaq üçün «Təqvimə qoş».') }}</p>
 
     @elseif($view === 'list')
         <div class="card overflow-hidden">
@@ -199,54 +246,116 @@
         </div>
 
     @else
-        @php $fmtH = fn ($h) => $h >= 24 ? __(':d gün', ['d' => num($h / 24, 1)]) : __(':h saat', ['h' => num($h, 1)]); $maxH = max(1, max($stageHours ?: [1])); $maxM = max(1, $months->max()); @endphp
-        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-            <div class="card p-4"><div class="text-xs text-muted">{{ __('Açıq Trade-lər') }}</div><div class="text-2xl font-semibold font-mono mt-1">{{ $openCount }}</div></div>
-            <div class="card p-4"><div class="text-xs text-muted">{{ __('Gecikən addımlar') }}</div><div @class(['text-2xl font-semibold font-mono mt-1', 'text-danger' => $lateCount])>{{ $lateCount }}</div>
-                <div class="text-[11px] text-muted mt-1">{{ $openCount ? num($lateCount / $openCount * 100, 0).'%' : '—' }} {{ __('açıqların') }}</div></div>
-            <div class="card p-4"><div class="text-xs text-muted">{{ __('48 saatda bitməli') }}</div><div class="text-2xl font-semibold font-mono mt-1 text-saffron">{{ $dueSoon }}</div></div>
-            <div class="card p-4"><div class="text-xs text-muted">{{ __('Bir Trade orta hesabla') }}</div><div class="text-2xl font-semibold font-mono mt-1">{{ $cycle === null ? '—' : num($cycle, 1) }}</div><div class="text-[11px] text-muted mt-1">{{ __('gün, başlanğıcdan bitənə (6 ay)') }}</div></div>
-        </div>
-        <div class="grid lg:grid-cols-2 gap-6">
-            <section class="card overflow-hidden">
-                <header class="px-5 py-4 border-b border-line"><h2 class="text-base font-semibold">{{ __('Addımlarda orta vaxt') }}</h2><p class="text-xs text-muted">{{ __('Son 180 gündə bitmiş addımlar — darboğaz ən uzun xətdir') }}</p></header>
-                <div class="p-5 space-y-3">
-                    @forelse($columns as $col)
-                        @continue($col['final'])
-                        @php $h = $stageHours[$col['key']] ?? null; $slaH = $col['sla'] ? $col['sla'] * 24 * 7 / 5 : null; @endphp
-                        <div>
-                            <div class="flex justify-between text-sm"><span>{{ $col['name'] }}</span><span @class(['font-mono text-xs', 'text-danger' => $h && $slaH && $h > $slaH, 'text-muted' => ! ($h && $slaH && $h > $slaH)])>{{ $h === null ? '—' : $fmtH($h) }}@if($col['sla']) / {{ $col['sla'] }} {{ __('iş günü') }}@endif</span></div>
-                            <div class="mt-1 h-2 rounded-full bg-surface-2 overflow-hidden"><div class="h-full rounded-full {{ WorkflowStage::DOT[$col['color']] ?? 'bg-slate-400' }}" style="width: {{ $h === null ? 0 : max(2, $h / $maxH * 100) }}%"></div></div>
-                        </div>
-                    @empty
-                        <p class="text-sm text-muted">—</p>
-                    @endforelse
+        @php
+            $hex = ['slate' => '#64748b', 'blue' => '#3b82f6', 'violet' => '#8b5cf6', 'teal' => '#14b8a6', 'amber' => '#f59e0b', 'rose' => '#f43f5e', 'green' => '#0f9d8a', 'saffron' => '#e9a23b'];
+            $fmtD = fn ($d) => $d >= 1 ? __(':d gün', ['d' => num($d, 1)]) : __(':h saat', ['h' => num(max(0.1, $d * 24), 1)]);
+            $work = collect($columns)->reject(fn ($c) => $c['final']);
+            $byStageCols = $work->filter(fn ($c) => ($byStage[$c['key']] ?? 0) > 0);
+            $cfgStages = ['type' => 'donut', 'height' => 260, 'labels' => $byStageCols->pluck('name')->values(), 'series' => $byStageCols->map(fn ($c) => $byStage[$c['key']])->values(),
+                'colors' => $byStageCols->map(fn ($c) => $hex[$c['color']] ?? '#64748b')->values(), 'totalLabel' => __('Açıq'), 'legend' => false];
+            $cfgTime = ['type' => 'bar', 'horizontal' => true, 'height' => max(200, 56 * $work->count()), 'decimals' => 1, 'categories' => $work->pluck('name')->values(),
+                'series' => [['name' => __('Faktiki, gün'), 'data' => $work->map(fn ($c) => isset($stageHours[$c['key']]) ? round($stageHours[$c['key']] / 24, 1) : 0)->values()],
+                             ['name' => __('Limit, gün'), 'data' => $work->map(fn ($c) => $c['sla'] ? round($c['sla'] * 7 / 5, 1) : 0)->values()]],
+                'colors' => ['#6366f1', '#cbd5e1']];
+            $people = $byPerson->keys()->values();
+            $cfgPeople = ['type' => 'bar', 'stacked' => true, 'height' => 280, 'categories' => $people,
+                'series' => [['name' => __('Vaxtında'), 'data' => $byPerson->map(fn ($r) => $r['open'] - $r['late'])->values()], ['name' => __('Gecikən'), 'data' => $byPerson->pluck('late')->values()]],
+                'colors' => ['#0f9d8a', '#e5484d']];
+            $cfgHeld = ['type' => 'bar', 'height' => 280, 'decimals' => 1, 'categories' => $people,
+                'series' => [['name' => __('Orta: addımda neçə gündür'), 'data' => $byPerson->map(fn ($r) => round($r['avg_age'], 1))->values()], ['name' => __('Ən köhnə iş, gün'), 'data' => $byPerson->map(fn ($r) => round($r['oldest'], 1))->values()]],
+                'colors' => ['#6366f1', '#e9a23b']];
+            $cfgMonths = ['type' => 'area', 'height' => 260, 'categories' => $months->keys()->map(fn ($m) => az_month((int) substr($m, 5, 2)))->values(),
+                'series' => [['name' => __('Başlayan'), 'data' => $startedMonths->values()], ['name' => __('Bitən'), 'data' => $months->values()]], 'colors' => ['#6366f1', '#0f9d8a']];
+            $cfgAging = ['type' => 'bar', 'height' => 260, 'categories' => array_keys($aging), 'series' => [['name' => __('Kart'), 'data' => array_values($aging)]],
+                'colors' => ['#e9a23b'], 'legend' => false];
+            $kpis = [
+                ['wallet', __('Açıq Trade-lər'), $openCount, $cards->count().' '.__('kart lövhədə'), 'text-ink'],
+                ['alert', __('Gecikən addımlar'), $lateCount, $openCount ? num($lateCount / $openCount * 100, 0).'% '.__('açıqların') : '—', $lateCount ? 'text-danger' : 'text-ink'],
+                ['timer', __('48 saatda bitməli'), $dueSoon, __('vaxtı yaxınlaşan addımlar'), $dueSoon ? 'text-saffron' : 'text-ink'],
+                ['target', __('Vaxtında bitən addımlar'), $onTimeRate === null ? '—' : num($onTimeRate, 0).'%', __('son 180 gün, limitə görə'), $onTimeRate !== null && $onTimeRate < 70 ? 'text-danger' : 'text-success'],
+                ['clock', __('Bir Trade orta hesabla'), $cycle === null ? '—' : num($cycle, 1), __('gün, başlanğıcdan bitənə'), 'text-ink'],
+                ['check-circle', __('Bu ay bitən'), $finishedMonth, az_month(now()->month).' '.now()->year, 'text-success'],
+            ];
+        @endphp
+        <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
+            @foreach($kpis as [$icon, $label, $value, $hint, $tone])
+                <div class="card p-4 relative overflow-hidden" style="--i:{{ $loop->index }}">
+                    <div class="flex items-center gap-2 text-xs text-muted"><span class="grid place-items-center size-7 rounded-lg bg-surface-2"><x-icon :name="$icon" class="size-4"/></span>{{ $label }}</div>
+                    <div class="mt-2 text-2xl font-semibold font-mono {{ $tone }}">{{ $value }}</div>
+                    <div class="text-[11px] text-muted mt-0.5 truncate">{{ $hint }}</div>
                 </div>
+            @endforeach
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-5 mb-5">
+            <section class="card p-5">
+                <h2 class="text-sm font-semibold">{{ __('Açıq Trade-lər addımlara görə') }}</h2>
+                <p class="text-xs text-muted">{{ __('İş indi harada yığılıb') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgStages) }}"><div class="skeleton h-[260px]"></div></div>
+                <ul class="mt-2 space-y-1.5 text-sm">
+                    @foreach($byStageCols as $c)
+                        <li class="flex items-center gap-2"><span class="size-2.5 rounded-full {{ WorkflowStage::DOT[$c['color']] ?? 'bg-slate-400' }}"></span>{{ $c['name'] }}<b class="ml-auto font-mono">{{ $byStage[$c['key']] }}</b></li>
+                    @endforeach
+                </ul>
             </section>
-            <section class="card overflow-hidden">
-                <header class="px-5 py-4 border-b border-line"><h2 class="text-base font-semibold">{{ __('Kimdə nə qədər iş var') }}</h2><p class="text-xs text-muted">{{ __('Açıq kartlar və onlardan gecikənlər') }}</p></header>
-                <table class="table-g">
-                    <thead><tr><th>{{ __('İşçi') }}</th><th class="!text-right">{{ __('Açıq') }}</th><th class="!text-right">{{ __('Gecikən') }}</th></tr></thead>
+            <section class="card p-5 lg:col-span-2">
+                <h2 class="text-sm font-semibold">{{ __('Addımlarda orta vaxt və limit') }}</h2>
+                <p class="text-xs text-muted">{{ __('Son 180 gündə bitmiş addımlar, gün — limiti keçən xətt darboğazdır') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgTime) }}"><div class="skeleton h-[240px]"></div></div>
+            </section>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-5 mb-5">
+            <section class="card p-5">
+                <h2 class="text-sm font-semibold">{{ __('Kimdə nə qədər iş var') }}</h2>
+                <p class="text-xs text-muted">{{ __('Açıq kartlar: vaxtında və gecikən') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgPeople) }}"><div class="skeleton h-[280px]"></div></div>
+            </section>
+            <section class="card p-5">
+                <h2 class="text-sm font-semibold">{{ __('İş kimdə nə qədər vaxtdır') }}</h2>
+                <p class="text-xs text-muted">{{ __('Kartlar indiki addımda orta hesabla və ən uzunu neçə gündür') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgHeld) }}"><div class="skeleton h-[280px]"></div></div>
+            </section>
+        </div>
+
+        <section class="card overflow-hidden mb-5">
+            <header class="px-5 py-4 border-b border-line"><h2 class="text-sm font-semibold">{{ __('İşçilər üzrə KPI') }}</h2><p class="text-xs text-muted">{{ __('Açıq kartlar, gecikmə, işin onda qaldığı vaxt və son 30 gündə görülən işlər') }}</p></header>
+            <div class="overflow-x-auto">
+                <table class="table-g table-stack">
+                    <thead><tr><th>{{ __('İşçi') }}</th><th class="!text-right">{{ __('Açıq') }}</th><th class="!text-right">{{ __('Gecikən') }}</th><th>{{ __('Vaxtında') }}</th><th class="!text-right">{{ __('Kartlar onda (cəmi)') }}</th><th class="!text-right">{{ __('Addımda orta') }}</th><th class="!text-right">{{ __('Ən köhnə') }}</th><th class="!text-right">{{ __('30 gündə iş') }}</th></tr></thead>
                     <tbody>
                     @forelse($byPerson as $name => $r)
-                        <tr><td>{{ $name }}</td><td class="num">{{ $r['open'] }}</td><td @class(['num', 'text-danger font-semibold' => $r['late']])>{{ $r['late'] }}</td></tr>
+                        @php $rate = $r['open'] ? ($r['open'] - $r['late']) / $r['open'] * 100 : 100; @endphp
+                        <tr>
+                            <td data-label="{{ __('İşçi') }}" class="font-medium">{{ $name }}</td>
+                            <td data-label="{{ __('Açıq') }}" class="num">{{ $r['open'] }}</td>
+                            <td data-label="{{ __('Gecikən') }}" @class(['num', 'text-danger font-semibold' => $r['late']])>{{ $r['late'] }}</td>
+                            <td data-label="{{ __('Vaxtında') }}" class="min-w-36">
+                                <div class="flex items-center gap-2"><div class="h-1.5 flex-1 rounded-full bg-surface-2 overflow-hidden"><div @class(['h-full rounded-full', 'bg-success' => $rate >= 80, 'bg-saffron' => $rate >= 50 && $rate < 80, 'bg-danger' => $rate < 50]) style="width: {{ $rate }}%"></div></div><span class="text-xs font-mono w-10 text-right">{{ num($rate, 0) }}%</span></div>
+                            </td>
+                            <td data-label="{{ __('Kartlar onda (cəmi)') }}" class="num text-xs">{{ $r['held'] ? $fmtD($r['held']) : '—' }}</td>
+                            <td data-label="{{ __('Addımda orta') }}" class="num text-xs">{{ $fmtD($r['avg_age']) }}</td>
+                            <td data-label="{{ __('Ən köhnə') }}" @class(['num text-xs', 'text-danger' => $r['oldest'] > 14])>{{ $fmtD($r['oldest']) }}</td>
+                            <td data-label="{{ __('30 gündə iş') }}" class="num">{{ $r['done'] }}</td>
+                        </tr>
                     @empty
-                        <tr><td colspan="3" class="text-muted">—</td></tr>
+                        <tr><td colspan="8" class="text-muted">—</td></tr>
                     @endforelse
                     </tbody>
                 </table>
+            </div>
+        </section>
+
+        <div class="grid lg:grid-cols-2 gap-5">
+            <section class="card p-5">
+                <h2 class="text-sm font-semibold">{{ __('Ayda başlayan və bitən Trade-lər') }}</h2>
+                <p class="text-xs text-muted">{{ __('Son 6 ay') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgMonths) }}"><div class="skeleton h-[260px]"></div></div>
             </section>
-            <section class="card overflow-hidden lg:col-span-2">
-                <header class="px-5 py-4 border-b border-line"><h2 class="text-base font-semibold">{{ __('Ayda bitən Trade-lər') }}</h2></header>
-                <div class="p-5 grid grid-cols-6 gap-3 items-end h-48">
-                    @foreach($months as $m => $n)
-                        <div class="flex flex-col items-center justify-end h-full gap-1">
-                            <span class="text-xs font-mono">{{ $n }}</span>
-                            <div class="w-full max-w-14 rounded-t-md bg-brand" style="height: {{ max(2, $n / $maxM * 100) }}%"></div>
-                            <span class="text-[11px] text-muted">{{ az_month((int) substr($m, 5, 2)) }}</span>
-                        </div>
-                    @endforeach
-                </div>
+            <section class="card p-5">
+                <h2 class="text-sm font-semibold">{{ __('Açıq işin yaşı') }}</h2>
+                <p class="text-xs text-muted">{{ __('Kartlar indiki addımda nə qədərdir') }}</p>
+                <div class="mt-3" x-chart="{{ json_encode($cfgAging) }}"><div class="skeleton h-[260px]"></div></div>
             </section>
         </div>
     @endif

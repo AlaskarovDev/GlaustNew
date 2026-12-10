@@ -31,6 +31,9 @@ class WorkflowRules
         'delivered' => 'Mal təhvil verilib (akt tarixi)',
         'commercial' => 'Commercial Invoice hazırdır',
         'settled' => 'Bütün hesablaşmalar bağlanıb',
+        'started' => 'Müqavilələr seçilib və satıcının fakturası import olunub',
+        'priced' => 'Hesablama, alıcının sənədləri və təsdiq tamamdır',
+        'paid' => 'Alıcı da, satıcı da tam ödənilib',
     ];
 
     /** @var array<int, array<string, bool>> */
@@ -69,6 +72,9 @@ class WorkflowRules
             'settled' => (bool) $ob['delivered'] && $ob['payable'] === [] && $ob['receivable'] === [] && $ob['buyer']['billed'] !== [],
         ];
         $f['contracts'] = $f['purchase_contract'] && $f['sale_contract'];
+        $f['started'] = $f['contracts'] && $f['seller_invoice'];
+        $f['priced'] = $f['calculation'] && $f['buyer_documents'] && $f['approval'];
+        $f['paid'] = $f['buyer_paid'] && $f['seller_paid'];
         if ($deal->status === 'completed') {   // a Trade closed by hand: every step is behind it
             $f = array_map(fn () => true, $f);
         }
@@ -102,10 +108,10 @@ class WorkflowRules
 
         return match ($rule) {
             'contracts', 'purchase_contract', 'sale_contract', 'responsible' => route('deals.edit', $deal),
-            'seller_invoice' => $tab('invoices'),
-            'logistics', 'commission', 'rub', 'calculation', 'approval' => ($i = $firstCalc()) ? route('invoices.show', $i) : $tab('invoices'),
+            'seller_invoice', 'started' => $tab('invoices'),
+            'logistics', 'commission', 'rub', 'calculation', 'approval', 'priced' => ($i = $firstCalc()) ? route('invoices.show', $i) : $tab('invoices'),
             'buyer_documents', 'commercial' => $tab('invoices'),
-            'buyer_paid', 'seller_paid' => $tab('income'),
+            'buyer_paid', 'seller_paid', 'paid' => $tab('income'),
             'logistics_act', 'delivered' => $tab('logistics'),
             'settled' => $tab('finance'),
             default => null,

@@ -29,34 +29,44 @@
     </header>
 
     {{-- where it started, where it is, where it ends --}}
-    <section aria-label="{{ __('Addımlar') }}">
-        <ol class="flex gap-1 overflow-x-auto pb-1">
+    <section aria-label="{{ __('Addımlar') }}" class="card p-5">
+        <ol class="grid gap-2" style="grid-template-columns: repeat({{ max(1, $stages->count()) }}, minmax(0, 1fr))">
             @foreach($stages as $s)
                 @php
                     $isCur = $s->id === $card->stage_id;
                     if ($isCur) { $passed = false; }
-                    $done = $passed && ! $isCur;
+                    $done = ($passed && ! $isCur) || ($isCur && $card->isFinished());
                     $spent = $durations['stages'][$s->id] ?? null;
+                    $list = $items[$s->id] ?? collect();
+                    $doneN = $list->filter->isDone()->count();
                 @endphp
-                <li @class(['min-w-[104px] flex-1 rounded-lg border px-2.5 py-2', 'border-brand bg-brand-soft/60' => $isCur, 'border-line bg-surface' => ! $isCur, 'opacity-60' => ! $done && ! $isCur])>
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold">
-                        @if($done)<x-icon name="check-circle" class="size-3.5 text-success"/>@else<span class="size-2 rounded-full {{ WorkflowStage::DOT[$s->color] ?? 'bg-slate-400' }}"></span>@endif
-                        <span class="truncate">{{ $s->name }}</span>
-                    </div>
-                    <div class="mt-1 text-[10px] font-mono text-muted">
-                        @if($spent){{ $fmtH($spent) }}@else&nbsp;@endif
-                        @if($s->sla_days && ! $s->is_final)<span class="text-faint"> / {{ $s->sla_days }}{{ __('g') }}</span>@endif
-                    </div>
+                <li class="relative flex flex-col items-center text-center" @if($isCur) aria-current="step" @endif>
+                    @unless($loop->last)
+                        <span @class(['absolute top-4 left-1/2 w-full h-0.5 rounded-full', 'bg-success' => $done, 'bg-line' => ! $done]) aria-hidden="true"></span>
+                    @endunless
+                    <span @class(['relative z-10 grid place-items-center size-8 rounded-full text-xs font-semibold transition',
+                        'bg-success text-white' => $done,
+                        'bg-brand text-white ring-4 ring-brand-soft shadow-sm' => $isCur && ! $done,
+                        'bg-surface border-2 border-line text-muted' => ! $done && ! $isCur])>
+                        @if($done)<x-icon name="check" class="size-4" stroke="2.5"/>@else{{ $loop->iteration }}@endif
+                    </span>
+                    <span @class(['mt-2 text-xs leading-tight', 'font-semibold text-ink' => $isCur, 'font-medium text-ink-2' => $done, 'text-muted' => ! $done && ! $isCur])>{{ $s->name }}</span>
+                    <span class="mt-1 text-[10px] font-mono text-muted">
+                        @if($spent){{ $fmtH($spent) }}@elseif($s->sla_days && ! $s->is_final){{ $s->sla_days }} {{ __('iş günü') }}@else&nbsp;@endif
+                    </span>
+                    @if($list->isNotEmpty() && ! $s->is_final)
+                        <span class="mt-1 w-12 h-1 rounded-full bg-surface-2 overflow-hidden" title="{{ $doneN }}/{{ $list->count() }}"><span @class(['block h-full rounded-full', 'bg-success' => $doneN === $list->count(), 'bg-brand' => $doneN !== $list->count()]) style="width: {{ $doneN / $list->count() * 100 }}%"></span></span>
+                    @endif
                 </li>
             @endforeach
         </ol>
-        <p class="mt-2 text-xs text-muted">
-            {{ __('Başlayıb') }}: <b class="font-mono">{{ azdate($card->started_at) }}</b>
-            · {{ __('Bu addımda') }}: <b class="font-mono">{{ azdate($card->stage_entered_at, true) }}</b>{{ __('-dən') }}
-            @if($card->stage_due_at && ! $card->isFinished()) · {{ __('Son müddət') }}: <b @class(['font-mono', 'text-danger' => $card->isLate()])>{{ azdate($card->stage_due_at, true) }}</b>@if($card->isLate()) <span class="badge badge-rose !h-5">{{ __('gecikir') }}</span>@endif @endif
-            @if($card->finished_at) · {{ __('Bitib') }}: <b class="font-mono text-success">{{ azdate($card->finished_at) }}</b>@endif
-            @if($card->due_date) · {{ __('Trade-in hədəfi') }}: <b class="font-mono">{{ azdate($card->due_date) }}</b>@endif
-        </p>
+        <div class="mt-4 pt-3 border-t border-line flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+            <span>{{ __('Başlayıb') }}: <b class="font-mono text-ink-2">{{ azdate($card->started_at) }}</b></span>
+            <span>{{ __('Bu addımda') }}: <b class="font-mono text-ink-2">{{ azdate($card->stage_entered_at, true) }}</b>{{ __('-dən') }}</span>
+            @if($card->stage_due_at && ! $card->isFinished())<span>{{ __('Son müddət') }}: <b @class(['font-mono', 'text-danger' => $card->isLate(), 'text-ink-2' => ! $card->isLate()])>{{ azdate($card->stage_due_at, true) }}</b>@if($card->isLate()) <span class="badge badge-rose !h-5">{{ __('gecikir') }}</span>@endif</span>@endif
+            @if($card->finished_at)<span>{{ __('Bitib') }}: <b class="font-mono text-success">{{ azdate($card->finished_at) }}</b></span>@endif
+            @if($card->due_date)<span>{{ __('Trade-in hədəfi') }}: <b class="font-mono text-ink-2">{{ azdate($card->due_date) }}</b></span>@endif
+        </div>
     </section>
 
     {{-- who has it, who is next, the step --}}
@@ -102,9 +112,19 @@
 
     {{-- the work of the current step, and of the others --}}
     <section class="card overflow-hidden">
-        <header class="px-4 py-3 border-b border-line flex items-center gap-2">
-            <h3 class="text-sm font-semibold">{{ __('Görüləcək işlər') }}</h3>
-            <span class="text-xs text-muted">· {{ __('«:s» addımı', ['s' => $current?->name]) }}</span>
+        @php
+            $curList = $items[$card->stage_id] ?? collect();
+            $curDone = $curList->filter->isDone()->count();
+        @endphp
+        <header class="px-4 py-3 border-b border-line">
+            <div class="flex items-center gap-2">
+                <span class="size-2.5 rounded-full {{ WorkflowStage::DOT[$current?->color] ?? 'bg-slate-400' }}"></span>
+                <h3 class="text-sm font-semibold">{{ __('«:s» addımının işləri', ['s' => $current?->name]) }}</h3>
+                @if($curList->isNotEmpty())<span @class(['ml-auto text-xs font-mono', 'text-success' => $curDone === $curList->count(), 'text-muted' => $curDone !== $curList->count()])>{{ $curDone }}/{{ $curList->count() }}</span>@endif
+            </div>
+            @if($curList->isNotEmpty())
+                <div class="mt-2 h-1.5 rounded-full bg-surface-2 overflow-hidden"><div @class(['h-full rounded-full transition-all', 'bg-success' => $curDone === $curList->count(), 'bg-brand' => $curDone !== $curList->count()]) style="width: {{ $curDone / $curList->count() * 100 }}%"></div></div>
+            @endif
         </header>
         @php
             $itemRow = function ($it) use ($deal, $base, $hidden, $canUpdate, $facts) {

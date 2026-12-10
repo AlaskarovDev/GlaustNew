@@ -14,38 +14,28 @@ class WorkflowDefaults
     public static function stages(): array
     {
         return [
-            ['contracts', 'Müqavilələr', 'slate', 3, 'contracts', [
+            ['start', 'Başlanğıc', 'blue', 4, 'started', [
                 ['Alış müqaviləsini seç', true, 'purchase_contract'],
                 ['Satış müqaviləsini seç', true, 'sale_contract'],
                 ['Trade-ə məsul təyin et', false, 'responsible'],
-            ]],
-            ['seller_invoice', 'Satıcı fakturası', 'blue', 3, 'seller_invoice', [
                 ['Satıcının proformasını import et', true, 'seller_invoice'],
                 ['Sətirləri, kodları və miqdarları satıcının sənədi ilə yoxla', false, null],
             ]],
-            ['calculation', 'Hesablama', 'violet', 2, 'calculation', [
+            ['pricing', 'Qiymət və sənədlər', 'violet', 3, 'priced', [
                 ['Logistika xərcini daxil et', true, 'logistics'],
                 ['Komissiyanı tətbiq et', true, 'commission'],
                 ['Konvertasiya kursunu tətbiq et', true, 'rub'],
-            ]],
-            ['buyer_documents', 'Alıcıya sənədlər', 'teal', 1, 'buyer_documents', [
                 ['Proforma və spesifikasiyanı yarat', true, 'buyer_documents'],
+                ['Fakturanı təsdiqlət', true, 'approval'],
                 ['Sənədləri alıcıya göndər', false, null],
             ]],
-            ['approval', 'Təsdiq', 'amber', 2, 'approval', [
-                ['Fakturanı təsdiqə göndər və təsdiqlət', true, 'approval'],
-            ]],
-            ['buyer_payment', 'Alıcının ödənişi', 'saffron', 10, 'buyer_paid', [
+            ['payments', 'Ödənişlər', 'saffron', 10, 'paid', [
                 ['Alıcının ödənişini qəbul et və Trade-ə bağla', true, 'buyer_paid'],
-            ]],
-            ['seller_payment', 'Satıcıya ödəniş', 'rose', 3, 'seller_paid', [
                 ['Satıcıya ödənişi et və Trade-ə bağla', true, 'seller_paid'],
             ]],
-            ['logistics', 'Daşınma', 'blue', 21, 'delivered', [
+            ['delivery', 'Daşınma və bağlanış', 'teal', 21, 'settled', [
                 ['Logistika şirkətinin fakturasını daxil et', true, 'logistics_act'],
                 ['Təhvil aktının tarixini yaz', true, 'delivered'],
-            ]],
-            ['closing', 'Bağlanış', 'violet', 5, 'settled', [
                 ['Commercial Invoice hazırla', true, 'commercial'],
                 ['Bütün hesablaşmaları bağla (alıcı, satıcı, logistika)', true, 'settled'],
             ]],

@@ -140,6 +140,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/', [$W, 'index'])->name('index');
         Route::post('/sync', [$W, 'sync'])->middleware('throttle:20,1')->name('sync');
         Route::post('/calendar-token', [$W, 'calendarToken'])->name('calendar-token');
+        Route::post('/board-company', [$W, 'boardCompany'])->name('board-company');
         Route::get('/settings', [\App\Http\Controllers\Workflow\WorkflowStageController::class, 'edit'])->middleware('can:settings.update')->name('settings');
         Route::put('/settings', [\App\Http\Controllers\Workflow\WorkflowStageController::class, 'update'])->middleware('can:settings.update')->name('settings.update');
         Route::prefix('/card/{company}/{deal}')->whereNumber(['company', 'deal'])->group(function () use ($W) {

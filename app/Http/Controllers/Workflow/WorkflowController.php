@@ -37,8 +37,9 @@ class WorkflowController extends Controller
     {
         $user = $request->user();
         $view = in_array($request->query('view'), self::VIEWS, true) ? $request->query('view') : 'board';
-        $all = $request->query('scope') === 'all';
-        $companies = $this->companies($user, $all);
+        $scope = $this->scope($request);
+        $all = $scope === 'all';
+        $companies = $this->companies($user, $scope);
         $f = ['mine' => $request->boolean('mine'), 'late' => $request->boolean('late'), 'q' => trim((string) $request->query('q')),
             'assignee' => (int) $request->query('assignee') ?: null, 'done' => $request->boolean('done')];
 
@@ -71,13 +72,15 @@ class WorkflowController extends Controller
                     $q->whereNull('finished_at')->where('stage_due_at', '<', now());
                 }
                 $list = $q->orderBy('position')->orderBy('stage_due_at')->get();
-                // the work to do now: the first open item of the card's stage, with where it is done in the system
-                $open = WorkflowItem::whereIn('deal_id', $list->pluck('deal_id'))->whereNull('done_at')->orderBy('position')->orderBy('id')->get()->groupBy('deal_id');
+                // the work of the card's stage, and the first open one: where it is done in the system
+                $work = WorkflowItem::whereIn('deal_id', $list->pluck('deal_id'))->orderBy('position')->orderBy('id')->get()->groupBy('deal_id');
                 foreach ($list as $card) {
                     if (! $card->deal) {
                         continue;
                     }
-                    $now = ($open[$card->deal_id] ?? collect())->firstWhere('stage_id', $card->stage_id);
+                    $card->stage_items = ($work[$card->deal_id] ?? collect())->where('stage_id', $card->stage_id)->values();
+                    $now = $card->stage_items->first(fn ($it) => ! $it->done_at);
+                    $card->now_id = $now?->id;
                     $card->now_title = $now?->title;
                     $card->now_url = $now && $company->id === (int) $user->company_id ? WorkflowRules::url($card->deal, $now->rule) : null;   // another company's pages open after switching to it
                     if ($f['q'] !== '' && ! Str::contains(mb_strtolower($card->deal->code.' '.$card->deal->title.' '.$card->deal->counterparty?->name.' '.$card->deal->supplier?->name.' '.$card->deal->project?->name), mb_strtolower($f['q']))) {
@@ -90,7 +93,9 @@ class WorkflowController extends Controller
             });
         }
         $people = $people->unique('id')->sortBy('name')->values();
-        $data = compact('view', 'all', 'companies', 'f', 'cards', 'columns', 'people') + ['multi' => $user->companies()->count() > 1];
+        $choices = $this->companies($user, 'all');
+        $data = compact('view', 'all', 'scope', 'companies', 'choices', 'f', 'cards', 'columns', 'people')
+            + ['multi' => $choices->count() > 1, 'pinned' => $user->board_company_id ? (int) $user->board_company_id : 'all'];
 
         if ($view === 'calendar') {
             $data += $this->calendar($request, $companies, $cards);
@@ -261,7 +266,7 @@ class WorkflowController extends Controller
     public function sync(Request $request): RedirectResponse
     {
         $moved = 0;
-        foreach ($this->companies($request->user(), $request->input('scope') === 'all') as $company) {
+        foreach ($this->companies($request->user(), $this->scope($request)) as $company) {
             $moved += $this->tenant->runAs($company, fn () => $this->wf->sync($company, 60, true));
         }
 
@@ -276,16 +281,50 @@ class WorkflowController extends Controller
         return back()->with('success', __('Yeni təqvim linki yaradıldı — köhnə link artıq işləmir.'));
     }
 
-    /** The companies on the board: the current one, or every company of the user where they may see the projects. */
-    private function companies(User $user, bool $all): Collection
+    /** «Həmişə bu şirkətdən göstər»: the company (or all of them) the board opens with for this user. */
+    public function boardCompany(Request $request): RedirectResponse
     {
-        $current = tenant();
-        if (! $all) {
-            return collect([$current]);
+        $user = $request->user();
+        $id = $request->input('company') === 'all' ? null : (int) $request->input('company');
+        if ($id && ! $this->companies($user, 'all')->contains('id', $id)) {
+            return back()->with('error', __('Bu şirkətə baxmaq icazəniz yoxdur.'));
+        }
+        $user->forceFill(['board_company_id' => $id])->save();
+        $name = $id ? Company::find($id)?->name : __('Bütün şirkətlər');
+
+        return redirect()->route('workflow.index', array_filter(['view' => $request->input('view'), 'scope' => $id ?? 'all']))
+            ->with('success', __('Lövhə sizin üçün həmişə «:n» ilə açılacaq.', ['n' => $name]));
+    }
+
+    /** What the board shows: «all», or a company id — asked in the link, else the user's choice, else all. */
+    private function scope(Request $request): string|int
+    {
+        $s = $request->input('scope');
+        if ($s === 'all') {
+            return 'all';
+        }
+        if (is_numeric($s) && (int) $s > 0) {
+            return (int) $s;
         }
 
-        return $user->companies()->get()->filter(fn (Company $c) => $c->isUsable() && $user->canIn($c, 'projects.view'))
+        return $request->user()->board_company_id ? (int) $request->user()->board_company_id : 'all';
+    }
+
+    /** The companies on the board: one of the user's companies, or every one where they may see the projects. */
+    private function companies(User $user, string|int $scope): Collection
+    {
+        $current = tenant();
+        $mine = $user->companies()->get()->filter(fn (Company $c) => $c->isUsable() && $user->canIn($c, 'projects.view'))
             ->sortBy(fn ($c) => $c->id === $current->id ? '' : $c->name)->values();
+        if ($mine->isEmpty()) {
+            return collect([$current]);
+        }
+        if ($scope === 'all') {
+            return $mine;
+        }
+        $one = $mine->firstWhere('id', (int) $scope);
+
+        return collect([$one ?? $current]);
     }
 
     /** Runs the action in the card's company, with the user's permission there checked. */
@@ -358,14 +397,22 @@ class WorkflowController extends Controller
         return ['month' => $month, 'calFrom' => $from, 'calTo' => $to, 'events' => $events];
     }
 
-    /** Where the Trades stay, who has how many, how many finish a month, how long a Trade takes. */
+    /**
+     * The board's numbers: where the Trades stay (and against the stage's limit), who has how much and how long it has
+     * been with them, how many start and finish a month, how old the open work is.
+     */
     private function stats(Collection $companies, Collection $cards): array
     {
         $stageHours = [];   // matchKey => [hours…] of finished stage visits (last 180 days)
+        $onTime = [0, 0];   // finished stage visits within / past the limit
         $cycle = [];
         $monthly = [];
+        $started = [];
+        $held = [];         // user name => hours with them (the open cards on the board)
+        $doneItems = [];    // user name => work ticked in 30 days
+        $ids = $cards->groupBy(fn ($c) => $c->company->id)->map(fn ($g) => $g->pluck('deal_id'));
         foreach ($companies as $company) {
-            $this->tenant->runAs($company, function () use (&$stageHours, &$cycle, &$monthly) {
+            $this->tenant->runAs($company, function () use ($company, $ids, $cards, &$stageHours, &$onTime, &$cycle, &$monthly, &$started, &$held, &$doneItems) {
                 $stages = $this->wf->stages()->keyBy('id');
                 $since = now()->subDays(180);
                 $events = WorkflowEvent::whereIn('type', ['created', 'moved', 'auto'])->where('created_at', '>=', $since->copy()->subDays(60))->orderBy('deal_id')->orderBy('id')->get()->groupBy('deal_id');
@@ -373,23 +420,58 @@ class WorkflowController extends Controller
                     $prev = null;
                     foreach ($list as $e) {
                         if ($prev && $prev->to_stage_id && isset($stages[$prev->to_stage_id]) && $e->created_at->gte($since)) {
-                            $stageHours[$stages[$prev->to_stage_id]->matchKey()][] = $prev->created_at->diffInMinutes($e->created_at) / 60;
+                            $st = $stages[$prev->to_stage_id];
+                            $h = $prev->created_at->diffInMinutes($e->created_at) / 60;
+                            $stageHours[$st->matchKey()][] = $h;
+                            if ($st->sla_days && ! $st->is_final) {
+                                $onTime[$h <= $st->sla_days * 24 * 7 / 5 ? 0 : 1]++;
+                            }
                         }
                         $prev = $e;
                     }
                 }
-                foreach (DealWorkflow::whereNotNull('finished_at')->where('finished_at', '>=', now()->subMonths(6)->startOfMonth())->get() as $card) {
-                    $monthly[$card->finished_at->format('Y-m')] = ($monthly[$card->finished_at->format('Y-m')] ?? 0) + 1;
-                    $cycle[] = $card->started_at->diffInHours($card->finished_at) / 24;
+                foreach (DealWorkflow::where(fn ($q) => $q->where('finished_at', '>=', now()->subMonths(6)->startOfMonth())->orWhere('started_at', '>=', now()->subMonths(6)->startOfMonth()))->get() as $card) {
+                    if ($card->started_at->gte(now()->subMonths(6)->startOfMonth())) {
+                        $started[$card->started_at->format('Y-m')] = ($started[$card->started_at->format('Y-m')] ?? 0) + 1;
+                    }
+                    if ($card->finished_at && $card->finished_at->gte(now()->subMonths(6)->startOfMonth())) {
+                        $monthly[$card->finished_at->format('Y-m')] = ($monthly[$card->finished_at->format('Y-m')] ?? 0) + 1;
+                        $cycle[] = $card->started_at->diffInHours($card->finished_at) / 24;
+                    }
+                }
+                $mineIds = $ids[$company->id] ?? collect();
+                $names = User::forTenant()->pluck('name', 'id');
+                $all = WorkflowEvent::whereIn('deal_id', $mineIds)->orderBy('id')->get()->groupBy('deal_id');
+                foreach ($cards->filter(fn ($c) => $c->company->id === $company->id && ! $c->isFinished()) as $card) {
+                    foreach ($this->wf->durations($card, $all[$card->deal_id] ?? collect())['people'] as $uid => $h) {
+                        $held[$names[$uid] ?? '—'] = ($held[$names[$uid] ?? '—'] ?? 0) + $h;
+                    }
+                }
+                foreach (WorkflowItem::whereNotNull('done_by')->where('done_at', '>=', now()->subDays(30))->selectRaw('done_by, count(*) n')->groupBy('done_by')->pluck('n', 'done_by') as $uid => $n) {
+                    $doneItems[$names[$uid] ?? '—'] = ($doneItems[$names[$uid] ?? '—'] ?? 0) + $n;
                 }
             });
         }
         $open = $cards->reject->isFinished();
-        $byPerson = $open->groupBy(fn ($c) => $c->assignee?->name ?? __('Təyin edilməyib'))->map(fn ($g) => ['open' => $g->count(), 'late' => $g->filter->isLate()->count()])->sortByDesc('open');
-        $months = collect(range(5, 0))->map(fn ($i) => now()->subMonths($i)->format('Y-m'))->mapWithKeys(fn ($m) => [$m => $monthly[$m] ?? 0]);
+        $nobody = __('Təyin edilməyib');
+        $byPerson = $open->groupBy(fn ($c) => $c->assignee?->name ?? $nobody)->map(function ($g, $name) use ($held, $doneItems) {
+            $ages = $g->map(fn ($c) => $c->stage_entered_at->diffInMinutes(now()) / 1440);
 
-        return ['stageHours' => array_map(fn ($h) => array_sum($h) / count($h), $stageHours), 'byPerson' => $byPerson, 'months' => $months,
+            return ['open' => $g->count(), 'late' => $g->filter->isLate()->count(), 'held' => ($held[$name] ?? 0) / 24,
+                'avg_age' => $ages->avg() ?? 0, 'oldest' => $ages->max() ?? 0, 'done' => $doneItems[$name] ?? 0];
+        })->sortByDesc('open');
+        $months = collect(range(5, 0))->map(fn ($i) => now()->subMonths($i)->format('Y-m'));
+        $aging = ['< 1 '.__('gün') => 0, '1–3 '.__('gün') => 0, '3–7 '.__('gün') => 0, '7–14 '.__('gün') => 0, '14+ '.__('gün') => 0];
+        foreach ($open as $c) {
+            $d = $c->stage_entered_at->diffInMinutes(now()) / 1440;
+            $aging[array_keys($aging)[$d < 1 ? 0 : ($d < 3 ? 1 : ($d < 7 ? 2 : ($d < 14 ? 3 : 4)))]]++;
+        }
+
+        return ['stageHours' => array_map(fn ($h) => array_sum($h) / count($h), $stageHours), 'byPerson' => $byPerson,
+            'months' => $months->mapWithKeys(fn ($m) => [$m => $monthly[$m] ?? 0]), 'startedMonths' => $months->mapWithKeys(fn ($m) => [$m => $started[$m] ?? 0]),
             'cycle' => $cycle ? array_sum($cycle) / count($cycle) : null, 'openCount' => $open->count(), 'lateCount' => $open->filter->isLate()->count(),
-            'dueSoon' => $open->filter(fn ($c) => $c->stage_due_at && ! $c->isLate() && $c->stage_due_at->lt(now()->addDays(2)))->count()];
+            'dueSoon' => $open->filter(fn ($c) => $c->stage_due_at && ! $c->isLate() && $c->stage_due_at->lt(now()->addDays(2)))->count(),
+            'onTimeRate' => array_sum($onTime) ? $onTime[0] / array_sum($onTime) * 100 : null, 'aging' => $aging,
+            'finishedMonth' => $monthly[now()->format('Y-m')] ?? 0, 'byStage' => $open->groupBy(fn ($c) => $c->stage?->matchKey())->map->count()];
     }
 }

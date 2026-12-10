@@ -138,8 +138,8 @@ class WorkflowTest extends TestCase
         $admin = $admin->fresh();
 
         // all companies by default; one company when chosen, and «always this one» remembered for the user
-        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertSee('TD-77')->assertSee('İkinci MMC')->assertSee(__('Mənim üçün həmişə bu şirkətdən göstər'), false);
-        $this->get(route('workflow.index', ['scope' => $admin->company_id]))->assertOk()->assertSee('TD-1')->assertDontSee('TD-77');
+        $this->get(route('workflow.index'))->assertOk()->assertSee('TD-1')->assertSee('TD-77')->assertSee('İkinci MMC')->assertSee(__('Sizin seçiminiz'));
+        $this->get(route('workflow.index', ['scope' => $admin->company_id]))->assertOk()->assertSee('TD-1')->assertDontSee('TD-77')->assertSee(__('Mənim üçün həmişə bu şirkətdən göstər'));
         $this->post(route('workflow.board-company'), ['company' => $other->company_id])->assertRedirect();
         $this->assertSame($other->company_id, (int) $admin->fresh()->board_company_id);
         $this->get(route('workflow.index'))->assertOk()->assertSee('TD-77')->assertDontSee('TD-1')->assertSee(__('Sizin seçiminiz'));

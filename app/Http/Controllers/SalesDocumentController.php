@@ -29,7 +29,9 @@ class SalesDocumentController extends Controller
         if ($document->isPacking()) {
             $proforma = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('kind', 'proforma')->first();
 
-            return view('sales-documents.packing', ['doc' => $document, 'history' => $history, 'proforma' => $proforma]);
+            return view('sales-documents.packing', ['doc' => $document, 'history' => $history, 'proforma' => $proforma,
+                'aiRun' => \App\Models\PackingAiRun::where('sales_document_id', $document->id)->latest('id')->first(),
+                'aiReady' => \App\Support\Packing\PackingAi::configured()]);
         }
 
         return view('sales-documents.show', [
@@ -138,12 +140,33 @@ class SalesDocumentController extends Controller
         }
         $name = ['proforma' => 'Proforma ', 'specification' => 'Specification ', 'commercial' => 'Commercial Invoice ', 'packing' => 'Packing List '][$document->kind].Str::slug($document->number).'.pdf';
 
-        return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, false, $request->boolean('inline'));
+        $wide = $document->hasTable() && count($document->table['columns']) > 8;   // the manufacturer's many columns: landscape
+
+        return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
     }
 
     /** Packing list: header + pallets, each with its items and weights. */
     private function updatePacking(Request $request, SalesDocument $document): RedirectResponse
     {
+        if ($document->hasTable() && $request->has('table_json')) {   // the manufacturer's list in our form, edited
+            $data = $request->validate([
+                'number' => ['required', 'string', 'max:64'], 'doc_date' => ['required', 'date'],
+                'contract_number' => ['nullable', 'string', 'max:64'], 'contract_date' => ['nullable', 'string', 'max:32'],
+                'heading' => ['nullable', 'string', 'max:120'], 'seller_block' => ['nullable', 'string', 'max:2000'],
+                'customer_block' => ['nullable', 'string', 'max:2000'], 'notes' => ['nullable', 'string', 'max:2000'],
+                'seller_signatory' => ['nullable', 'string', 'max:255'], 'table_json' => ['required', 'string', 'max:3000000'],
+            ], [], ['number' => __('Nömrə'), 'doc_date' => __('Tarix')]);
+            $table = json_decode($data['table_json'], true);
+            if (! is_array($table) || empty($table['columns'])) {
+                return back()->withInput()->with('error', __('Cədvəl oxunmadı — səhifəni yeniləyib yenidən cəhd edin.'));
+            }
+            unset($data['table_json']);
+            $data['table'] = \App\Support\Packing\PackingTable::normalize($table + ['sources' => $document->table['sources'] ?? []]);
+            $data['updated_by'] = $request->user()->id;
+            $document->update($data);
+
+            return back()->with('success', 'Packing List '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.'));
+        }
         $num = fn ($v) => $v === null || trim((string) $v) === '' ? null : parse_number($v);
         $pallets = [];
         foreach (array_values((array) $request->input('pallets', [])) as $p) {

@@ -57,6 +57,46 @@
 <table class="bar" style="margin-top: 16px;"><tr><td style="width: 50%;">SELLER:</td><td>CUSTOMER:</td></tr></table>
 <table class="parties"><tr><td style="width: 50%;">{!! $block($doc->seller_block) !!}</td><td>{!! $block($doc->customer_block) !!}</td></tr></table>
 
+@if($doc->hasTable())
+    @php
+        $t = $doc->table;
+        $cols = $t['columns'];
+        $nc = count($cols);
+        $roleOf = array_column($cols, 'role');
+        $tot = $t['totals'] ?? [];
+        $small = $nc > 11 ? '6.5px' : ($nc > 8 ? '7.5px' : '8.5px');
+    @endphp
+    <table class="items" style="font-size: {{ $small }};">
+        <thead><tr>@foreach($cols as $c)<th style="font-size: {{ $small }};">{{ $c['label'] }}</th>@endforeach</tr></thead>
+        <tbody>
+        @foreach($t['rows'] as $r)
+            @if($r['kind'] === 'note')
+                <tr><td colspan="{{ $nc }}" class="l" style="font-size: {{ $small }};">{{ implode(' ', array_filter($r['cells'], fn ($v) => $v !== '')) }}</td></tr>
+            @else
+                <tr @if($r['kind'] === 'subtotal') class="total" @endif>
+                    @foreach($r['cells'] as $ci => $v)
+                        <td @class(['l' => in_array($roleOf[$ci] ?? 'other', ['description', 'other'], true)]) style="font-size: {{ $small }};">{{ $v }}</td>
+                    @endforeach
+                </tr>
+            @endif
+        @endforeach
+        @if(array_filter($tot, fn ($v) => $v !== ''))
+            <tr class="total">
+                @foreach($cols as $ci => $c)
+                    @php $role = $c['role']; @endphp
+                    <td @class(['l' => $ci === 0]) style="font-size: {{ $small }};">
+                        @if($ci === 0)TOTAL
+                        @elseif($role === 'quantity'){{ $tot['quantity'] ?? '' }}
+                        @elseif($role === 'uom'){{ $tot['uom'] ?? '' }}
+                        @elseif(in_array($role, ['net', 'gross', 'pallets', 'packages'], true)){{ $tot[$role] ?? '' }}
+                        @endif
+                    </td>
+                @endforeach
+            </tr>
+        @endif
+        </tbody>
+    </table>
+@else
 <table class="items">
     <thead>
     <tr>
@@ -83,6 +123,7 @@
     </tr>
     </tbody>
 </table>
+@endif
 @if($doc->notes)<p style="margin-top: 10px;">{!! nl2br(e($doc->notes)) !!}</p>@endif
 
 <table class="sign">

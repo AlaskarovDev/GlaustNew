@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Claude (packing list from the manufacturer's files); a company's own key in its settings comes first
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+    ],
+
 ];

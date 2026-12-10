@@ -218,6 +218,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/sales-documents/{document}/refresh', [SalesDocumentController::class, 'refresh'])->name('sales-documents.refresh');
         Route::get('/sales-documents/{document}/pdf', [SalesDocumentController::class, 'pdf'])->name('sales-documents.pdf');
         Route::delete('/sales-documents/{document}', [SalesDocumentController::class, 'destroy'])->name('sales-documents.destroy');
+        Route::post('/sales-documents/{document}/packing-ai', [\App\Http\Controllers\PackingAiController::class, 'start'])->middleware('throttle:10,1')->name('packing-ai.start');
+        Route::post('/sales-documents/{document}/packing-ai/undo', [\App\Http\Controllers\PackingAiController::class, 'undo'])->name('packing-ai.undo');
+        Route::post('/sales-documents/{document}/packing-ai/clear', [\App\Http\Controllers\PackingAiController::class, 'clear'])->name('packing-ai.clear');
+        Route::get('/packing-ai/{run}', [\App\Http\Controllers\PackingAiController::class, 'status'])->name('packing-ai.status');
 
         Route::get('/tasks/export', [TaskController::class, 'export'])->middleware('can:projects.export')->name('tasks.export');
         Route::resource('tasks', TaskController::class);
@@ -368,6 +372,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
             Route::put('/general', [Settings\SettingsController::class, 'updateGeneral'])->middleware('can:settings.update')->name('general.update');
             Route::get('/mail', [Settings\SettingsController::class, 'mail'])->name('mail');
             Route::put('/mail', [Settings\SettingsController::class, 'updateMail'])->middleware('can:settings.update')->name('mail.update');
+            Route::get('/ai', [Settings\SettingsController::class, 'ai'])->name('ai');
+            Route::put('/ai', [Settings\SettingsController::class, 'updateAi'])->middleware('can:settings.update')->name('ai.update');
             Route::post('/mail/test', [Settings\SettingsController::class, 'testMail'])->middleware('can:settings.update')->name('mail.test');
             Route::get('/approvals', [Settings\SettingsController::class, 'approvals'])->name('approvals');
             Route::put('/approvals', [Settings\SettingsController::class, 'updateApprovals'])->middleware('can:settings.update')->name('approvals.update');

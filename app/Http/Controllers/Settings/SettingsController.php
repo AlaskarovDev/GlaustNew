@@ -159,6 +159,35 @@ class SettingsController extends Controller
         return back()->with('success', __('Mail ayarları yadda saxlanıldı. «Test mail göndər» ilə yoxlayın.'));
     }
 
+    /** Claude for the packing lists: the company's API key, stored encrypted, never shown again. */
+    public function ai(): View
+    {
+        $company = tenant();
+
+        return view('settings.ai', ['company' => $company, 'hasKey' => (bool) $company->setting('ai.anthropic_key'),
+            'serverKey' => (bool) config('services.anthropic.key'), 'model' => \App\Support\Packing\PackingAi::MODEL]);
+    }
+
+    public function updateAi(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['anthropic_key' => ['nullable', 'string', 'max:300', 'regex:/^sk-ant-[A-Za-z0-9_\-]+$/'], 'remove' => ['boolean']],
+            ['anthropic_key.regex' => __('Claude API açarı «sk-ant-» ilə başlayır.')], ['anthropic_key' => __('API açarı')]);
+        $company = tenant();
+        if ($request->boolean('remove')) {
+            $company->putSetting('ai.anthropic_key', null);
+            $company->save();
+
+            return back()->with('success', __('API açarı silindi.'));
+        }
+        // An empty field keeps the stored key.
+        if (! blank($data['anthropic_key'] ?? null)) {
+            $company->putSetting('ai.anthropic_key', \Illuminate\Support\Facades\Crypt::encryptString(trim($data['anthropic_key'])));
+            $company->save();
+        }
+
+        return back()->with('success', __('AI ayarları yadda saxlanıldı.'));
+    }
+
     public function testMail(Request $request, MailService $mail): RedirectResponse
     {
         $company = tenant();

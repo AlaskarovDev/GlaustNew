@@ -32,6 +32,87 @@
         <span class="text-xs text-muted">{{ __('Son dəyişiklik:') }} {{ azdate($doc->updated_at, true) }}{{ $doc->editor ? ' · '.$doc->editor->name : '' }}</span>
     </div>
 
+    @php
+        $aiActive = $aiRun && in_array($aiRun->status, ['queued', 'running'], true) && $aiRun->created_at->gt(now()->subMinutes(20));
+        $tableData = $doc->hasTable() ? $doc->table : null;
+        $roleLabels = ['no' => 'No', 'description' => 'Description', 'hs_code' => 'HS Code', 'quantity' => 'QTY', 'uom' => 'UOM', 'net' => 'Netto',
+            'gross' => 'Brutto', 'pallets' => 'Pallets', 'packages' => 'Packages', 'other' => __('İstehsalçının')];
+    @endphp
+    @if($canEdit)
+        <section class="card p-5 mb-4" x-data="{
+                files: [], busy: @js($aiActive), status: @js($aiActive ? $aiRun->status : ''), message: @js($aiRun?->status === 'failed' ? $aiRun->error : ''), seconds: 0, over: false,
+                pick(list) { this.files = Array.from(list || []).slice(0, 10); this.message = ''; },
+                size(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; },
+                async start() {
+                    if (!this.files.length || this.busy) return;
+                    const fd = new FormData();
+                    this.files.forEach((f) => fd.append('files[]', f));
+                    fd.append('_token', document.querySelector('meta[name=csrf-token]').content);
+                    this.busy = true; this.status = 'uploading'; this.message = '';
+                    try {
+                        const r = await fetch(@js(route('packing-ai.start', $doc)), { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } });
+                        const j = await r.json();
+                        if (!j.ok) { this.busy = false; this.status = 'failed'; this.message = j.message || @js(__('Xəta baş verdi.')); return; }
+                        this.poll(j.url);
+                    } catch (e) { this.busy = false; this.status = 'failed'; this.message = @js(__('Bağlantı xətası — yenidən cəhd edin.')); }
+                },
+                poll(url) {
+                    const tick = async () => {
+                        try {
+                            const j = await (await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } })).json();
+                            this.status = j.status; this.seconds = j.seconds;
+                            if (j.status === 'done') { location.reload(); return; }
+                            if (j.status === 'failed' || j.status === 'undone') { this.busy = false; this.message = j.message; return; }
+                        } catch (e) {}
+                        setTimeout(tick, 4000);
+                    };
+                    tick();
+                },
+             }" @if($aiActive) x-init="poll(@js(route('packing-ai.status', $aiRun)))" @endif>
+            <div class="flex flex-wrap items-start gap-4">
+                <span class="grid place-items-center size-10 rounded-xl bg-brand-soft text-brand-ink shrink-0"><x-icon name="sparkles" class="size-5"/></span>
+                <div class="flex-1 min-w-[240px]">
+                    <h2 class="text-sm font-semibold">{{ __('İstehsalçının Packing List-indən — AI ilə') }}</h2>
+                    <p class="text-xs text-muted mt-0.5">{{ __('İstehsalçının bir və ya bir neçə faylını seçin (PDF, şəkil, Excel — istənilən formada). Claude onu bizim formaya salır: başlıq bizim rekvizitlərlə, istehsalçının bütün sütun və sətirləri saxlanılır, altda imza.') }}</p>
+                </div>
+                @if($tableData)
+                    <div class="flex gap-2">
+                        @if($aiRun?->status === 'done')
+                            <form method="POST" action="{{ route('packing-ai.undo', $doc) }}">@csrf <button class="btn btn-ghost btn-sm"><x-icon name="history" class="size-4"/> {{ __('AI dəyişikliyini geri al') }}</button></form>
+                        @endif
+                        <form method="POST" action="{{ route('packing-ai.clear', $doc) }}">@csrf <button class="btn btn-ghost btn-sm text-danger"><x-icon name="trash" class="size-4"/> {{ __('Cədvəli sil, paletlərə qayıt') }}</button></form>
+                    </div>
+                @endif
+            </div>
+            @unless($aiReady)
+                <div class="mt-3 rounded-lg bg-saffron/10 px-3 py-2 text-xs">{{ __('Claude API açarı daxil edilməyib.') }}
+                    @can('settings.view')<a href="{{ route('settings.ai') }}" class="text-brand-ink font-medium hover:underline">{{ __('Tənzimləmələr → AI') }} →</a>@endcan</div>
+            @endunless
+            <div class="mt-4 grid md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-stretch">
+                <label @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="over = false; pick($event.dataTransfer.files)"
+                       :class="over ? 'border-brand bg-brand-soft/40' : 'border-line-strong'"
+                       class="flex items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3 cursor-pointer hover:border-brand transition-colors">
+                    <x-icon name="upload" class="size-5 text-muted shrink-0"/>
+                    <span class="text-sm min-w-0">
+                        <template x-if="!files.length"><span class="text-muted">{{ __('Faylları buraya atın və ya seçin') }} <span class="text-faint">· PDF, PNG, JPG, XLSX · {{ __('10 fayla qədər, hər biri 20 MB') }}</span></span></template>
+                        <template x-if="files.length"><span class="flex flex-wrap gap-1.5"><template x-for="f in files" :key="f.name"><span class="badge badge-slate !h-6"><span x-text="f.name"></span>&nbsp;<span class="text-faint" x-text="size(f.size)"></span></span></template></span></template>
+                    </span>
+                    <input type="file" multiple class="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.xlsx,.xls,.csv,.ods" @change="pick($event.target.files)" :disabled="busy">
+                </label>
+                <button type="button" class="btn btn-primary" @click="start()" :disabled="busy || !files.length || !@js($aiReady)">
+                    <x-icon name="sparkles" class="size-4"/> <span x-text="busy ? @js(__('Hazırlanır…')) : @js(__('AI ilə düzəlt'))"></span>
+                </button>
+            </div>
+            <div x-show="busy" x-cloak class="mt-3 flex items-center gap-3 text-sm">
+                <span class="size-4 rounded-full border-2 border-brand border-t-transparent animate-spin"></span>
+                <span x-text="status === 'uploading' ? @js(__('Fayllar yüklənir…')) : (status === 'queued' ? @js(__('Növbədədir — bir dəqiqəyə qədər başlayacaq…')) : @js(__('Claude siyahını oxuyur və bizim formaya salır…')))"></span>
+                <span class="text-xs text-muted font-mono" x-show="seconds" x-text="Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')"></span>
+                <span class="text-xs text-muted">{{ __('Səhifəni bağlaya bilərsiniz — hazır olanda burada görünəcək.') }}</span>
+            </div>
+            <div x-show="message" x-cloak class="mt-3 rounded-lg bg-danger-soft/60 text-danger text-sm px-3 py-2" x-text="message"></div>
+        </section>
+    @endif
+
     <form method="POST" action="{{ route('sales-documents.update', $doc) }}" class="space-y-6" x-data="{
             pallets: @js($palletsData),
             expected: @js($expected),
@@ -73,6 +154,75 @@
                 <div class="rounded-lg bg-danger-soft/60 text-danger text-sm px-3 py-2">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
             @endif
 
+            @if($tableData)
+                <section class="card overflow-hidden" x-data="{
+                        t: @js($tableData),
+                        roles: @js($roleLabels),
+                        addRow(i) { this.t.rows.splice(i + 1, 0, { kind: 'item', cells: this.t.columns.map(() => '') }); },
+                        delRow(i) { this.t.rows.splice(i, 1); },
+                        addCol() { this.t.columns.push({ label: @js(__('Yeni sütun')), role: 'other' }); this.t.rows.forEach((r) => r.cells.push('')); },
+                        delCol(c) { if (this.t.columns.length > 1) { this.t.columns.splice(c, 1); this.t.rows.forEach((r) => r.cells.splice(c, 1)); } },
+                     }">
+                    <input type="hidden" name="table_json" :value="JSON.stringify(t)">
+                    <header class="px-4 py-3 border-b border-line flex flex-wrap items-center gap-2">
+                        <x-icon name="sparkles" class="size-4 text-brand"/>
+                        <h2 class="text-sm font-semibold">{{ __('Packing List cədvəli') }}</h2>
+                        <span class="text-xs text-muted" x-text="t.rows.filter((r) => r.kind === 'item').length + ' ' + @js(__('sətir')) + ' · ' + t.columns.length + ' ' + @js(__('sütun'))"></span>
+                        @if(! empty($tableData['sources']))<span class="text-xs text-faint truncate max-w-md">· {{ implode(', ', $tableData['sources']) }}</span>@endif
+                        <button type="button" class="btn btn-ghost btn-sm ml-auto" @click="addCol()"><x-icon name="plus" class="size-4"/> {{ __('Sütun') }}</button>
+                    </header>
+                    @if(! empty($tableData['warnings']))
+                        <ul class="px-4 py-3 border-b border-line bg-saffron/10 text-xs space-y-1">
+                            @foreach($tableData['warnings'] as $w)<li class="flex gap-2"><x-icon name="alert" class="size-3.5 text-saffron shrink-0 mt-px"/>{{ $w }}</li>@endforeach
+                        </ul>
+                    @endif
+                    <div class="overflow-auto max-h-[70vh]">
+                        <table class="table-g text-xs">
+                            <thead class="sticky top-0 z-10 bg-surface">
+                            <tr>
+                                <th class="w-24">{{ __('Növ') }}</th>
+                                <template x-for="(c, ci) in t.columns" :key="ci">
+                                    <th class="min-w-28 align-top !normal-case !tracking-normal">
+                                        <input x-model="c.label" class="input !h-7 !text-xs font-semibold" aria-label="{{ __('Sütunun adı') }}">
+                                        <div class="mt-1 flex gap-1">
+                                            <select x-model="c.role" class="input !h-6 !text-[10px] !py-0" aria-label="{{ __('Bizim sütun') }}">
+                                                <template x-for="(l, r) in roles" :key="r"><option :value="r" x-text="l" :selected="r === c.role"></option></template>
+                                            </select>
+                                            <button type="button" class="btn btn-ghost btn-icon !size-6 text-faint hover:text-danger" @click="delCol(ci)" aria-label="{{ __('Sütunu sil') }}"><x-icon name="x" class="size-3"/></button>
+                                        </div>
+                                    </th>
+                                </template>
+                                <th class="w-16"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <template x-for="(r, ri) in t.rows" :key="ri">
+                                <tr :class="r.kind === 'subtotal' ? 'bg-surface-2 font-semibold' : (r.kind === 'note' ? 'bg-brand-soft/20' : '')">
+                                    <td><select x-model="r.kind" class="input !h-7 !text-[11px] !py-0" aria-label="{{ __('Sətrin növü') }}">
+                                        <option value="item">{{ __('Məhsul') }}</option><option value="subtotal">{{ __('Ara cəm') }}</option><option value="note">{{ __('Qeyd') }}</option></select></td>
+                                    <template x-for="(v, ci) in r.cells" :key="ci">
+                                        <td class="!p-1"><input x-model="r.cells[ci]" class="input !h-7 !text-xs" :class="['quantity','net','gross','pallets','packages'].includes(t.columns[ci]?.role) ? 'font-mono text-right' : ''"></td>
+                                    </template>
+                                    <td class="whitespace-nowrap">
+                                        <button type="button" class="btn btn-ghost btn-icon !size-6" @click="addRow(ri)" aria-label="{{ __('Altına sətir əlavə et') }}"><x-icon name="plus" class="size-3"/></button>
+                                        <button type="button" class="btn btn-ghost btn-icon !size-6 text-faint hover:text-danger" @click="delRow(ri)" aria-label="{{ __('Sətri sil') }}"><x-icon name="trash" class="size-3"/></button>
+                                    </td>
+                                </tr>
+                            </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <footer class="px-4 py-3 border-t border-line grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                        @foreach(['quantity' => 'TOTAL QTY', 'uom' => 'UOM', 'net' => 'Netto (kg)', 'gross' => 'Brutto (kg)', 'pallets' => 'Pallets', 'packages' => 'Packages'] as $k => $l)
+                            <label class="block"><span class="text-[11px] text-muted">{{ $l }}</span><input x-model="t.totals.{{ $k }}" class="input !h-8 font-mono text-right"></label>
+                        @endforeach
+                    </footer>
+                </section>
+                <section class="card p-5 grid sm:grid-cols-[minmax(0,1fr)_auto] gap-4 items-end">
+                    <x-field :label="__('Qeyd')" name="notes"><textarea name="notes" rows="2" class="input text-sm">{{ old('notes', $doc->notes) }}</textarea></x-field>
+                    @if($canEdit)<button class="btn btn-primary"><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button>@endif
+                </section>
+            @else
             {{-- Pallets --}}
             <div class="space-y-4">
                 <template x-for="(p, i) in pallets" :key="i">
@@ -147,6 +297,7 @@
                     @if($canEdit)<button class="btn btn-primary w-full"><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button>@endif
                 </section>
             </div>
+            @endif
         </fieldset>
     </form>
 

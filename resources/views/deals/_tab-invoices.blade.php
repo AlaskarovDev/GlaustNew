@@ -20,8 +20,8 @@
                     <thead><tr><th>{{ __('Proforma №') }}</th><th>{{ __('Tarix') }}</th><th class="!text-right">{{ __('Sətir') }}</th><th class="!text-right">{{ __('Məbləğ') }}</th><th>{{ __('Status') }}</th><th class="w-12"></th></tr></thead>
                     <tbody>
                     @foreach($supplierInvoices as $inv)
-                        <tr class="cursor-pointer hover:bg-surface-2/60" @click="if (!$event.target.closest('a, button')) window.location = @js(route('invoices.show', $inv))">
-                            <td data-label="Proforma №"><a href="{{ route('invoices.show', $inv) }}" class="font-mono font-medium text-ink hover:text-brand-ink">{{ $inv->number }}</a>
+                        <tr class="group cursor-pointer hover:bg-brand-soft/40" title="{{ __('Fakturanı açmaq üçün klikləyin') }}" @click="if (!$event.target.closest('a, button')) window.location = @js(route('invoices.show', $inv))">
+                            <td data-label="Proforma №"><a href="{{ route('invoices.show', $inv) }}" class="font-mono font-semibold text-brand-ink underline decoration-brand/40 underline-offset-4 group-hover:decoration-brand">{{ $inv->number }}</a>
                                 @if($inv->isManual())<span class="badge badge-slate ml-1">{{ __('Fakturasız') }}</span>@endif</td>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($inv->invoice_date) }}</td>
                             <td data-label="{{ __('Sətir') }}" class="num">{{ $inv->isManual() ? '—' : $inv->items_count }}</td>
@@ -29,12 +29,15 @@
                             <td data-label="Status"><x-status group="invoice" :value="$inv->status"/>
                                 @if($inv->approval_status)@php [$al, $at] = \App\Models\Invoice::APPROVAL_STATUSES[$inv->approval_status]; @endphp<span class="badge badge-{{ $at }} ml-1">{{ __($al) }}</span>@endif
                             </td>
-                            <td class="text-right">
+                            <td class="text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                <a href="{{ route('invoices.show', $inv) }}" class="btn btn-secondary btn-sm group-hover:!border-brand group-hover:!text-brand-ink">{{ __('Aç') }} <x-icon name="arrow-right" class="size-3.5"/></a>
                                 @if(auth()->user()->can('projects.delete') && ! $inv->isLocked())
                                     <x-delete-form :action="route('invoices.destroy', $inv)" label="" :message="__('Faktura :v1, onun sətirləri və alıcı üçün sənədləri silinəcək.', ['v1' => $inv->number])"/>
                                 @elseif($inv->isLocked())
                                     <span class="text-faint" title="{{ __('Təsdiqlənib — silmək üçün əvvəlcə kilidi açın') }}"><x-icon name="lock" class="size-4"/></span>
                                 @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach

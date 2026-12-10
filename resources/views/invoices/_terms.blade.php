@@ -3,10 +3,10 @@
 @php
     $goods = \App\Support\Invoices\FreightDiscount::goods($invoice);
     $hasTerms = $invoice->freight_amount !== null || $invoice->discount_percent !== null;
+    $pctLabel = fn ($v) => rtrim(rtrim(num($v, 4), '0'), ',');
     $failed = $errors->has('freight_amount') || $errors->has('discount_value');
     $isAmount = old('discount_mode', $invoice->discount_mode) === 'amount';
     $discValue = old('discount_value', $invoice->discount_percent === null ? '' : ($isAmount ? num($invoice->discount_amount) : $pctLabel($invoice->discount_percent)));
-    $pctLabel = fn ($v) => rtrim(rtrim(num($v, 4), '0'), ',');
     $canEdit = auth()->user()->can('projects.update') && ! $invoice->isLocked() && $invoice->status !== 'cancelled';
 @endphp
 @if($hasTerms || $canEdit)

@@ -28,10 +28,7 @@ class MailboxSync
 
     public static function open(MailAccount $a): MailServer
     {
-        if (self::$server) {
-            return (self::$server)($a);
-        }
-        $c = ImapClient::connect($a->host, (int) $a->port, $a->encryption);
+        $c = self::$server ? (self::$server)($a) : ImapClient::connect($a->host, (int) $a->port, $a->encryption);
         $c->login($a->username, (string) $a->password);
 
         return $c;

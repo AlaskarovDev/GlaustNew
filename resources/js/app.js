@@ -735,6 +735,33 @@ Alpine.data('pwaInstall', () => ({
     },
 }));
 
+/* ---------- Mailbox: new letters read by the AI pop up at the top-right ---------- */
+Alpine.data('mailPop', (cfg) => ({
+    cfg, items: [],
+    get shown() { return this.items.slice(0, 2); },
+    init() {
+        setTimeout(() => this.load(), 2500);
+        setInterval(() => { if (!document.hidden) this.load(); }, 60 * 1000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(); });
+    },
+    async load() {
+        try {
+            const d = await api(cfg.url);
+            const known = new Set(this.items.map((m) => m.id));
+            const fresh = (d.items || []).filter((m) => !known.has(m.id));
+            this.items = [...fresh, ...this.items.filter((m) => (d.items || []).some((x) => x.id === m.id))];
+        } catch { /* quiet: tried again in a minute */ }
+    },
+    async close(m) {
+        this.items = this.items.filter((x) => x.id !== m.id);
+        try { await api(cfg.dismiss + '/' + m.id + '/dismiss', { method: 'POST' }); } catch { /* shown again next time */ }
+    },
+    async closeAll() {
+        this.items = [];
+        try { await api(cfg.all, { method: 'POST' }); } catch { /* shown again next time */ }
+    },
+}));
+
 /* ---------- AI assistant: the chat at the bottom-right corner of every page ---------- */
 Alpine.data('assistant', (cfg) => ({
     open: false, wide: false, loading: false, busy: false, ready: cfg.ready,

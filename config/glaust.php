@@ -201,6 +201,9 @@ return [
     // the AI assistant's tickets (a missing feature, a fault) go to the developer here
     'support_email' => env('SUPPORT_EMAIL', 'info@cronotech.az'),
 
+    // the mailbox: the model that reads each new letter (many letters a day: a fast one)
+    'mail_ai_model' => env('MAIL_AI_MODEL', 'claude-sonnet-5-5'),
+
     'upload' => [
         'max_kb' => 15360,
         'mimes' => 'pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt,zip',

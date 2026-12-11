@@ -54,6 +54,30 @@ Artisan::command('glaust:reminders {--send-only}', function () use ($eachCompany
     }
 })->purpose('Generate reminders from business dates and email the due ones');
 
+Artisan::command('glaust:mail-sync', function () use ($eachCompany) {
+    // the users' mailboxes: new letters in, each handed to Claude on the queue
+    $result = $eachCompany(function (Company $c) {
+        $n = 0;
+        foreach (\App\Models\MailAccount::where('active', true)->get() as $a) {
+            if (! \App\Support\Mail\MailboxSync::due($a)) {
+                continue;
+            }
+            try {
+                $n += app(\App\Support\Mail\MailboxSync::class)->run($a);
+            } catch (\App\Support\Mail\MailError) {
+                // kept on the account (last_error), shown on the mailbox page
+            }
+        }
+
+        return $n;
+    });
+    foreach ($result as $name => $n) {
+        if ($n) {
+            $this->line("{$name}: {$n}");
+        }
+    }
+})->purpose("Fetch new letters from the users' connected mailboxes");
+
 Artisan::command('glaust:digest {--force}', function () use ($eachCompany) {
     $lock = Cache::lock('glaust:digest', 900);
     if (! $lock->get()) {
@@ -122,6 +146,7 @@ Schedule::call(function () {
 })->name('cron-heartbeat')->everyMinute();
 
 Schedule::command('glaust:reminders')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('glaust:mail-sync')->everyTwoMinutes()->withoutOverlapping(10);
 Schedule::command('glaust:digest')->everyTenMinutes()->between('07:00', '12:00')->withoutOverlapping(15);
 Schedule::command('glaust:cbar-fetch')->hourlyAt(7)->between('08:00', '23:00');
 Schedule::command('glaust:cbar-backfill 45')->dailyAt('03:20');

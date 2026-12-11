@@ -166,6 +166,19 @@ Notes:
   - «Layihə idarəetməsi: sizə ötürüldü / şərh / son müddət / gecikmə».
   - ✓ («Oxundu») closes a reminder. Only personal reminders can be deleted (trash icon).
 
+### 2.6a «Poçt qutusu» (mailbox, /mail, every user)
+- Each user connects their **own** e-mail; the letters are visible only to them.
+- **Connecting:** menu «Poçt qutusu» → «Poçtu qoş» (or «Poçt ayarları»):
+  1. Enter «E-poçt ünvanı» and «Parol». For Gmail, Yandex, Mail.ru, Outlook and any mail with two-step verification an **app password** («tətbiq parolu») is needed, not the normal password (Gmail: Google account → Security → 2-Step Verification → App passwords).
+  2. «Ətraflı ayarlar» (optional): «IMAP server», «Port» (993), «Şifrələmə» (SSL/TLS or STARTTLS), «İstifadəçi adı». Left empty, the server is guessed from the address (well-known providers, else mail.domain / imap.domain).
+  3. Click «Yoxla və qoş». The system tests the connection; on success the latest 15 letters are brought in (without pop-ups).
+- **How it works:** the mailbox is checked every 2 minutes, read-only (letters stay unread in the mail itself). Every new letter is read by the AI: what it is about, who wrote (matched with the CRM by address or company domain), which Trade it belongs to (by invoice/contract/Trade numbers, the company, the goods), where that Trade stands on the board, and what to do next. Needs the company's Claude API key (Settings → «AI»); without it letters still come in, without the AI report.
+- **Pop-up:** while the user is in the system, a card slides in at the top-right: «Yeni məktub», sender, subject, the AI summary, the Trade with its step and assignee, «Nə etməli», and buttons «Məktubu aç», «Layihəyə keç», ✕ (close). Adverts and newsletters do not pop up.
+- **The page «Poçt qutusu»:** filters «Hamısı», «Oxunmamış», «Layihəyə aid», «Təcili», «Reklam / bülleten»; search; «Yenilə» checks the mail now; «Poçt ayarları».
+- **A letter's page:** the text, attachments (download), the «AI hesabatı» card, the «Layihə» card with the Trade's step. «Dəyiş» sets the Trade by hand if the AI got it wrong; «Yenidən analiz et» runs the AI again.
+- **Disconnect:** «Poçt ayarları» → «Poçtu ayır»: the letters brought here are removed from the system; nothing is deleted in the mail itself.
+- Sending mail from the system is not available yet (only reading).
+
 ### 2.7 Notifications by email
 - Reminders are also emailed if the user keeps «Xatırlatmalar maillə» on in the profile.
 - A daily morning summary is sent if «Gündəlik xülasə» is on. Its time is set in Settings → «Ümumi».
@@ -406,11 +419,13 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Delete a document:** needs projects delete. It can be created again from the invoice.
 
 ### 3.7 Packing List and «AI ilə düzəlt»
-- **Standard Packing List:** created with the proforma, with all goods on pallet 1.
-  - Per pallet: «Palet», «Colli və ölçü», «Paletlə çəki, kg».
-  - Per product: «Qablaşdırma», «Quantity», «Total», «Qablaşdırma ilə çəki».
-  - Buttons: «Paleti kopyala», «Paleti sil», «Məhsul əlavə et», «Palet əlavə et», then «Yadda saxla».
-  - «Proforma ilə yoxlama» compares each product's pallet totals with the proforma quantity: «Proformada» / «Paletlərdə» / «Fərq».
+- **Our PL form:** the Packing List is created with the proforma as a table in the company's own PL layout: «No | Description | HS Code | QTY | UOM | Netto (kg) | Brutto (kg) | N of Pallets», one row per product of the proforma (HS code, quantity and unit filled from it).
+  - The user fills Netto, Brutto and the number of pallets per row and clicks «Yadda saxla».
+  - Row «TOTAL»: if left empty, the PDF shows the sums of the rows (Netto, Brutto, pallets).
+  - The PDF: company name, «PACKING LIST», Inv. Number / Inv. Date / Contract N / Cont. Date, SELLER / BUYER, the table, TOTAL, Signature and Date.
+  - «Proforma ilə yoxlama» (an expandable block) compares the quantities with the proforma.
+  - «Standart formaya qayıt» resets the list to the proforma's products.
+  - Old lists that were kept by pallets open in the same form automatically.
 - **From the manufacturer's files with AI**, section «İstehsalçının Packing List-indən — AI ilə»:
   1. Drop or select files under «Faylları buraya atın və ya seçin». PDF, images (PNG, JPG) or Excel are accepted, up to 10 files, 20 MB each.
   2. Click «AI ilə düzəlt».
@@ -418,7 +433,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - The result keeps all the manufacturer's columns and rows, under our header and requisites, with the signature at the bottom.
   - It is then an editable «Packing List cədvəli»: columns («Yeni sütun», «Sütunun adı», «Sütunu sil») and rows («Sətrin növü»: «Məhsul», «Ara cəm», «Qeyd»; «Altına sətir əlavə et», «Sətri sil»). Click «Yadda saxla».
   - «AI dəyişikliyini geri al» undoes the AI's change.
-  - «Cədvəli sil, paletlərə qayıt» returns to the standard pallet form with the proforma's goods.
+  - «Standart formaya qayıt» returns to our PL form with the proforma's products.
   - Requires a Claude API key in Settings → «AI» (13.8). Without it: «Claude API açarı daxil edilməyib.»
   - Only one AI job per document at a time. Needs projects update.
 
@@ -918,7 +933,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ## 14. Not available
 As far as the code shows, the system does **not** offer:
-- An email inbox or reading incoming mail. Mail is only sent (reminders, summary, invites).
+- Sending or replying to letters from the mailbox («Poçt qutusu» only reads incoming mail). System mail is only sent automatically (reminders, summary, invites).
 - A native mobile app (iOS or Android). There is only the installable web app («Yüklə»).
 - Live bank connections (online banking or an API). Bank data comes in by manual entry, Excel statement import, or the audit upload.
 - Any exchange-rate source other than CBAR for calculations, or the use of another day's rate when a rate is missing. Rates for future dates.

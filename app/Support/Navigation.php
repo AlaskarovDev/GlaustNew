@@ -14,6 +14,7 @@ class Navigation
                 ['label' => __('İdarə paneli'), 'route' => 'dashboard', 'active' => 'dashboard', 'icon' => 'dashboard', 'can' => 'dashboard.view'],
                 ['label' => __('Birja'), 'route' => 'exchanges.index', 'active' => 'exchanges.*', 'icon' => 'trending-up', 'can' => 'currency.view'],
                 ['label' => __('Mənim işlərim'), 'route' => 'my-work', 'active' => 'my-work', 'icon' => 'calendar-check', 'can' => null],
+                ['label' => __('Poçt qutusu'), 'route' => 'mail.index', 'active' => 'mail.*', 'icon' => 'mail', 'can' => null],
             ]],
             ['label' => __('İş'), 'items' => [
                 ['label' => __('Öhdəliklərim'), 'route' => 'obligations.index', 'active' => 'obligations.*', 'icon' => 'scale', 'can' => 'projects.view'],

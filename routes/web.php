@@ -143,6 +143,22 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/send', [\App\Http\Controllers\AssistantController::class, 'send'])->middleware('throttle:20,1')->name('send');
     });
 
+    /* Poçt qutusu: the user's own mail, read by Claude, with pop-ups of new letters */
+    Route::prefix('mail')->name('mail.')->controller(\App\Http\Controllers\MailboxController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/account', 'account')->name('account');
+        Route::post('/account', 'connect')->middleware('throttle:10,1')->name('connect');
+        Route::delete('/account', 'disconnect')->name('disconnect');
+        Route::post('/sync', 'sync')->middleware('throttle:6,1')->name('sync');
+        Route::get('/popups', 'popups')->name('popups');
+        Route::post('/dismiss', 'dismissAll')->name('dismiss-all');
+        Route::get('/{message}', 'show')->name('show');
+        Route::get('/{message}/attachments/{index}', 'attachment')->whereNumber('index')->name('attachment');
+        Route::put('/{message}/deal', 'deal')->name('deal');
+        Route::post('/{message}/analyze', 'analyze')->middleware('throttle:10,1')->name('analyze');
+        Route::post('/{message}/dismiss', 'dismiss')->name('dismiss');
+    });
+
     /* Layihə idarəetməsi — the Trades' board (separate from the projects & tasks below) */
     Route::middleware('can:projects.view')->prefix('workflow')->name('workflow.')->group(function () {
         $W = \App\Http\Controllers\Workflow\WorkflowController::class;

@@ -557,6 +557,9 @@
 </div>
 
 @include('partials.assistant')
+@if(auth()->check() && tenant() && \App\Models\MailAccount::mine())
+    @include('partials.mail-pop')
+@endif
 
 <script type="application/json" id="glaust-commands">@json(Navigation::commands($user))</script>
 <script type="application/json" id="glaust-shortcuts">@json(Navigation::shortcuts($user))</script>

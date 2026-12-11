@@ -66,7 +66,7 @@ class SmokeTest extends TestCase
         $this->actingAs($this->admin);
 
         $urls = [
-            route('dashboard'), route('my-work'), route('currency.index'), route('currency.index', ['date' => now()->subDays(3)->format('Y-m-d'), 'code' => 'RUB', 'days' => 90]),
+            route('dashboard'), route('my-work'), route('mail.index'), route('mail.account'), route('mail.popups'), route('currency.index'), route('currency.index', ['date' => now()->subDays(3)->format('Y-m-d'), 'code' => 'RUB', 'days' => 90]),
             route('profile.edit'), route('profile.edit', ['tab' => 'security']),
             route('projects.index'), route('projects.index', ['view' => 'list', 'q' => 'a', 'sort' => 'name']), route('projects.create'),
             route('projects.show', $m['project']), route('projects.show', [$m['project'], 'tab' => 'board']),

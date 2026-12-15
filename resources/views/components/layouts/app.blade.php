@@ -557,6 +557,9 @@
 </div>
 
 @include('partials.assistant')
+@can('crm.create')
+    @include('counterparties._quick-create')
+@endcan
 @if(auth()->check() && tenant() && \App\Models\MailAccount::mine())
     @include('partials.mail-pop')
 @endif

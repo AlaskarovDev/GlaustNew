@@ -28,15 +28,7 @@
                 <div class="grid sm:grid-cols-2 gap-4">
                     <x-combobox name="counterparty_id" :label="__('Kontragent')" :url="route('ajax.lookup', 'counterparties')" required
                                 :value="$contract->counterparty_id" :display="$contract->counterparty?->name" :placeholder="__('Müştəri və ya təchizatçı seçin')"
-                                wrapper="sm:col-span-2" :hint="__('Siyahıda yoxdursa, «Yeni kontragent» ilə formdan çıxmadan əlavə edin.')">
-                        @can('crm.create')
-                            <x-slot:footer>
-                                <button type="button" class="w-full flex items-center gap-2 px-3 h-9 rounded-lg text-sm font-medium text-brand-ink hover:bg-brand-soft" @click="open = false; $dispatch('quick-counterparty')">
-                                    <x-icon name="plus" class="size-4"/> {{ __('Yeni kontragent') }}
-                                </button>
-                            </x-slot:footer>
-                        @endcan
-                    </x-combobox>
+                                wrapper="sm:col-span-2" :hint="__('Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.')"/>
 
                     <fieldset class="sm:col-span-2">
                         <legend class="field-label">{{ __('Müqavilənin növü') }} <span class="text-danger">*</span></legend>
@@ -161,6 +153,5 @@
     </form>
 
     @can('crm.create')
-        @include('counterparties._quick-create')
     @endcan
 </x-layouts.app>

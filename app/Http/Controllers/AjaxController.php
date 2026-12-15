@@ -184,15 +184,20 @@ class AjaxController extends Controller
             'entity_type' => ['required', Rule::in(['legal', 'individual'])],
             'name' => ['required', 'string', 'max:190'],
             'voen' => ['nullable', 'string', 'max:32', Rule::unique('counterparties', 'voen')->where('company_id', tenant()->id)],
+            'country' => ['nullable', 'string', 'max:64'],
+            'city' => ['nullable', 'string', 'max:64'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:190'],
-        ], ['voen.unique' => __('Bu VÖEN ilə kontragent artıq var.')], ['name' => 'Ad', 'voen' => __('VÖEN')]);
+        ], ['voen.unique' => __('Bu VÖEN ilə kontragent artıq var.')], ['name' => __('Ad'), 'voen' => __('VÖEN'), 'country' => __('Ölkə')]);
 
         if ($validator->fails()) {
             return response()->json(['ok' => false, 'errors' => $validator->errors()->toArray()]);
         }
 
-        $c = Counterparty::create($validator->validated() + ['country' => 'Azərbaycan']);
+        $data = $validator->validated();
+        $data['name'] = trim($data['name']);
+        $data['country'] = trim((string) ($data['country'] ?? '')) ?: 'Azərbaycan';
+        $c = Counterparty::create($data);
 
         return response()->json(['ok' => true, 'item' => ['id' => $c->id, 'label' => $c->name, 'meta' => $c->typeLabel(), 'type' => $c->type]]);
     }

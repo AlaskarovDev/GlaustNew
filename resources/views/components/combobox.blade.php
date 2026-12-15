@@ -2,6 +2,14 @@
 @php
     $errorKey = str_replace(['[', ']'], ['.', ''], $name);
     $value = old($errorKey, $value);
+    // a counterparty picker: «add to CRM» right in the list (the modal is on every page), the new one gets picked here
+    $partyLookup = route('ajax.lookup', 'counterparties');
+    $quickRole = null;
+    if ($url === $partyLookup || str_starts_with($url, $partyLookup.'?')) {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $lookupQuery);
+        $quickRole = (string) ($lookupQuery['role'] ?? '');
+    }
+    $quick = $quickRole !== null && auth()->user()?->can('crm.create');
 @endphp
 <x-field :label="$label" :name="$name" :hint="$hint" :required="$required" :class="$wrapper" :for="$name.'-button'">
     <div x-data="combobox({ name: @js($name), url: @js($url), value: @js($value), label: @js($display), depends: @js($depends), dependsParam: @js($dependsParam), partyId: @js($partyId) })" class="relative" @keydown.escape="open = false" @click.outside="open = false" {{ $attributes }}>
@@ -34,9 +42,18 @@
                 <li x-show="loading" class="px-3 py-3 text-sm text-muted">{{ __('Yüklənir…') }}</li>
                 <li x-show="!loading && !items.length" class="px-3 py-3 text-sm text-muted" x-text="query ? @js(__('Nəticə yoxdur')) : @js($empty ?? __('Nəticə yoxdur'))"></li>
             </ul>
-            @isset($footer)
-                <div class="border-t border-line p-1.5">{{ $footer }}</div>
-            @endisset
+            @if(isset($footer) || $quick)
+                <div class="border-t border-line p-1.5">
+                    @isset($footer){{ $footer }}@endisset
+                    @if($quick)
+                        <button type="button" class="w-full flex items-center gap-2 px-3 h-9 rounded-lg text-sm font-medium text-brand-ink hover:bg-brand-soft"
+                                @click="open = false; $dispatch('quick-counterparty', { target: @js($name), role: @js($quickRole), name: query })">
+                            <x-icon name="user-plus" class="size-4 shrink-0"/>
+                            <span class="truncate" x-text="query ? @js(__('«:q» — CRM-ə sürətli əlavə et', ['q' => '%q'])).replace('%q', query) : @js(__('CRM-ə sürətli əlavə et'))">{{ __('CRM-ə sürətli əlavə et') }}</span>
+                        </button>
+                    @endif
+                </div>
+            @endif
         </div>
     </div>
 </x-field>

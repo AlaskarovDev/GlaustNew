@@ -3534,5 +3534,12 @@
     "Şikayət": "Жалоба",
     "Məlumat": "Информация",
     "Adi": "Обычная",
-    "Poçt serverinə qoşulmaq alınmadı (:host, port :port): :e": "Не удалось подключиться к почтовому серверу (:host, порт :port): :e"
+    "Poçt serverinə qoşulmaq alınmadı (:host, port :port): :e": "Не удалось подключиться к почтовому серверу (:host, порт :port): :e",
+    "«:q» — CRM-ə sürətli əlavə et": "«:q» — быстро добавить в CRM",
+    "CRM-ə sürətli əlavə et": "Быстро добавить в CRM",
+    "CRM-ə sürətli əlavə": "Быстрое добавление в CRM",
+    "Səhifədən çıxmadan: yadda saxlayanda dərhal seçiləcək.": "Не покидая страницу: после сохранения сразу будет выбран.",
+    "CRM-ə əlavə edildi və seçildi": "добавлен в CRM и выбран",
+    "Şirkətin və ya şəxsin adı": "Название компании или имя",
+    "Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.": "Если нет в списке — добавьте через «Быстро добавить в CRM», не покидая форму."
 }

@@ -3553,5 +3553,22 @@
     "Danışıq dili": "Язык речи",
     "Dayandır": "Остановить",
     "Səsli mesaj (Azərbaycanca)": "Голосовое сообщение (на азербайджанском)",
-    "Səsli mesaj": "Голосовое сообщение"
+    "Səsli mesaj": "Голосовое сообщение",
+    "Faktura faylı": "Файл инвойса",
+    "PDF fakturanı AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır. Excel faylını isə açarsız yükləmək olar.": "PDF-инвойс читает AI — для этого нужен ключ Claude API в Настройки → AI. Excel-файл можно загрузить и без ключа.",
+    "Satıcının fakturası — AI oxuyur": "Инвойс продавца — AI читает",
+    "Faktura oxunmadı": "Инвойс не прочитан",
+    "Trade-ə qayıt və yenidən yüklə": "Вернуться в Trade и загрузить снова",
+    "AI fakturanı oxuyur…": "AI читает инвойс…",
+    "Məhsulları, ölçüləri, miqdarı, qiyməti, məbləği və HS kodunu bizim formaya salır. Adətən 20–60 saniyə çəkir; hazır olanda yoxlama səhifəsi özü açılacaq.": "Переносит товары, размеры, количество, цену, сумму и код ТН ВЭД в нашу форму. Обычно 20–60 секунд; когда будет готово, страница проверки откроется сама.",
+    "Heç nə yadda saxlanmayıb: nəticəni yoxlayıb təsdiq edəndən sonra faktura yaranacaq.": "Ничего не сохранено: инвойс появится после проверки и подтверждения.",
+    "AI oxudu": "прочитано AI",
+    "Faktura PDF-dən AI ilə oxundu. Hər sətri sənədlə tutuşdurun: ölçülər təsvirə yazılıb, rəqəmlər bizim formatdadır; Quantity × Unit Price = Total hər sətirdə yoxlanılır.": "Инвойс прочитан из PDF с помощью AI. Сверьте каждую строку с документом: размеры записаны в описание, числа в нашем формате; Quantity × Unit Price = Total проверяется в каждой строке.",
+    "AI-ın qeydi": "Заметка AI",
+    "Satıcının fakturasını import et (Excel və ya PDF)": "Импорт инвойса продавца (Excel или PDF)",
+    "Satıcının öz faylını olduğu kimi yükləyin — şablon tələb olunmur. Excel-də sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır; PDF-i və ya fakturanın şəklini AI oxuyub bizim formaya salır (ölçülər təsvirə yazılır). Hər iki halda təsdiqdən əvvəl sizə göstərilir.": "Загрузите файл продавца как есть — шаблон не нужен. В Excel система сама находит нужные столбцы (описание, количество, единица, цена, сумма, код ТН ВЭД, номер); PDF или фото инвойса AI читает и переносит в нашу форму (размеры — в описание). В обоих случаях перед подтверждением результат показывается вам.",
+    "Excel və ya PDF faylını seçin (.xlsx, .pdf)": "Выберите файл Excel или PDF (.xlsx, .pdf)",
+    "Fayl Claude üçün çox böyükdür.": "Файл слишком большой для Claude.",
+    "Claude bu faylı emal etməkdən imtina etdi.": "Claude отказался обрабатывать этот файл.",
+    "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "Инвойс не поместился в один ответ — загрузите его частями (по страницам)."
 }

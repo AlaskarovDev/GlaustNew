@@ -74,13 +74,14 @@
 
             <form method="POST" action="{{ route('invoices.import', $deal) }}" x-show="importing" x-collapse @if($supplierInvoices->isNotEmpty() && ! session('import_errors') && ! $errors->has('file')) x-cloak @endif enctype="multipart/form-data" class="p-5 border-t border-line bg-surface-2/50" x-data="{ name: '', busy: false }" @submit="busy = true">
                 @csrf
-                <h3 class="text-sm font-semibold mb-1">{{ __('Satıcının fakturasını import et (istənilən Excel)') }}</h3>
-                <p class="text-xs text-muted mb-4">{{ __('Satıcının öz Excel faylını olduğu kimi yükləyin — şablon tələb olunmur. Sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır və təsdiqdən əvvəl sizə göstərir; tapılmayanları əl ilə əlavə edə bilərsiniz.') }}</p>
+                <h3 class="text-sm font-semibold mb-1">{{ __('Satıcının fakturasını import et (Excel və ya PDF)') }}</h3>
+                <p class="text-xs text-muted mb-4">{{ __('Satıcının öz faylını olduğu kimi yükləyin — şablon tələb olunmur. Excel-də sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır; PDF-i və ya fakturanın şəklini AI oxuyub bizim formaya salır (ölçülər təsvirə yazılır). Hər iki halda təsdiqdən əvvəl sizə göstərilir.') }}</p>
                 <div class="grid sm:grid-cols-[1fr_180px_auto] gap-3 items-end">
                     <label class="flex items-center gap-3 h-10 px-3 rounded-[10px] border border-dashed border-line-strong bg-surface cursor-pointer hover:border-brand min-w-0">
-                        <x-icon name="sheet" class="size-5 text-success shrink-0"/>
-                        <span class="text-sm truncate" :class="!name && 'text-faint'" x-text="name || {{ \Illuminate\Support\Js::from(__('Excel faylını seçin (.xlsx)')) }}"></span>
-                        <input type="file" name="file" accept=".xlsx,.xls,.csv" class="sr-only" required @change="name = $event.target.files[0]?.name">
+                        <x-icon name="sheet" class="size-5 text-success shrink-0" x-show="!/\.(pdf|png|jpe?g|webp)$/i.test(name)"/>
+                        <x-icon name="file-pdf" class="size-5 text-danger shrink-0" x-show="/\.(pdf|png|jpe?g|webp)$/i.test(name)" x-cloak/>
+                        <span class="text-sm truncate" :class="!name && 'text-faint'" x-text="name || {{ \Illuminate\Support\Js::from(__('Excel və ya PDF faylını seçin (.xlsx, .pdf)')) }}"></span>
+                        <input type="file" name="file" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" class="sr-only" required @change="name = $event.target.files[0]?.name">
                     </label>
                     <x-input name="invoice_date" type="date" :label="__('Faktura tarixi')" :value="today()" required :max="today()->format('Y-m-d')"/>
                     <button class="btn btn-primary" :disabled="busy"><x-icon name="upload" class="size-4"/> {{ __('Yüklə və analiz et') }}</button>

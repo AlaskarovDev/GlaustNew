@@ -10,7 +10,10 @@ use App\Services\Cbar\RateUnavailable;
 use App\Support\Export\PdfExporter;
 use App\Support\Export\SpreadsheetExporter;
 use App\Rules\SpreadsheetFile;
+use App\Jobs\ReadInvoicePdf;
 use App\Support\Invoices\AnyInvoiceSheet;
+use App\Support\Invoices\InvoicePdfReader;
+use App\Support\Packing\PackingAi;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
 use Illuminate\Http\RedirectResponse;
@@ -41,16 +44,21 @@ class InvoiceController extends Controller
     public function import(Request $request, Deal $deal): RedirectResponse
     {
         $this->authorize('projects.create');
+        // a PDF (or a photo of the invoice) is read by Claude; a spreadsheet by its headers
+        $pdf = InvoicePdfReader::accepts((string) $request->file('file')?->getClientOriginalExtension());
         $request->validate([
-            'file' => ['required', 'file', 'max:10240', new SpreadsheetFile],
+            'file' => $pdf ? ['required', 'file', 'max:20480', 'mimes:pdf,png,jpg,jpeg,webp'] : ['required', 'file', 'max:10240', new SpreadsheetFile],
             'invoice_date' => ['required', 'date', 'before_or_equal:today'],
-        ], [], ['file' => __('Excel faylı'), 'invoice_date' => __('Faktura tarixi')]);
+        ], [], ['file' => __('Faktura faylı'), 'invoice_date' => __('Faktura tarixi')]);
 
         if (! $deal->purchase_contract_id || ! $deal->supplier_id) {
             return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə Trade-də «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
         }
 
         $file = $request->file('file');
+        if ($pdf) {
+            return $this->importPdf($request, $deal);
+        }
         try {
             $analysis = AnyInvoiceSheet::analyze($file->getRealPath());
         } catch (\Throwable $e) {
@@ -71,11 +79,41 @@ class InvoiceController extends Controller
         return redirect()->route('invoices.import.review', [$deal, $token]);
     }
 
+    /** The invoice as a PDF / picture: kept, and Claude reads it right after this response; the review page waits for it. */
+    private function importPdf(Request $request, Deal $deal): RedirectResponse
+    {
+        if (! PackingAi::configured()) {
+            return back()->with('error', __('PDF fakturanı AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır. Excel faylını isə açarsız yükləmək olar.'));
+        }
+        $file = $request->file('file');
+        $token = (string) Str::uuid();
+        $ext = strtolower($file->getClientOriginalExtension());
+        $file->storeAs(self::importDir(), $token.'.'.$ext, 'local');
+        Storage::disk('local')->put(self::importDir().'/'.$token.'.json', json_encode([
+            'deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr($file->getClientOriginalName(), 0, 190),
+            'ext' => $ext, 'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'invoice_date' => $request->input('invoice_date'),
+            'status' => 'reading', 'created' => now()->toIso8601String(), 'analysis' => null,
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        ReadInvoicePdf::dispatchAfterResponse($token, tenant()->id);
+
+        return redirect()->route('invoices.import.review', [$deal, $token]);
+    }
+
     /** What was found in the file, editable; nothing is saved until it is confirmed. */
     public function importReview(Deal $deal, string $token): View
     {
         $this->authorize('projects.create');
         $import = $this->pendingImport($deal, $token);
+        if (($import['status'] ?? 'ready') !== 'ready') {
+            // not started a minute after the upload (the process was cut short): hand it to the queue
+            if ($import['status'] === 'reading' && empty($import['started_at']) && now()->diffInSeconds(\Carbon\Carbon::parse($import['created']), true) > 60 && empty($import['requeued'])) {
+                $import['requeued'] = true;
+                Storage::disk('local')->put(self::importDir().'/'.$token.'.json', json_encode($import, JSON_UNESCAPED_UNICODE));
+                ReadInvoicePdf::dispatch($token, tenant()->id);
+            }
+
+            return view('invoices.import-reading', ['deal' => $deal, 'import' => $import]);
+        }
         $a = $import['analysis'];
 
         return view('invoices.import-review', [
@@ -89,6 +127,9 @@ class InvoiceController extends Controller
     {
         $this->authorize('projects.create');
         $import = $this->pendingImport($deal, $token);
+        if (($import['status'] ?? 'ready') !== 'ready') {
+            return redirect()->route('invoices.import.review', [$deal, $token]);
+        }
         $data = $request->validate([
             'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
             'currency' => ['nullable', Rule::in(config('glaust.currencies'))],

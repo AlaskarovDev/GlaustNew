@@ -9,7 +9,10 @@ use App\Models\Invoice;
 use App\Models\Project;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -278,5 +281,63 @@ class DealInvoiceTest extends TestCase
         $deal = $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => 'TD-2', 'title' => 'Boş', 'deal_date' => today(), 'currency' => 'EUR', 'status' => 'draft']));
         $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => today()->toDateString()])
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'alış müqaviləsinə'));
+    }
+
+    /** The seller's invoice as a PDF: Claude reads it into our columns (sizes into the description, European numbers made plain), then the usual review. */
+    public function test_a_pdf_invoice_is_read_by_ai_reviewed_and_confirmed(): void
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $this->actingAs($admin);
+        $pdf = function () {
+            $path = tempnam(sys_get_temp_dir(), 'pvf');
+            file_put_contents($path, "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+
+            return new UploadedFile($path, 'ArtLabel LLC PVF26077082.pdf', 'application/pdf', null, true);
+        };
+
+        // no Claude key: a clear message, nothing kept
+        $this->post(route('invoices.import', $deal), ['file' => $pdf(), 'invoice_date' => today()->toDateString()])->assertSessionHas('error', fn ($m) => str_contains($m, 'Claude API'));
+
+        $c = $admin->company;
+        $c->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-test'));
+        $c->save();
+        $date = now()->subDays(20)->toDateString();
+        $answer = ['number' => 'PVF26077082', 'invoice_date' => $date, 'currency' => 'EUR', 'seller' => 'Arconvert S.A.U. (Fedrigoni)', 'notes' => '',
+            'lines' => [['proforma' => '', 'line_no' => '', 'product_code' => 'C370229520 / WNE0463', 'description' => 'WATERPROOF WHITE FSC SH6020 PLUS / WG80 — 48 reels, width 1000 mm, length 2000 m',
+                'hs_code' => '4811.41.90', 'quantity' => '96000', 'uom' => 'M2', 'unit_price' => '1.487', 'total' => '142752.00']]];
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['api.anthropic.com/*' => Http::response(['id' => 'm', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'stop_reason' => 'end_turn',
+            'content' => [['type' => 'text', 'text' => json_encode($answer)]], 'usage' => ['input_tokens' => 10, 'output_tokens' => 5]])]);
+        $this->fakeCbar();
+
+        $url = $this->post(route('invoices.import', $deal), ['file' => $pdf(), 'invoice_date' => today()->toDateString()])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error')->headers->get('Location');
+        $this->assertStringContainsString('/invoices/import/', $url);
+        Http::assertSent(fn (HttpRequest $r) => ($r->data()['model'] ?? '') === 'claude-opus-5-5'
+            && collect($r->data()['messages'][0]['content'] ?? [])->contains(fn ($b) => ($b['type'] ?? '') === 'document' && $b['source']['media_type'] === 'application/pdf')
+            && str_contains($r->data()['system'] ?? '', 'European format'));
+
+        // the review: our columns from the PDF, the date and number from the document
+        $this->get($url)->assertOk()->assertSee(__('AI oxudu'))->assertSee('Arconvert')->assertSee('WATERPROOF WHITE FSC SH6020 PLUS', false)
+            ->assertSee('value="'.$date.'"', false)->assertSee('PVF26077082');
+        $this->post($url, ['invoice_date' => $date])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'attachments')->firstOrFail());
+        $this->assertSame(['PVF26077082', 142752.0, 'EUR', $date], [$inv->number, (float) $inv->total, $inv->currency, $inv->invoice_date->toDateString()]);
+        $item = $inv->items->first();
+        $this->assertSame([96000.0, 1.487, 'M2', '48114190', 'C370229520 / WNE0463'], [(float) $item->quantity, (float) $item->unit_price, $item->uom, $item->hs_code, $item->product_code]);
+        $this->assertStringContainsString('width 1000 mm', $item->description);
+        $this->assertSame('ArtLabel LLC PVF26077082.pdf', $inv->attachments->first()?->original_name, 'the PDF stays with the invoice');
+
+        // Claude cannot read it: the page says why, nothing is made
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'bad key']], 401)]);
+        $this->fakeCbar();
+        $url = $this->post(route('invoices.import', $deal), ['file' => $pdf(), 'invoice_date' => today()->toDateString()])->headers->get('Location');
+        $this->get($url)->assertOk()->assertSee(__('Faktura oxunmadı'))->assertSee(__('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'));
+        $this->post($url, [])->assertRedirect($url);
+        $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
     }
 }

@@ -3553,5 +3553,22 @@
     "Danışıq dili": "Speech language",
     "Dayandır": "Stop",
     "Səsli mesaj (Azərbaycanca)": "Voice message (Azerbaijani)",
-    "Səsli mesaj": "Voice message"
+    "Səsli mesaj": "Voice message",
+    "Faktura faylı": "Invoice file",
+    "PDF fakturanı AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır. Excel faylını isə açarsız yükləmək olar.": "A PDF invoice is read by the AI — that needs a Claude API key in Settings → AI. An Excel file can be uploaded without one.",
+    "Satıcının fakturası — AI oxuyur": "Seller invoice — the AI is reading",
+    "Faktura oxunmadı": "The invoice could not be read",
+    "Trade-ə qayıt və yenidən yüklə": "Back to the Trade to upload again",
+    "AI fakturanı oxuyur…": "The AI is reading the invoice…",
+    "Məhsulları, ölçüləri, miqdarı, qiyməti, məbləği və HS kodunu bizim formaya salır. Adətən 20–60 saniyə çəkir; hazır olanda yoxlama səhifəsi özü açılacaq.": "It puts the products, sizes, quantity, price, amount and HS code into our form. Usually 20–60 seconds; the review page opens by itself when ready.",
+    "Heç nə yadda saxlanmayıb: nəticəni yoxlayıb təsdiq edəndən sonra faktura yaranacaq.": "Nothing is saved yet: the invoice is made once you check and confirm the result.",
+    "AI oxudu": "read by the AI",
+    "Faktura PDF-dən AI ilə oxundu. Hər sətri sənədlə tutuşdurun: ölçülər təsvirə yazılıb, rəqəmlər bizim formatdadır; Quantity × Unit Price = Total hər sətirdə yoxlanılır.": "The invoice was read from the PDF by the AI. Compare each line with the document: sizes are in the description, numbers are in our format; Quantity × Unit Price = Total is checked on every line.",
+    "AI-ın qeydi": "AI note",
+    "Satıcının fakturasını import et (Excel və ya PDF)": "Import the seller invoice (Excel or PDF)",
+    "Satıcının öz faylını olduğu kimi yükləyin — şablon tələb olunmur. Excel-də sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır; PDF-i və ya fakturanın şəklini AI oxuyub bizim formaya salır (ölçülər təsvirə yazılır). Hər iki halda təsdiqdən əvvəl sizə göstərilir.": "Upload the seller's own file as it is — no template needed. In Excel the system finds the columns it needs (description, quantity, unit, price, amount, HS code, number); a PDF or a photo of the invoice is read by the AI into our form (sizes go into the description). Either way you see it before confirming.",
+    "Excel və ya PDF faylını seçin (.xlsx, .pdf)": "Choose an Excel or PDF file (.xlsx, .pdf)",
+    "Fayl Claude üçün çox böyükdür.": "The file is too large for Claude.",
+    "Claude bu faylı emal etməkdən imtina etdi.": "Claude declined to process this file.",
+    "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "The invoice did not fit in one answer — upload it in parts (by pages)."
 }

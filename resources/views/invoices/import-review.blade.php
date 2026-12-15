@@ -8,7 +8,7 @@
 @endphp
 <x-layouts.app :title="__('Faktura importu — yoxlama')" wide>
     <x-page-header :title="__('Satıcının fakturası — yoxlayın və təsdiq edin')" :back="route('deals.show', $deal)"
-                   :subtitle="$import['name'].' · '.($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Trade '.$deal->code"/>
+                   :subtitle="$import['name'].' · '.(! empty($analysis['ai']) ? __('AI oxudu').(! empty($analysis['seller']) ? ' · '.$analysis['seller'] : '') : '').($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Trade '.$deal->code"/>
 
     <form method="POST" action="{{ route('invoices.import.confirm', [$deal, $token]) }}" class="space-y-6" x-data="{
             raw: @js($analysis['raw']),
@@ -84,7 +84,14 @@
                     @endif
                 </div>
             @endif
-            @if(! $analysis['header_row'])
+            @if(! empty($analysis['ai']))
+                <div class="mx-5 mb-5 rounded-xl border border-brand/30 bg-brand-soft/40 px-4 py-3 text-sm flex gap-2" role="status">
+                    <x-icon name="sparkles" class="size-4 text-brand shrink-0 mt-0.5"/>
+                    <div>{{ __('Faktura PDF-dən AI ilə oxundu. Hər sətri sənədlə tutuşdurun: ölçülər təsvirə yazılıb, rəqəmlər bizim formatdadır; Quantity × Unit Price = Total hər sətirdə yoxlanılır.') }}
+                        @if(! empty($analysis['notes']))<div class="mt-1 font-medium text-saffron">{{ __('AI-ın qeydi') }}: {{ $analysis['notes'] }}</div>@endif
+                    </div>
+                </div>
+            @elseif(! $analysis['header_row'])
                 <p class="mx-5 mb-5 text-sm text-muted">{{ __('Başlıq sətri tanınmadı — faylın bütün sətirləri göstərilir; yuxarıda hər sahə üçün sütunu seçin.') }}</p>
             @endif
         </section>
@@ -97,7 +104,7 @@
                     @unless($analysis['number'])<p class="text-[11px] text-saffron mt-1">{{ __('Faylda nömrə tapılmadı — yazın (və ya cədvəldə «Proforma №» sütununu doldurun).') }}</p>@endunless
                 </x-field>
                 <x-field :label="__('Faktura tarixi')" name="invoice_date" required>
-                    <input type="date" name="invoice_date" value="{{ old('invoice_date', $import['invoice_date']) }}" max="{{ today()->toDateString() }}" class="input" required>
+                    <input type="date" name="invoice_date" value="{{ old('invoice_date', $analysis['invoice_date'] ?? $import['invoice_date']) }}" max="{{ today()->toDateString() }}" class="input" required>
                 </x-field>
                 <x-field :label="__('Valyuta')" name="currency">
                     <select name="currency" class="input">@foreach($currencies as $c)<option value="{{ $c }}" @selected(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR') === $c)>{{ $c }}</option>@endforeach</select>

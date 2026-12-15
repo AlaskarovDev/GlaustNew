@@ -3575,5 +3575,6 @@
     "Tamamlanan sifarişlər": "Completed orders",
     "Açıq sifariş yoxdur": "No open orders",
     "Bütün sifarişlər tamamlanıb. Onları görmək üçün «Tamamlanan sifarişlər» düyməsini basın.": "All orders are completed. Press «Completed orders» to see them.",
-    "Satıcı · biz · alıcı baş hərfləri": "Initials: seller · us · buyer"
+    "Satıcı · biz · alıcı baş hərfləri": "Initials: seller · us · buyer",
+    "Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.": "For the seller's invoice, first choose the seller in the order («Məhsulu satan tərəf»)."
 }

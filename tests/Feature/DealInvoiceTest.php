@@ -299,12 +299,20 @@ class DealInvoiceTest extends TestCase
         $this->assertSame('321519', $this->inTenant($admin, fn () => Invoice::where('number', 'INV-502')->firstOrFail()->items()->first()->hs_code), 'the total follows from quantity × price');
     }
 
-    public function test_import_requires_the_sellers_contract(): void
+    public function test_import_needs_the_seller_but_not_a_contract(): void
     {
+        Storage::fake('local');
         [$admin, $d] = $this->world();
         $deal = $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => 'TD-2', 'title' => 'Boş', 'deal_date' => today(), 'currency' => 'EUR', 'status' => 'draft']));
         $this->actingAs($admin)->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => today()->toDateString()])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'alış müqaviləsinə'));
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'satıcını'));
+        $this->post(route('invoices.manual', $deal), ['amount' => '100', 'invoice_date' => today()->toDateString(), 'currency' => 'EUR'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'satıcını'));
+
+        // a seller without a purchase contract: the invoice is taken, with no contract
+        $this->inTenant($admin, fn () => $deal->update(['supplier_id' => $d['seller']->id]));
+        $res = $this->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => today()->toDateString()]);
+        $res->assertSessionMissing('error')->assertRedirectContains('/import/');
     }
 
     /** The seller's invoice as a PDF: Claude reads it into our columns (sizes into the description, European numbers made plain), then the usual review. */

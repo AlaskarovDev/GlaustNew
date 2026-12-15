@@ -51,8 +51,9 @@ class InvoiceController extends Controller
             'invoice_date' => ['required', 'date', 'before_or_equal:today'],
         ], [], ['file' => __('Faktura faylı'), 'invoice_date' => __('Faktura tarixi')]);
 
-        if (! $deal->purchase_contract_id || ! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə sifarişdə «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
+        // The seller is needed (the invoice is theirs); the purchase contract is optional.
+        if (! $deal->supplier_id) {
+            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.'));
         }
 
         $file = $request->file('file');
@@ -216,8 +217,9 @@ class InvoiceController extends Controller
     public function manual(Request $request, Deal $deal, \App\Support\Invoices\ManualInvoice $manual): RedirectResponse
     {
         $this->authorize('projects.create');
-        if (! $deal->purchase_contract_id || ! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə sifarişdə «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
+        // The seller is needed (the invoice is theirs); the purchase contract is optional.
+        if (! $deal->supplier_id) {
+            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.'));
         }
         $request->merge(['amount' => parse_number($request->input('amount'))]);
         $data = $request->validate([

@@ -3571,5 +3571,8 @@
     "Fayl Claude üçün çox böyükdür.": "The file is too large for Claude.",
     "Claude bu faylı emal etməkdən imtina etdi.": "Claude declined to process this file.",
     "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "The invoice did not fit in one answer — upload it in parts (by pages).",
-    "Yaradan:": "Created by:"
+    "Yaradan:": "Created by:",
+    "Tamamlanan Trade-lər": "Completed Trades",
+    "Açıq Trade yoxdur": "No open Trades",
+    "Bütün Trade-lər tamamlanıb. Onları görmək üçün «Tamamlanan Trade-lər» düyməsini basın.": "All Trades are completed. Press «Completed Trades» to see them."
 }

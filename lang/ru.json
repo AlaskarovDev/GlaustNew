@@ -3571,5 +3571,8 @@
     "Fayl Claude üçün çox böyükdür.": "Файл слишком большой для Claude.",
     "Claude bu faylı emal etməkdən imtina etdi.": "Claude отказался обрабатывать этот файл.",
     "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "Инвойс не поместился в один ответ — загрузите его частями (по страницам).",
-    "Yaradan:": "Создал:"
+    "Yaradan:": "Создал:",
+    "Tamamlanan Trade-lər": "Завершённые Trade",
+    "Açıq Trade yoxdur": "Нет открытых Trade",
+    "Bütün Trade-lər tamamlanıb. Onları görmək üçün «Tamamlanan Trade-lər» düyməsini basın.": "Все Trade завершены. Чтобы их увидеть, нажмите «Завершённые Trade»."
 }

@@ -108,7 +108,13 @@ class DealInvoiceTest extends TestCase
         $this->get(route('deals.show', $deal))->assertOk()->assertSee('Məhsul qiyməti formalaşdırma mərhələsi')->assertDontSee('alis-imzali.pdf');
         $this->get(route('deals.show', [$deal, 'tab' => 'contracts']))->assertOk()->assertSee('alis-imzali.pdf')->assertSee('Alış müqaviləsi')->assertDontSee('Məhsul qiyməti formalaşdırma mərhələsi');
         $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()->assertSee('Oktyabr partiyası')
-            ->assertSee('Yaradan:')->assertSee($admin->name);
+            ->assertSee('Yaradan:')->assertSee($admin->name)->assertDontSee('Tamamlanan Trade-lər');
+        // a completed Trade is hidden until the button shows it
+        $this->inTenant($admin, fn () => $deal->update(['status' => 'completed']));
+        $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()
+            ->assertDontSee('Oktyabr partiyası')->assertSee('Tamamlanan Trade-lər (1)')->assertSee('Açıq Trade yoxdur');
+        $this->get(route('projects.show', [$d['project'], 'tab' => 'deals', 'done' => 1]))->assertOk()
+            ->assertSee('Oktyabr partiyası')->assertSee('aria-pressed="true"', false);
     }
 
     public function test_deal_contract_slots_follow_the_side_rules(): void

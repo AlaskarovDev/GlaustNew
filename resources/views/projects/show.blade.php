@@ -50,16 +50,30 @@
     </nav>
 
     @if($tab === 'deals')
+        @php
+            // Completed Trades are hidden until the button shows them.
+            $showDone = request()->boolean('done');
+            $doneCount = $deals->where('status', 'completed')->count();
+            $shown = $showDone ? $deals : $deals->where('status', '!=', 'completed')->values();
+        @endphp
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <p class="text-sm text-muted max-w-2xl">{{ __('Trade — məhsulun satıcıdan alınıb alıcıya satıldığı bir partiyadır: hər iki tərəflə müqavilələr, fakturalar, ödənişlər və logistika bir yerdə.') }}</p>
+            @if($doneCount > 0)
+                <a href="{{ route('projects.show', array_filter([$project, 'tab' => 'deals', 'done' => $showDone ? null : 1])) }}"
+                   @class(['btn', 'btn-primary' => $showDone, 'btn-secondary' => ! $showDone]) aria-pressed="{{ $showDone ? 'true' : 'false' }}">
+                    <x-icon name="{{ $showDone ? 'eye' : 'eye-off' }}" class="size-4"/> {{ __('Tamamlanan Trade-lər') }} ({{ $doneCount }})
+                </a>
+            @endif
         </div>
-        @if($deals->isEmpty())
+        @if($deals->isNotEmpty() && $shown->isEmpty())
+            <div class="card"><x-empty icon="package" :title="__('Açıq Trade yoxdur')" :text="__('Bütün Trade-lər tamamlanıb. Onları görmək üçün «Tamamlanan Trade-lər» düyməsini basın.')"/></div>
+        @elseif($deals->isEmpty())
             <div class="card"><x-empty icon="package" :title="__('Hələ Trade yoxdur')" :text="__('Yeni Trade yaradın: tərəflər və müqavilələr layihədən avtomatik gələcək, sonra satıcının fakturasını Excel-dən import edəcəksiniz.')">
                 @can('projects.create')<a href="{{ route('deals.create', $project) }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Trade yarat') }}</a>@endcan
             </x-empty></div>
         @else
             <div class="grid lg:grid-cols-2 gap-5 stagger">
-                @foreach($deals as $d)
+                @foreach($shown as $d)
                     <a href="{{ route('deals.show', $d) }}" id="deal-{{ $d->id }}" class="card card-hover p-5 group deal-card scroll-mt-24" style="--i:{{ $loop->index }}">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">

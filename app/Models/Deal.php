@@ -55,6 +55,19 @@ class Deal extends Model
         return $this->belongsTo(Contract::class, 'purchase_contract_id')->withTrashed();
     }
 
+    /** Whoever created the Trade (set on create from the signed-in user). */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Deal $deal) {
+            $deal->created_by ??= auth()->id();
+        });
+    }
+
     public function responsible(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responsible_id');

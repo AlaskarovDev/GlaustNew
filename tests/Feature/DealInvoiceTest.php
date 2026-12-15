@@ -102,11 +102,13 @@ class DealInvoiceTest extends TestCase
         $deal = $this->inTenant($admin, fn () => Deal::firstOrFail());
         $this->assertMatchesRegularExpression('/^TR-\d{4}-0001$/', $deal->code);
         $this->assertSame($d['seller']->id, $deal->supplier_id);
+        $this->assertSame($admin->id, $deal->created_by, 'the creator is recorded');
         $this->assertSame(1, $this->inTenant($admin, fn () => $d['purchase']->attachments()->count()), 'signed PDF kept on the contract');
         // Opens on the invoices tab; the contracts (and their signed PDFs) are one tab away.
         $this->get(route('deals.show', $deal))->assertOk()->assertSee('Məhsul qiyməti formalaşdırma mərhələsi')->assertDontSee('alis-imzali.pdf');
         $this->get(route('deals.show', [$deal, 'tab' => 'contracts']))->assertOk()->assertSee('alis-imzali.pdf')->assertSee('Alış müqaviləsi')->assertDontSee('Məhsul qiyməti formalaşdırma mərhələsi');
-        $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()->assertSee('Oktyabr partiyası');
+        $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()->assertSee('Oktyabr partiyası')
+            ->assertSee('Yaradan:')->assertSee($admin->name);
     }
 
     public function test_deal_contract_slots_follow_the_side_rules(): void

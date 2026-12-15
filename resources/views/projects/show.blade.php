@@ -79,6 +79,10 @@
                             <span class="text-muted">{{ $d->invoices_count }} faktura</span>
                             <span class="font-mono text-right">{!! $d->invoices->isEmpty() ? '—' : $d->invoices->groupBy('currency')->map(fn ($g, $c) => e(money($g->sum('total'), $c)))->implode('<br>') !!}</span>
                         </div>
+                        <div class="mt-3 flex items-center gap-2 text-xs text-muted">
+                            <x-avatar :user="$d->creator" size="xs"/>
+                            <span class="truncate">{{ __('Yaradan:') }} <span class="font-medium text-ink">{{ $d->creator?->name ?? '—' }}</span></span>
+                        </div>
                     </a>
                 @endforeach
             </div>

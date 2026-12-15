@@ -91,7 +91,7 @@ class ProjectController extends Controller
             ];
         }
 
-        $deals = $project->deals()->with(['counterparty:id,name', 'supplier:id,name', 'saleContract:id,number', 'purchaseContract:id,number'])
+        $deals = $project->deals()->with(['counterparty:id,name', 'supplier:id,name', 'saleContract:id,number', 'purchaseContract:id,number', 'creator:id,name,email'])
             ->withCount('invoices')->withSum('expenses', 'amount_azn')
             ->with(['invoices' => fn ($q) => $q->where('type', 'supplier')->select('id', 'deal_id', 'type', 'status', 'total', 'currency', 'commission_total')])->get();
 

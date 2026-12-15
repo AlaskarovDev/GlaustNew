@@ -3570,5 +3570,6 @@
     "Excel və ya PDF faylını seçin (.xlsx, .pdf)": "Choose an Excel or PDF file (.xlsx, .pdf)",
     "Fayl Claude üçün çox böyükdür.": "The file is too large for Claude.",
     "Claude bu faylı emal etməkdən imtina etdi.": "Claude declined to process this file.",
-    "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "The invoice did not fit in one answer — upload it in parts (by pages)."
+    "Faktura bir cavaba sığmadı — onu hissə-hissə (səhifələrlə) yükləyin.": "The invoice did not fit in one answer — upload it in parts (by pages).",
+    "Yaradan:": "Created by:"
 }

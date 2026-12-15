@@ -54,7 +54,8 @@ class Assistant
         }
         $content[] = ['type' => 'text', 'text' => $text !== '' ? $text : __('(Şəkil / fayl göndərildi)')];
         AssistantMessage::create(['conversation_id' => $conv->id, 'role' => 'user', 'content' => $content,
-            'meta' => ['page' => mb_substr((string) ($page['url'] ?? ''), 0, 300), 'title' => mb_substr((string) ($page['title'] ?? ''), 0, 190)]]);
+            'meta' => ['page' => mb_substr((string) ($page['url'] ?? ''), 0, 300), 'title' => mb_substr((string) ($page['title'] ?? ''), 0, 190)]
+                + (! empty($page['voice']) ? ['voice' => true] : [])]);
         if (! $conv->title) {
             $conv->update(['title' => Str::limit($text !== '' ? $text : __('Şəkil'), 80)]);
         }
@@ -126,6 +127,9 @@ class Assistant
                 } else {
                     $blocks[] = $b;
                 }
+            }
+            if ($m->role === 'user' && ! empty($m->meta['voice'])) {   // said aloud: the browser's speech recognition wrote it
+                array_unshift($blocks, ['type' => 'text', 'text' => self::VOICE_NOTE]);
             }
             $out[] = ['role' => $m->role, 'content' => array_values(array_filter($blocks))];
         }
@@ -237,6 +241,8 @@ class Assistant
                 ."# The user's menu (what they can open)\n".$menu],
         ];
     }
+
+    private const VOICE_NOTE = '[Voice message: the user said this aloud (usually in Azerbaijani) and speech recognition wrote it down. Words may be mis-heard, run together, or lack punctuation, and system terms may come out as similar-sounding words (e.g. «trayd» for Trade, «invoys» for invoice, «pekinq list» for Packing List). Work out what they meant from the sound and the context of the system; answer that. If it is really unclear, say what you understood and ask one short question.]';
 
     private const PERSONA = <<<'TXT'
 You are the built-in assistant of Glaust MS, a multi-company business management system for trading companies (Trades, seller invoices and price calculation, buyer documents, bank, expenses, CRM, contracts, warehouse, reports). Users ask how to do things, send screenshots of the screen they are on, paste text or attach files.

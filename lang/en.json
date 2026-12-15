@@ -3541,5 +3541,17 @@
     "Səhifədən çıxmadan: yadda saxlayanda dərhal seçiləcək.": "Without leaving the page: picked as soon as it is saved.",
     "CRM-ə əlavə edildi və seçildi": "added to the CRM and picked",
     "Şirkətin və ya şəxsin adı": "Company or person name",
-    "Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.": "Not in the list? Add it with «Quick add to the CRM» without leaving the form."
+    "Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.": "Not in the list? Add it with «Quick add to the CRM» without leaving the form.",
+    "Bu brauzer səsi tanımır — Google Chrome və ya Microsoft Edge ilə açın.": "This browser cannot recognise speech — open it in Google Chrome or Microsoft Edge.",
+    "Mikrofona icazə verilmədi: ünvan sətrindəki 🔒 işarəsinə basıb mikrofona icazə verin.": "Microphone access was not allowed: click 🔒 in the address bar and allow the microphone.",
+    "Mikrofon tapılmadı — qoşulduğunu yoxlayın.": "No microphone found — check that it is connected.",
+    "Səsi tanımaq üçün internet lazımdır — bağlantını yoxlayın.": "Speech recognition needs the internet — check the connection.",
+    "Bu brauzer seçilmiş dildə səsi tanımır — Chrome-da yoxlayın.": "This browser cannot recognise the chosen language — try Chrome.",
+    "səsli": "voice",
+    "Dinləyirəm — danışın": "Listening — speak",
+    "Aydın və normal sürətlə danışın. Bitirəndə ■ basın, mətni yoxlayıb göndərin.": "Speak clearly at a normal pace. When done, press ■, check the text and send.",
+    "Danışıq dili": "Speech language",
+    "Dayandır": "Stop",
+    "Səsli mesaj (Azərbaycanca)": "Voice message (Azerbaijani)",
+    "Səsli mesaj": "Voice message"
 }

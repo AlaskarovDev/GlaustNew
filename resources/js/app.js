@@ -767,6 +767,49 @@ Alpine.data('assistant', (cfg) => ({
     open: false, wide: false, loading: false, busy: false, ready: cfg.ready,
     conv: Number(localStorage.getItem('glaust-assistant-conv')) || null,
     messages: [], list: [], showList: false, text: '', files: [], error: '', over: false,
+    // voice: the browser's speech recognition (Chrome, Edge) writes what is said into the box; checked, then sent
+    listening: false, voice: false, rec: null, started: 0, tick: 0, ticker: null,
+    voiceLang: localStorage.getItem('glaust-voice-lang') || 'az-AZ',
+    saveLang() { localStorage.setItem('glaust-voice-lang', this.voiceLang); if (this.listening) { this.stopVoice(); this.$nextTick(() => this.startVoice()); } },
+    clock() { const s = Math.floor(this.tick / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    toggleVoice() { this.listening ? this.stopVoice() : this.startVoice(); },
+    startVoice() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { this.error = cfg.labels.noVoice; return; }
+        this.error = '';
+        const r = new SR();
+        r.lang = this.voiceLang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+        const base = this.text.trim() ? this.text.trim() + ' ' : '';
+        let said = '';
+        r.onresult = (e) => {
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                const t = e.results[i][0].transcript;
+                if (e.results[i].isFinal) said += t.trim() + ' '; else interim += t;
+            }
+            this.text = (base + said + interim).replace(/\s+/g, ' ').trimStart();
+            this.voice = true;
+        };
+        r.onerror = (e) => {
+            const msg = { 'not-allowed': cfg.labels.micDenied, 'service-not-allowed': cfg.labels.micDenied, 'audio-capture': cfg.labels.noMic,
+                network: cfg.labels.voiceNet, 'language-not-supported': cfg.labels.voiceLang }[e.error];
+            if (msg) { this.error = msg; this.stopVoice(); }
+        };
+        // Chrome ends a session after a pause: go on listening until the user stops (3 minutes at most)
+        r.onend = () => {
+            if (this.listening && Date.now() - this.started < 180000) { try { r.start(); } catch { this.stopVoice(); } } else if (this.listening) { this.stopVoice(); }
+        };
+        try { r.start(); } catch { this.error = cfg.labels.noVoice; return; }
+        this.rec = r; this.listening = true; this.started = Date.now(); this.tick = 0;
+        this.ticker = setInterval(() => { this.tick = Date.now() - this.started; }, 500);
+    },
+    stopVoice() {
+        this.listening = false;
+        clearInterval(this.ticker);
+        try { this.rec?.stop(); } catch { /* already stopped */ }
+        this.rec = null;
+        this.$nextTick(() => this.$refs.input?.focus());
+    },
     toggle() { this.open = !this.open; if (this.open) { this.load(); this.$nextTick(() => this.$refs.input?.focus()); } },
     async load() {
         if (!this.conv || this.messages.length) { this.scroll(); return; }
@@ -810,6 +853,7 @@ Alpine.data('assistant', (cfg) => ({
     key(e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } },
     scroll() { this.$nextTick(() => { const b = this.$refs.body; if (b) b.scrollTop = b.scrollHeight; }); },
     async send() {
+        if (this.listening) this.stopVoice();
         const text = this.text.trim();
         if (this.busy || (!text && !this.files.length)) return;
         const fd = new FormData();
@@ -817,10 +861,11 @@ Alpine.data('assistant', (cfg) => ({
         if (this.conv) fd.append('conversation', this.conv);
         fd.append('page', location.pathname + location.search);
         fd.append('title', document.title);
+        if (this.voice) fd.append('voice', '1');
         this.files.forEach((f) => fd.append('files[]', f));
         this.messages.push({ id: 'u' + Date.now(), role: 'user', html: text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>'),
-            files: this.files.map((f) => ({ name: f.name, kind: f.type.startsWith('image/') ? 'image' : 'document', preview: f.preview })) });
-        this.text = ''; this.files = []; this.error = ''; this.busy = true; this.scroll();
+            voice: this.voice, files: this.files.map((f) => ({ name: f.name, kind: f.type.startsWith('image/') ? 'image' : 'document', preview: f.preview })) });
+        this.text = ''; this.files = []; this.voice = false; this.error = ''; this.busy = true; this.scroll();
         try {
             const res = await fetch(cfg.base + '/send', { method: 'POST', body: fd, credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() } });

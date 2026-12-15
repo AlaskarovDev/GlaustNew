@@ -12,16 +12,24 @@
         return $w > 0 ? min(100, round(array_sum(array_intersect_key($part, $whole)) / $w * 100)) : 0;
     };
 @endphp
-<section class="mb-6" aria-labelledby="ob-title">
-    <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
-        <h2 id="ob-title" class="text-sm font-semibold text-ink-2 flex items-center gap-2"><x-icon name="transfer" class="size-4 text-muted"/> {{ __('Maliyyə öhdəlikləri') }}</h2>
+<section class="mb-6" aria-labelledby="ob-title" x-data="{ open: false }">
+    <div class="flex flex-wrap items-center justify-between gap-3" :class="open && 'mb-3'">
+        <h2 id="ob-title" class="text-sm font-semibold">
+            <button type="button" @click="open = !open" :aria-expanded="open" aria-controls="ob-body"
+                    class="group inline-flex items-center gap-2 h-9 pl-3 pr-2.5 rounded-xl border transition-colors"
+                    :class="open ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line bg-surface text-ink-2 hover:border-brand hover:text-brand-ink'">
+                <x-icon name="transfer" class="size-4"/> {{ __('Maliyyə öhdəlikləri') }}
+                <span class="text-xs font-normal text-muted" x-text="open ? @js(__('Bağla')) : @js(__('Göstər'))"></span>
+                <x-icon name="chevron-down" class="size-4 transition-transform" ::class="open && 'rotate-180'"/>
+            </button>
+        </h2>
         <div class="flex flex-wrap gap-2 text-sm">
             <span class="ob-pill is-out"><x-icon name="arrow-up-right" class="size-4"/> {{ __('Ödəməliyik:') }} <b class="font-mono">{!! $amounts($ob['payable'], '0') !!}</b></span>
             <span class="ob-pill is-in"><x-icon name="arrow-down-left" class="size-4"/> {{ __('Bizə ödəniləcək:') }} <b class="font-mono">{!! $amounts($ob['receivable'], '0') !!}</b></span>
         </div>
     </div>
 
-    <div class="grid md:grid-cols-3 gap-4">
+    <div id="ob-body" class="grid md:grid-cols-3 gap-4" x-show="open" x-collapse x-cloak>
         {{-- Buyer --}}
         <article class="card p-4 space-y-3">
             <header class="flex items-start justify-between gap-2">

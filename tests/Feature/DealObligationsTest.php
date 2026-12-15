@@ -52,7 +52,7 @@ class DealObligationsTest extends TestCase
         $this->assertSame(['EUR' => 102122.0], $o['payable']);
         $this->assertSame(['RUB' => 14800178.0], $o['receivable']);
 
-        $this->get(route('deals.show', $deal))->assertOk()->assertSee('Maliyyə öhdəlikləri')
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('Maliyyə öhdəlikləri')->assertSee('x-data="{ open: false }"', false)   // closed until asked
             ->assertSee(money(102122, 'EUR'))->assertSee(money(14800178, 'RUB'))->assertSee('dəyərində məhsul göndərməliyik');
         $this->get(route('deals.show', [$deal, 'tab' => 'income']))->assertOk()->assertSee('Satıcıya ödənişlər')->assertSee(money(100000, 'EUR'));
 

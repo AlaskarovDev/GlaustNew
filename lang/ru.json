@@ -3541,5 +3541,17 @@
     "Səhifədən çıxmadan: yadda saxlayanda dərhal seçiləcək.": "Не покидая страницу: после сохранения сразу будет выбран.",
     "CRM-ə əlavə edildi və seçildi": "добавлен в CRM и выбран",
     "Şirkətin və ya şəxsin adı": "Название компании или имя",
-    "Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.": "Если нет в списке — добавьте через «Быстро добавить в CRM», не покидая форму."
+    "Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.": "Если нет в списке — добавьте через «Быстро добавить в CRM», не покидая форму.",
+    "Bu brauzer səsi tanımır — Google Chrome və ya Microsoft Edge ilə açın.": "Этот браузер не распознаёт речь — откройте в Google Chrome или Microsoft Edge.",
+    "Mikrofona icazə verilmədi: ünvan sətrindəki 🔒 işarəsinə basıb mikrofona icazə verin.": "Доступ к микрофону не разрешён: нажмите 🔒 в адресной строке и разрешите микрофон.",
+    "Mikrofon tapılmadı — qoşulduğunu yoxlayın.": "Микрофон не найден — проверьте подключение.",
+    "Səsi tanımaq üçün internet lazımdır — bağlantını yoxlayın.": "Для распознавания речи нужен интернет — проверьте подключение.",
+    "Bu brauzer seçilmiş dildə səsi tanımır — Chrome-da yoxlayın.": "Браузер не распознаёт речь на выбранном языке — попробуйте в Chrome.",
+    "səsli": "голосом",
+    "Dinləyirəm — danışın": "Слушаю — говорите",
+    "Aydın və normal sürətlə danışın. Bitirəndə ■ basın, mətni yoxlayıb göndərin.": "Говорите чётко и в обычном темпе. Закончив, нажмите ■, проверьте текст и отправьте.",
+    "Danışıq dili": "Язык речи",
+    "Dayandır": "Остановить",
+    "Səsli mesaj (Azərbaycanca)": "Голосовое сообщение (на азербайджанском)",
+    "Səsli mesaj": "Голосовое сообщение"
 }

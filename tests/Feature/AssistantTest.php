@@ -76,6 +76,9 @@ class AssistantTest extends TestCase
         $this->actingAs($other)->get(route('assistant.show', $conv))->assertNotFound();
         $this->assertSame(1, $this->inTenant($admin, fn () => AssistantConversation::count()));
 
+        // the microphone is allowed on our own pages (voice questions), the widget has the button
+        $this->get(route('dashboard'))->assertHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()')->assertSee('toggleVoice()', false);
+
         // deleting: only the owner; the ticket stays
         $this->actingAs($other)->delete(route('assistant.destroy', $conv))->assertNotFound();
         $this->delete(route('assistant.destroy-all'))->assertOk()->assertJson(['ok' => true]);   // the other user's (none) only

@@ -67,6 +67,7 @@ class AssistantController extends Controller
             'files' => ['nullable', 'array', 'max:5'],
             'files.*' => ['file', 'max:10240', 'extensions:'.self::EXT],
             'page' => ['nullable', 'string', 'max:500'],
+            'voice' => ['nullable', 'boolean'],
             'title' => ['nullable', 'string', 'max:300'],
         ], ['files.max' => __('Ən çox 5 fayl.'), 'files.*.max' => __('Hər fayl ən çox 10 MB.'), 'files.*.extensions' => __('Şəkil, PDF və ya mətn faylı göndərin.')]);
         if ($v->fails()) {
@@ -88,7 +89,7 @@ class AssistantController extends Controller
 
         try {
             @set_time_limit(180);
-            $out = $assistant->ask($conv, $user, $text, $files, ['url' => (string) $request->input('page'), 'title' => (string) $request->input('title')]);
+            $out = $assistant->ask($conv, $user, $text, $files, ['url' => (string) $request->input('page'), 'title' => (string) $request->input('title'), 'voice' => $request->boolean('voice')]);
         } catch (\RuntimeException $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage(), 'conversation' => $conv->id]);
         }
@@ -107,7 +108,7 @@ class AssistantController extends Controller
     {
         $text = $m->text();
 
-        return ['id' => $m->id, 'role' => $m->role, 'files' => $m->files(), 'ticket' => $m->meta['ticket'] ?? null,
+        return ['id' => $m->id, 'role' => $m->role, 'files' => $m->files(), 'ticket' => $m->meta['ticket'] ?? null, 'voice' => (bool) ($m->meta['voice'] ?? false),
             'html' => $m->role === 'assistant' ? (string) Str::markdown($text, ['html_input' => 'escape', 'allow_unsafe_links' => false]) : nl2br(e($text))];
     }
 }

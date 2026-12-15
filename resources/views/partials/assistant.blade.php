@@ -1,7 +1,12 @@
 {{-- The AI assistant: a button at the bottom-right of every page, a chat that takes text, pasted screenshots and files. --}}
 @php
     $assistantCfg = ['base' => url('assistant'), 'ready' => \App\Support\Ai\Assistant::configured(),
-        'labels' => ['error' => __('Cavab alınmadı — yenidən cəhd edin.'), 'ticket' => __('Müraciət #:n developerə göndərildi.'),
+        'labels' => ['error' => __('Cavab alınmadı — yenidən cəhd edin.'),
+            'noVoice' => __('Bu brauzer səsi tanımır — Google Chrome və ya Microsoft Edge ilə açın.'),
+            'micDenied' => __('Mikrofona icazə verilmədi: ünvan sətrindəki 🔒 işarəsinə basıb mikrofona icazə verin.'),
+            'noMic' => __('Mikrofon tapılmadı — qoşulduğunu yoxlayın.'),
+            'voiceNet' => __('Səsi tanımaq üçün internet lazımdır — bağlantını yoxlayın.'),
+            'voiceLang' => __('Bu brauzer seçilmiş dildə səsi tanımır — Chrome-da yoxlayın.'), 'ticket' => __('Müraciət #:n developerə göndərildi.'),
             'forget' => __('Bu söhbət silinsin? Geri qaytarmaq olmayacaq.'), 'forgetAll' => __('Bütün söhbətləriniz silinsin? Geri qaytarmaq olmayacaq.'),
             'deleted' => __('Söhbət silindi.')]];
 @endphp
@@ -77,6 +82,7 @@
                                 </template>
                             </div>
                         </template>
+                        <div x-show="m.voice" class="mb-0.5 inline-flex items-center gap-1 text-[10px] opacity-80"><x-icon name="mic" class="size-3"/>{{ __('səsli') }}</div>
                         <div class="assistant-md break-words" x-html="m.html"></div>
                         <div x-show="m.ticket" class="mt-1.5 text-[11px] font-medium text-success">✓ {{ __('Müraciət developerə göndərildi') }} <span x-text="'#' + m.ticket"></span></div>
                     </div>
@@ -89,6 +95,16 @@
         </div>
 
         <footer class="border-t border-line p-2 shrink-0">
+            <div x-show="listening" x-cloak class="mb-2 flex items-center gap-2 rounded-xl bg-danger-soft/50 px-3 py-2">
+                <span class="assistant-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <div class="min-w-0 flex-1 leading-tight">
+                    <div class="text-xs font-semibold text-danger">{{ __('Dinləyirəm — danışın') }} <span class="font-mono font-normal" x-text="clock()"></span></div>
+                    <div class="text-[10px] text-muted">{{ __('Aydın və normal sürətlə danışın. Bitirəndə ■ basın, mətni yoxlayıb göndərin.') }}</div>
+                </div>
+                <select x-model="voiceLang" @change="saveLang()" class="input !h-7 !w-auto !py-0 !pl-2 !pr-7 text-xs" aria-label="{{ __('Danışıq dili') }}">
+                    <option value="az-AZ">AZ</option><option value="ru-RU">RU</option><option value="en-US">EN</option><option value="tr-TR">TR</option>
+                </select>
+            </div>
             <div x-show="files.length" class="flex flex-wrap gap-1.5 px-1 pb-2">
                 <template x-for="(f, i) in files" :key="i">
                     <span class="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px]">
@@ -106,6 +122,11 @@
                 <textarea x-ref="input" x-model="text" @keydown="key($event)" @paste="paste($event)" rows="1" maxlength="8000"
                           class="input !min-h-9 max-h-32 resize-none text-sm py-2" placeholder="{{ __('Sualınızı yazın və ya ekran şəklini yapışdırın…') }}"
                           x-effect="text; $el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 128) + 'px'" aria-label="{{ __('Sual') }}"></textarea>
+                <button type="button" class="btn btn-icon !size-9 shrink-0 transition-colors" @click="toggleVoice()"
+                        :class="listening ? 'bg-danger text-white hover:bg-danger assistant-mic-on' : 'btn-ghost'"
+                        :title="listening ? @js(__('Dayandır')) : @js(__('Səsli mesaj (Azərbaycanca)'))" :aria-label="listening ? @js(__('Dayandır')) : @js(__('Səsli mesaj'))" :aria-pressed="listening">
+                    <x-icon name="mic" class="size-4" x-show="!listening"/><x-icon name="square" class="size-3.5" x-show="listening"/>
+                </button>
                 <button type="button" class="btn btn-primary btn-icon !size-9 shrink-0" @click="send()" :disabled="busy || (!text.trim() && !files.length)" aria-label="{{ __('Göndər') }}"><x-icon name="send" class="size-4"/></button>
             </div>
         </footer>

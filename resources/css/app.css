@@ -168,13 +168,22 @@
     @keyframes assistant-ring { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.7); opacity: 0; } }
     @keyframes assistant-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
     @keyframes assistant-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 15% { transform: scale(1.18) rotate(18deg); } 30% { transform: scale(.95) rotate(-6deg); } 45% { transform: scale(1) rotate(0); } }
+    /* the assistant listening: a red pulse on the microphone and a little sound wave */
+    .assistant-mic-on { animation: assistant-mic 1.4s ease-out infinite; }
+    @keyframes assistant-mic { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-danger) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+    .assistant-wave { display: inline-flex; align-items: center; gap: 2px; height: 18px; }
+    .assistant-wave i { width: 3px; height: 100%; border-radius: 2px; background: var(--color-danger); animation: assistant-wave 0.9s ease-in-out infinite; }
+    .assistant-wave i:nth-child(2) { animation-delay: .15s; } .assistant-wave i:nth-child(3) { animation-delay: .3s; }
+    .assistant-wave i:nth-child(4) { animation-delay: .45s; } .assistant-wave i:nth-child(5) { animation-delay: .6s; }
+    @keyframes assistant-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
     /* a new letter slides in, its envelope gives a little shake */
     .mail-pop { animation: mail-pop-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
     .mail-pop-icon { animation: mail-pop-shake 1.6s ease-in-out .5s 2; }
     @keyframes mail-pop-in { from { opacity: 0; transform: translateX(2rem) scale(.96); } to { opacity: 1; transform: none; } }
     @keyframes mail-pop-shake { 0%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: rotate(0); } }
     @media (prefers-reduced-motion: reduce) {
-        .mail-pop, .mail-pop-icon,
+        .mail-pop, .mail-pop-icon, .assistant-mic-on, .assistant-wave i,
         .assistant-fab-orb, .assistant-fab-orb::before, .assistant-fab-ring, .assistant-fab-icon { animation: none; }
     }
 

@@ -56,7 +56,7 @@
                     <x-input name="number" :label="__('Nömrə')" :value="$contract->number" required wrapper="sm:col-span-2" class="font-mono" :hint="__('Avtomatik verilir, dəyişə bilərsiniz.')"/>
                     <x-input name="contract_date" type="date" :label="__('Müqavilə tarixi')" :value="$contract->contract_date" required wrapper="sm:col-span-2" x-model="date"/>
                     <x-select name="status" :label="__('Status')" :options="status_options('contract')" :value="$contract->status" required wrapper="sm:col-span-2"/>
-                    <x-input name="subject" :label="__('Mövzu')" :value="$contract->subject" required wrapper="sm:col-span-6" :placeholder="__('Məs: Avadanlığın Trade-i və quraşdırılması')"/>
+                    <x-input name="subject" :label="__('Mövzu')" :value="$contract->subject" required wrapper="sm:col-span-6" :placeholder="__('Məs: Avadanlığın sifarişi və quraşdırılması')"/>
                     <x-input name="amount" :label="__('Məbləğ')" :value="$contract->amount" required wrapper="sm:col-span-3" inputmode="decimal" class="font-mono text-right" x-model="amount"/>
                     <x-select name="currency" :label="__('Valyuta')" :options="array_combine(config('glaust.currencies'), config('glaust.currencies'))" :value="$contract->currency" required wrapper="sm:col-span-3" x-model="currency"/>
                 </div>

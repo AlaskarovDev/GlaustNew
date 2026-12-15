@@ -50,7 +50,7 @@ class ProfitController extends Controller
         }
         $v = fn (string $stage, string $key) => fn ($r) => isset($r[$stage][$key]) ? round($r[$stage][$key], 2) : null;
         $cols = [
-            Column::make('Trade', fn ($r) => $r['deal']->code),
+            Column::make('Sifariş', fn ($r) => $r['deal']->code),
             Column::make(__('Satıcı fakturası'), fn ($r) => $r['invoice']->number),
             Column::make('D · '.__('Satıcıya (valyuta)'), fn ($r) => $r['D'], 'money', total: true),
             Column::make(__('Proforma'), fn ($r) => $r['sale']?->number),

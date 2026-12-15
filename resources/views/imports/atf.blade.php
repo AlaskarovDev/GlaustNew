@@ -1,6 +1,6 @@
-<x-layouts.app :title="__('Toplu Trade importu')">
-    <x-page-header :title="__('Toplu Trade importu — ATF cədvəli')" icon="layers" :back="route('imports.index')"
-                   :subtitle="__('Hər sətir bir Trade-dir: faktura, mədaxil, rubl satışı, avro alışı, satıcıya ödəniş və logistika — sanki əl ilə başdan sona işlənib')"/>
+<x-layouts.app :title="__('Toplu sifariş importu')">
+    <x-page-header :title="__('Toplu sifariş importu — ATF cədvəli')" icon="layers" :back="route('imports.index')"
+                   :subtitle="__('Hər sətir bir sifarişdir: faktura, mədaxil, rubl satışı, avro alışı, satıcıya ödəniş və logistika — sanki əl ilə başdan sona işlənib')"/>
 
     @php
         $partyOpts = fn ($types) => $parties->filter(fn ($c) => in_array($c->type, $types, true))->mapWithKeys(fn ($c) => [$c->id => $c->name])->all();
@@ -64,7 +64,7 @@
         <aside class="card p-5 space-y-3 text-sm">
             <h3 class="font-semibold">{{ __('Hər sətir üçün nə edilir') }}</h3>
             <ol class="space-y-2 list-decimal pl-4 text-ink-2">
-                <li>{{ __('Trade yaradılır (satıcı, alıcı, müqavilələr).') }}</li>
+                <li>{{ __('Sifariş yaradılır (satıcı, alıcı, müqavilələr).') }}</li>
                 <li>{{ __('Satıcı fakturası (D) fakturasız məbləğ kimi; alıcıya yekun məbləğ (H), logistika proqnozu (I), proqnoz kursları (N, O).') }}</li>
                 <li>{{ __('Alıcıdan mədaxil (H) — daxilolma tarixinə (T), CBAR ilə.') }}</li>
                 <li>{{ __('Rubl satışı (AO, AG) və avro alışı (AP, AF) — əməliyyat tarixinə (X).') }}</li>

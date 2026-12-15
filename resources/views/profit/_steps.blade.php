@@ -21,7 +21,7 @@
         $line('BN', __('Akt tarixinə gəlir'), 'BM − BL', money($a['BN'])),
         $line('BO', __('Logistika, akt tarixinə'), collect($a['amounts'])->map(fn ($v, $c) => money($v, $c))->implode(' + ').' → AZN', money($a['BO'])),
         $line('BP', __('Akt tarixinə mənfəət'), 'BN − BO', $signed($a['BP']), true, $a['BP'] >= 0 ? 'success' : 'danger'),
-    ] : null, 'empty' => __('Logistika aktı daxil ediləndə hesablanır (Trade → Logistika).')];
+    ] : null, 'empty' => __('Logistika aktı daxil ediləndə hesablanır (Sifariş → Logistika).')];
     $steps[] = ['n' => 3, 'title' => __('Kurs fərqləri və xalis mənfəət'), 'sub' => $s ? __('Satıcıya ödəniş (əməliyyat) tarixi').' · '.azdate($s['date']).($s['estimated'] ? ' · '.__('təxmini') : '') : null, 'lines' => $s ? array_values(array_filter([
         $line('Y / Z', __('CBAR kursları ödəniş tarixinə'), $cur.' '.rate_fmt($s['Y']).' · '.$sc.' '.rate_fmt($s['Z']), ''),
         $line('AB', __('Alış, ödəniş tarixinə'), 'D × Y', money($s['AB'])),
@@ -33,13 +33,13 @@
         $line('AJ', __('Köçürmə komissiyası (satıcıya)'), __('komissiya × CBAR'), '−'.money($s['AJ'])),
         $line('BB', __('Logistika köçürmə komissiyası'), __('bankın tutduğu, AZN'), '−'.money($s['BB'])),
         $line('BT', __('Xalis mənfəət (CBAR ilə)'), isset($s['BQ']) ? 'BP + BQ + BR − BS − AJ − BB' : 'AC − AB − BC − AJ − BB', $signed($s['BT']), true, $s['BT'] >= 0 ? 'success' : 'danger'),
-    ])) : null, 'empty' => __('Satıcıya ödəniş ediləndə hesablanır (Trade → Mədaxillər).')];
+    ])) : null, 'empty' => __('Satıcıya ödəniş ediləndə hesablanır (Sifariş → Mədaxillər).')];
     $steps[] = ['n' => 4, 'title' => __('Bank kursları və yekun'), 'sub' => $b ? __('Bankın tətbiq etdiyi kurslarla CBAR arasındakı fərq') : null, 'lines' => $b ? [
         $line('AL', __('Alıcıdan daxilolma: bank ↔ CBAR'), __('mədaxillərin kurs fərqi'), $signed($b['incoming']), false, $b['incoming'] < 0 ? 'danger' : null),
         $line('AM', __('Satıcıya ödəniş: bank ↔ CBAR'), __('ödənişin kurs fərqi'), $signed($b['supplier']), false, $b['supplier'] < 0 ? 'danger' : null),
         $line('', __('Logistika ödənişi: bank ↔ CBAR'), __('ödənişin kurs fərqi'), $signed($b['logistics']), false, $b['logistics'] < 0 ? 'danger' : null),
-        $line('', __('Valyuta alış-satışı: bank ↔ CBAR'), __('bu Trade-ə bağlı mübadilələr'), $signed($b['exchange'] ?? 0), false, ($b['exchange'] ?? 0) < 0 ? 'danger' : null),
-        $line('', __('Trade-ə bağlı digər xərclər'), __('Xərclər bölməsindən'), $b['expenses'] > 0.004 ? '−'.money($b['expenses']) : money(0)),
+        $line('', __('Valyuta alış-satışı: bank ↔ CBAR'), __('bu sifarişə bağlı mübadilələr'), $signed($b['exchange'] ?? 0), false, ($b['exchange'] ?? 0) < 0 ? 'danger' : null),
+        $line('', __('Sifarişə bağlı digər xərclər'), __('Xərclər bölməsindən'), $b['expenses'] > 0.004 ? '−'.money($b['expenses']) : money(0)),
         $line('BE', __('Yekun mənfəət'), 'BT + ' . __('bank fərqləri') . ' − ' . __('xərclər'), $signed($b['final']), true, $b['final'] >= 0 ? 'success' : 'danger'),
     ] : null, 'empty' => __('Satıcıya ödənişdən sonra hesablanır.')];
 @endphp

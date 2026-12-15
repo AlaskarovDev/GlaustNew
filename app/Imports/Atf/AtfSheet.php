@@ -71,7 +71,7 @@ class AtfSheet
     {
         $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('ATF');
-        $sheet->setCellValue('A1', __('TradeFlow — toplu Trade importu. 3-cü sətirdən etibarən ATF cədvəlinizin sətirlərini olduğu kimi yapışdırın. Yaşıl sütunlar oxunur, boz sütunlar sistemdə hesablanır (boş qala bilər).'));
+        $sheet->setCellValue('A1', __('TradeFlow — toplu sifariş importu. 3-cü sətirdən etibarən ATF cədvəlinizin sətirlərini olduğu kimi yapışdırın. Yaşıl sütunlar oxunur, boz sütunlar sistemdə hesablanır (boş qala bilər).'));
         $sheet->mergeCells('A1:T1');
         $sheet->getStyle('A1')->getFont()->setItalic(true)->setSize(10);
         foreach (self::HEADERS as $col => $title) {
@@ -141,7 +141,7 @@ class AtfSheet
             $rows[] = self::check($row);
         }
 
-        return ['rows' => $rows, 'errors' => $rows ? [] : [__('Cədvəldə Trade sətri tapılmadı.')]];
+        return ['rows' => $rows, 'errors' => $rows ? [] : [__('Cədvəldə sifariş sətri tapılmadı.')]];
     }
 
     private static function headerRow(Worksheet $sheet): ?int

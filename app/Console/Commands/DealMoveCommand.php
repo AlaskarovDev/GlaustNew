@@ -26,7 +26,7 @@ class DealMoveCommand extends Command
 {
     protected $signature = 'glaust:deal-move {company : id} {--deals= : seller invoice №s, comma separated} {--project= : the target project\'s name} {--dry}';
 
-    protected $description = 'Trade-ləri (bütün qeydləri ilə) başqa layihəyə köçürür; layihə yoxdursa yaradılır';
+    protected $description = 'Sifarişləri (bütün qeydləri ilə) başqa layihəyə köçürür; layihə yoxdursa yaradılır';
 
     public function handle(NumberGenerator $numbers): int
     {
@@ -44,7 +44,7 @@ class DealMoveCommand extends Command
             foreach ($nos as $no) {
                 $deal = Invoice::with('deal')->where('type', 'supplier')->where('number', $no)->first()?->deal;
                 if (! $deal) {
-                    $this->error("{$no}: Trade tapılmadı.");
+                    $this->error("{$no}: Sifariş tapılmadı.");
 
                     return self::FAILURE;
                 }

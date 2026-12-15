@@ -31,7 +31,7 @@ class MailAnalyzer
         'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'me.com', 'rambler.ru', 'gmx.de', 'gmx.net', 'web.de', 'qq.com', '163.com', 'proton.me', 'protonmail.com'];
 
     private const SYSTEM = <<<'TXT'
-You read a business letter that has just arrived in a user's mailbox inside TradeFlow, the system of an intermediary trading company: it buys goods from sellers (suppliers, often manufacturers), adds logistics and its commission, and sells them on to buyers. Each deal is a «Trade» with a code, a buyer, a seller, invoices and contracts, and it moves through steps on a board.
+You read a business letter that has just arrived in a user's mailbox inside TradeFlow, the system of an intermediary trading company: it buys goods from sellers (suppliers, often manufacturers), adds logistics and its commission, and sells them on to buyers. Each deal is a «Trade» (the interface calls it «sifariş» — write «sifariş» in Azerbaijani text) with a code, a buyer, a seller, invoices and contracts, and it moves through steps on a board.
 
 Your job: tell the user in a few lines what the letter is about and how it fits their work.
 - summary: 2–3 sentences, what the letter says and what the sender wants. Concrete: numbers, dates, amounts, documents named in it.

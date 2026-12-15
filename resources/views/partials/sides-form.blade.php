@@ -21,7 +21,7 @@
                                         :depends="$side['party']" :party-id="$side['contractValue']?->counterparty_id"
                                         :value="$side['contractValue']?->id" :display="$side['contractValue'] ? $side['contractValue']->number.' · '.$side['contractValue']->subject : null"
                                         :placeholder="__('Mövcud müqaviləni seçin')" :empty="__('Bu tərəflə müqavilə hələ yoxdur')"
-                                        hint="{{ __('İstəyə bağlı — müqavilə hələ yoxdursa boş saxlayın, sonra Trade-də seçə bilərsiniz. Siyahıda yalnız seçilmiş tərəfin :v1 müqavilələri görünür.', ['v1' => $side['kind'] === 'sale' ? __('satış') : __('alış')]) }}">
+                                        hint="{{ __('İstəyə bağlı — müqavilə hələ yoxdursa boş saxlayın, sonra sifarişdə seçə bilərsiniz. Siyahıda yalnız seçilmiş tərəfin :v1 müqavilələri görünür.', ['v1' => $side['kind'] === 'sale' ? __('satış') : __('alış')]) }}">
                                 @can('contracts.create')
                                     <x-slot:footer>
                                         <a href="{{ route('contracts.create') }}" target="_blank" class="flex items-center gap-2 px-3 h-9 rounded-lg text-sm font-medium text-brand-ink hover:bg-brand-soft">

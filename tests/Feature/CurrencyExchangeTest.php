@@ -34,14 +34,14 @@ class CurrencyExchangeTest extends TestCase
         $buy = fn (array $extra) => $this->post(route('bank.exchanges.store'), ['exchange_date' => $day, 'direction' => 'buy', 'currency' => 'EUR', 'counter_currency' => 'AZN',
             'amount' => '1000', 'bank_rate' => '2,10', 'from_account_id' => $azn->id, 'to_account_id' => $eur->id] + $extra);
 
-        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Trade (istəyə bağlı)');
+        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Sifariş (istəyə bağlı)');
         $this->get(route('ajax.lookup', ['deals', 'project_id' => $project->id]))->assertJsonPath('results.0.label', 'TR-1 · Partiya')->assertJsonPath('results.0.party_id', $project->id);
         $buy(['project_id' => $other->id, 'deal_id' => $deal->id])->assertSessionHasErrors('deal_id');
         $buy(['deal_id' => $deal->id])->assertSessionHasNoErrors();
         $x = $this->inTenant($admin, fn () => CurrencyExchange::firstOrFail());
         $this->assertSame([$project->id, $deal->id], [(int) $x->project_id, (int) $x->deal_id]);
         $buy([])->assertSessionHasNoErrors();   // still optional
-        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Trade TR-1');
+        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Sifariş TR-1');
         $this->assertSame(1, $this->inTenant($admin, fn () => \App\Models\Deal::find($deal->id)->currencyExchanges()->count()));
     }
 

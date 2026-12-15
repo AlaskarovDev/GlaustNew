@@ -9,13 +9,13 @@
                 <a href="{{ route('projects.edit', $project) }}" class="btn btn-secondary"><x-icon name="pencil" class="size-4"/> {{ __('Redaktə') }}</a>
             @endcan
             @can('projects.create')
-                <a href="{{ route('deals.create', $project) }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Yeni Trade') }}</a>
+                <a href="{{ route('deals.create', $project) }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Yeni sifariş') }}</a>
             @endcan
             @can('projects.delete')
                 @php $dealCount = $project->deals()->count(); $invCount = \App\Models\Invoice::where('project_id', $project->id)->count(); $xCount = \App\Models\CurrencyExchange::where('project_id', $project->id)->count(); @endphp
                 <x-danger-delete :action="route('projects.destroy', $project)" :code="$project->code" :title="__('Layihə :v1 silinsin?', ['v1' => $project->code])"
-                    :items="[__('Trade-lər (bütün fakturaları, ödənişləri və logistikası ilə)') => $dealCount, __('Satıcı fakturaları') => $invCount, __('Valyuta alış-satışı') => $xCount]"
-                    :note="__('Hər Trade-in bank hərəkətləri və valyuta alış-satışı geri qaytarılır. Tapşırıqlar arxivdə qalır.')"/>
+                    :items="[__('Sifarişlər (bütün fakturaları, ödənişləri və logistikası ilə)') => $dealCount, __('Satıcı fakturaları') => $invCount, __('Valyuta alış-satışı') => $xCount]"
+                    :note="__('Hər sifarişin bank hərəkətləri və valyuta alış-satışı geri qaytarılır. Tapşırıqlar arxivdə qalır.')"/>
             @endcan
         </x-slot:actions>
     </x-page-header>
@@ -31,7 +31,7 @@
         <div class="card p-4 bg-brand-soft/40 border-brand/30 min-w-0">
             <div class="text-xs text-muted">{{ __('Məsul şəxs') }}</div>
             <div class="flex items-center gap-2 mt-0.5">@if($project->manager)<x-avatar :user="$project->manager" size="sm"/><span class="font-semibold truncate">{{ $project->manager->name }}</span>@else<span class="font-semibold">—</span>@endif</div>
-            <div class="text-xs text-muted mt-1" title="{{ __('Komissiya (bugünkü CBAR ilə AZN) − Trade-lərə yazılan xərclər') }}">{{ __('Proqnoz mənfəət:') }} <span @class(['font-mono font-medium', 'text-success' => $profit > 0, 'text-danger' => $profit !== null && $profit < 0])>{{ $profit === null ? '—' : '≈ '.money($profit) }}</span></div>
+            <div class="text-xs text-muted mt-1" title="{{ __('Komissiya (bugünkü CBAR ilə AZN) − sifarişlərə yazılan xərclər') }}">{{ __('Proqnoz mənfəət:') }} <span @class(['font-mono font-medium', 'text-success' => $profit > 0, 'text-danger' => $profit !== null && $profit < 0])>{{ $profit === null ? '—' : '≈ '.money($profit) }}</span></div>
         </div>
         <div class="hidden md:grid place-items-center text-faint"><x-icon name="arrow-right" class="size-5"/></div>
         <div class="card p-4 min-w-0">
@@ -42,7 +42,7 @@
     </div>
 
     <nav class="flex gap-6 border-b border-line mb-6 overflow-x-auto" aria-label="{{ __('Layihə bölmələri') }}">
-        @foreach(['deals' => __('Trade-lər (').$deals->count().')', 'finance' => __('Maliyyə'), 'board' => __('Tapşırıqlar (').$stats['total'].')', 'files' => __('Fayllar və tarixçə')] as $key => $label)
+        @foreach(['deals' => __('Sifarişlər (').$deals->count().')', 'finance' => __('Maliyyə'), 'board' => __('Tapşırıqlar (').$stats['total'].')', 'files' => __('Fayllar və tarixçə')] as $key => $label)
             @if($key !== 'finance' || $finance)
                 <a href="{{ route('projects.show', [$project, 'tab' => $key]) }}" @class(['tab-link', 'is-active' => $tab === $key])>{{ $label }}</a>
             @endif
@@ -57,19 +57,19 @@
             $shown = $showDone ? $deals : $deals->where('status', '!=', 'completed')->values();
         @endphp
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <p class="text-sm text-muted max-w-2xl">{{ __('Trade — məhsulun satıcıdan alınıb alıcıya satıldığı bir partiyadır: hər iki tərəflə müqavilələr, fakturalar, ödənişlər və logistika bir yerdə.') }}</p>
+            <p class="text-sm text-muted max-w-2xl">{{ __('Sifariş — məhsulun satıcıdan alınıb alıcıya satıldığı bir partiyadır: hər iki tərəflə müqavilələr, fakturalar, ödənişlər və logistika bir yerdə.') }}</p>
             @if($doneCount > 0)
                 <a href="{{ route('projects.show', array_filter([$project, 'tab' => 'deals', 'done' => $showDone ? null : 1])) }}"
                    @class(['btn', 'btn-primary' => $showDone, 'btn-secondary' => ! $showDone]) aria-pressed="{{ $showDone ? 'true' : 'false' }}">
-                    <x-icon name="{{ $showDone ? 'eye' : 'eye-off' }}" class="size-4"/> {{ __('Tamamlanan Trade-lər') }} ({{ $doneCount }})
+                    <x-icon name="{{ $showDone ? 'eye' : 'eye-off' }}" class="size-4"/> {{ __('Tamamlanan sifarişlər') }} ({{ $doneCount }})
                 </a>
             @endif
         </div>
         @if($deals->isNotEmpty() && $shown->isEmpty())
-            <div class="card"><x-empty icon="package" :title="__('Açıq Trade yoxdur')" :text="__('Bütün Trade-lər tamamlanıb. Onları görmək üçün «Tamamlanan Trade-lər» düyməsini basın.')"/></div>
+            <div class="card"><x-empty icon="package" :title="__('Açıq sifariş yoxdur')" :text="__('Bütün sifarişlər tamamlanıb. Onları görmək üçün «Tamamlanan sifarişlər» düyməsini basın.')"/></div>
         @elseif($deals->isEmpty())
-            <div class="card"><x-empty icon="package" :title="__('Hələ Trade yoxdur')" :text="__('Yeni Trade yaradın: tərəflər və müqavilələr layihədən avtomatik gələcək, sonra satıcının fakturasını Excel-dən import edəcəksiniz.')">
-                @can('projects.create')<a href="{{ route('deals.create', $project) }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Trade yarat') }}</a>@endcan
+            <div class="card"><x-empty icon="package" :title="__('Hələ sifariş yoxdur')" :text="__('Yeni sifariş yaradın: tərəflər və müqavilələr layihədən avtomatik gələcək, sonra satıcının fakturasını Excel-dən import edəcəksiniz.')">
+                @can('projects.create')<a href="{{ route('deals.create', $project) }}" class="btn btn-primary"><x-icon name="plus" class="size-4"/> {{ __('Sifariş yarat') }}</a>@endcan
             </x-empty></div>
         @else
             <div class="grid lg:grid-cols-2 gap-5 stagger">

@@ -79,7 +79,7 @@ class BalanceReport
             $done = $rs->every(fn ($r) => ! $r['provisional'] && $r['BI'] !== null);   // every invoice has its act by the day
             $cur = $first['cur'];
             $saleCur = $first['saleCur'];
-            $tag = 'Trade '.$deal->code;
+            $tag = 'Sifariş '.$deal->code;
             $url = route('deals.show', $deal);
 
             // the seller — its invoices (once every act is in) against the payments, each with its day

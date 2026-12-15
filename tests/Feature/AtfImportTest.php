@@ -58,7 +58,7 @@ class AtfImportTest extends TestCase
             BankAccount::create(['name' => 'AZN', 'bank_name' => 'Turan', 'currency' => 'AZN', 'is_active' => true]),
         ]);
         $this->actingAs($admin);
-        $this->get(route('imports.atf.create'))->assertOk()->assertSee('Toplu Trade importu');
+        $this->get(route('imports.atf.create'))->assertOk()->assertSee('Toplu sifariş importu');
 
         // the template keeps the ATF sheet's columns (A…BT) and headers, so rows can be pasted over
         $this->get(route('imports.atf.create'))->assertSee(route('imports.atf.template'), false);
@@ -68,7 +68,7 @@ class AtfImportTest extends TestCase
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getSheetByName('ATF');
         $this->assertSame(['Номер инвойса Ellis', 'Цена инвойса AXIOS', 'ODENIS LOGISTIKA', 'AKT TARIX', 'XALIS MENFEET'],
             [$sheet->getCell('B2')->getValue(), $sheet->getCell('H2')->getValue(), $sheet->getCell('AX2')->getValue(), $sheet->getCell('BI2')->getValue(), $sheet->getCell('BT2')->getValue()]);
-        $this->assertSame(['rows' => [], 'errors' => ['Cədvəldə Trade sətri tapılmadı.']], \App\Imports\Atf\AtfSheet::parse($path));
+        $this->assertSame(['rows' => [], 'errors' => ['Cədvəldə sifariş sətri tapılmadı.']], \App\Imports\Atf\AtfSheet::parse($path));
 
         $file = $this->workbook([
             ['A' => 1, 'B' => '916161494', 'C' => '27.12.2024', 'D' => 73644.8, 'E' => '07.01.2025', 'F' => 'ATFAXI-1204', 'G' => '27.12.2024', 'H' => 9898036.68, 'I' => 9300,
@@ -126,9 +126,9 @@ class AtfImportTest extends TestCase
             $this->assertNull(LogisticsAct::where('deal_id', $late->id)->firstOrFail()->act_date);
             // the balance: no act yet — the buyer's money an advance received (64), the carrier's an advance paid (61)
             $bal = app(\App\Support\Reports\BalanceReport::class)->build('2026-07-31');
-            $this->assertContains('Trade '.$late->code.' · logistikaya avans', array_column($bal['assets']['61']['items'], 't'));
-            $this->assertContains('Trade '.$late->code.' · alıcıdan avans', array_column($bal['liabilities']['64']['items'], 't'));
-            $this->assertNotContains('Trade '.$late->code.' · logistikaya borc', array_column($bal['liabilities']['60']['items'], 't'));
+            $this->assertContains('Sifariş '.$late->code.' · logistikaya avans', array_column($bal['assets']['61']['items'], 't'));
+            $this->assertContains('Sifariş '.$late->code.' · alıcıdan avans', array_column($bal['liabilities']['64']['items'], 't'));
+            $this->assertNotContains('Sifariş '.$late->code.' · logistikaya borc', array_column($bal['liabilities']['60']['items'], 't'));
             // every figure opens into the operations it is made of — dated, adding up to it
             $opened = 0;
             foreach (['assets', 'liabilities'] as $side) {
@@ -142,7 +142,7 @@ class AtfImportTest extends TestCase
                 }
             }
             $this->assertGreaterThan(3, $opened);
-            $avans = collect($bal['assets']['61']['items'])->firstWhere('t', 'Trade '.$late->code.' · logistikaya avans');
+            $avans = collect($bal['assets']['61']['items'])->firstWhere('t', 'Sifariş '.$late->code.' · logistikaya avans');
             $this->assertStringContainsString('Logistikaya ödəniş', collect($avans['d'])->pluck('t')->implode(' | '));
             $this->assertStringContainsString('Akt hələ yoxdur', collect($avans['d'])->pluck('t')->implode(' | '));
             // no act, no sale in MZ — the logistics invoice's day does not stand in for the act
@@ -226,13 +226,13 @@ class AtfImportTest extends TestCase
             $this->post(route('bank.exchanges.store'), ['exchange_date' => $day, 'direction' => 'buy', 'currency' => 'EUR', 'counter_currency' => 'AZN',
                 'amount' => '1000', 'bank_rate' => '2', 'from_account_id' => $azn->id, 'to_account_id' => $eur->id, 'reference' => $ref])->assertSessionHasNoErrors();
         }
-        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Silinmiş Trade-lərdən qalan 1 valyuta əməliyyatı');
+        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Silinmiş sifarişlərdən qalan 1 valyuta əməliyyatı');
         $this->delete(route('bank.exchanges.orphans'))->assertSessionHas('success');
         $this->inTenant($admin, function () use ($eur) {
             $this->assertSame([''], CurrencyExchange::pluck('reference')->map(fn ($r) => (string) $r)->all(), 'only the import leftover goes');
             $this->assertSame(1000.0, BankAccount::find($eur->id)->balance());
         });
-        $this->get(route('bank.exchanges.index'))->assertDontSee('Silinmiş Trade-lərdən qalan');
+        $this->get(route('bank.exchanges.index'))->assertDontSee('Silinmiş sifarişlərdən qalan');
     }
 
     /** cbar.az unreachable: the sheet's own CBAR columns (L/M, U/V, Y/Z, BJ/BK) stand in for their days, nothing else. */
@@ -315,7 +315,7 @@ class AtfImportTest extends TestCase
         $this->inTenant($admin, function () use ($deal, $carrier) {
             $act = $deal->logisticsActs()->with('payments')->sole();
             $this->assertSame(['VAM25006712', '2025-03-03', $carrier->id, '854077.00'], [$act->act_number, $act->act_date->toDateString(), $act->counterparty_id, (string) $act->payments->sole()->amount]);
-            $this->assertSame(1, Invoice::where('number', '916162010')->count(), 'no second Trade');
+            $this->assertSame(1, Invoice::where('number', '916162010')->count(), 'no second sifariş');
         });
         // a second run leaves it be
         $this->postJson(route('imports.atf.row', [$token, 0]))->assertJsonPath('skipped', true);
@@ -380,9 +380,9 @@ class AtfImportTest extends TestCase
         $payload = base64_encode(gzencode(json_encode(['rows' => \App\Imports\Atf\AtfSheet::parse($this->workbook([$row('01/EXP'), $row('04/EXP')])->getRealPath())['rows']])));
         $args = ['company' => (string) $admin->company_id, 'payload' => $payload, '--like' => '01/EXP'];
         $this->artisan('glaust:atf-import', $args + ['--dry' => true])->expectsOutputToContain('01/EXP: artıq var')
-            ->expectsOutputToContain('04/EXP: Trade')->expectsOutputToContain('Yoxlama: heç nə yazılmadı.')->assertSuccessful();
+            ->expectsOutputToContain('04/EXP: Sifariş')->expectsOutputToContain('Yoxlama: heç nə yazılmadı.')->assertSuccessful();
         $this->assertSame(1, $this->inTenant($admin, fn () => Deal::count()), 'a dry run imports nothing');
-        $this->artisan('glaust:atf-import', $args)->expectsOutputToContain('04/EXP: Trade')->assertSuccessful();
+        $this->artisan('glaust:atf-import', $args)->expectsOutputToContain('04/EXP: Sifariş')->assertSuccessful();
         $this->artisan('glaust:atf-import', $args)->expectsOutputToContain('04/EXP: artıq var')->assertSuccessful();
         $this->artisan('glaust:atf-import', ['--like' => 'yoxdur'] + $args)->assertFailed();
 
@@ -413,7 +413,7 @@ class AtfImportTest extends TestCase
             $this->assertSame([$axios->id, $zenit->id, 'active'], [$p->counterparty_id, $p->supplier_id, $p->status]);
             $this->assertSame(2, Deal::where('project_id', $p->id)->count());
             foreach ([Invoice::class, BankTransaction::class, CurrencyExchange::class, Expense::class] as $model) {
-                $this->assertSame(0, $model::whereNotNull('deal_id')->where('project_id', '!=', $p->id)->count(), $model.' moved with its Trade');
+                $this->assertSame(0, $model::whereNotNull('deal_id')->where('project_id', '!=', $p->id)->count(), $model.' moved with its sifariş');
             }
             $this->assertSame($before, [BankAccount::find($eur->id)->balance(), BankAccount::find($azn->id)->balance()]);
             $this->assertSame(2, count(app(TradeReport::class)->rows(Deal::where('project_id', $p->id)->get())));

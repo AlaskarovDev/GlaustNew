@@ -26,7 +26,7 @@ class SupplierPaymentService
     public function pay(Deal $deal, array $d): SupplierPayment
     {
         if (! $deal->supplier_id) {
-            throw ValidationException::withMessages(['amount' => __('Əvvəlcə Trade-də satıcını seçin.')]);
+            throw ValidationException::withMessages(['amount' => __('Əvvəlcə sifarişdə satıcını seçin.')]);
         }
         $account = BankAccount::findOrFail($d['bank_account_id']);
         $cur = $d['currency'];
@@ -76,7 +76,7 @@ class SupplierPaymentService
         }
 
         return DB::transaction(function () use ($deal, $d, $account, $feeAccount, $cur, $amount, $cbar, $cbarAcc, $cross, $bankRate, $accCbar, $accBank, $diff, $rule, $fee, $feeAcc, $feeBankRate, $feeDiffAzn) {
-            $purpose = ($d['purpose'] ?? null) ?: 'Trade '.$deal->code.' üzrə satıcıya ödəniş: '.number_format($amount, 2, '.', ' ').' '.$cur;
+            $purpose = ($d['purpose'] ?? null) ?: 'Sifariş '.$deal->code.' üzrə satıcıya ödəniş: '.number_format($amount, 2, '.', ' ').' '.$cur;
             $tx = $this->ledger->record($account, [
                 'direction' => 'out', 'transaction_date' => $d['payment_date'], 'amount' => $accBank,
                 'counterparty_id' => $deal->supplier_id, 'contract_id' => $deal->purchase_contract_id, 'project_id' => $deal->project_id, 'deal_id' => $deal->id,

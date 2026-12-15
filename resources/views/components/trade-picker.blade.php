@@ -9,9 +9,9 @@
         has(id) { return this.sel.includes(String(id)); },
         toggle(id) { id = String(id); this.sel = this.has(id) ? this.sel.filter(x => x !== id) : [...this.sel, id]; },
         text() {
-            if (!this.sel.length) return {{ \Illuminate\Support\Js::from(__('Bütün Trade-lər')) }};
+            if (!this.sel.length) return {{ \Illuminate\Support\Js::from(__('Bütün sifarişlər')) }};
             if (this.sel.length === 1) { const x = this.items.find(i => String(i.id) === this.sel[0]); return x ? x.label : this.sel[0]; }
-            return this.sel.length + ' ' + {{ \Illuminate\Support\Js::from(__('Trade seçilib')) }};
+            return this.sel.length + ' ' + {{ \Illuminate\Support\Js::from(__('Sifariş seçilib')) }};
         },
      }" @click.outside="open = false" @keydown.escape.stop="open = false">
     <template x-for="id in sel" :key="id"><input type="hidden" name="{{ $name }}[]" :value="id"></template>
@@ -23,7 +23,7 @@
         </span>
     </button>
     <div x-show="open" x-cloak x-transition.opacity.duration.100ms class="absolute z-40 mt-1 left-0 w-[min(460px,92vw)] card shadow-xl p-2" role="listbox" aria-multiselectable="true">
-        <input x-ref="q" x-model="q" class="input mb-2" placeholder="{{ __('Trade axtar…') }}" aria-label="{{ __('Trade axtar') }}" @keydown.enter.prevent>
+        <input x-ref="q" x-model="q" class="input mb-2" placeholder="{{ __('Sifariş axtar…') }}" aria-label="{{ __('Sifariş axtar') }}" @keydown.enter.prevent>
         <div class="flex items-center justify-between gap-2 px-1 pb-1.5 text-xs">
             <button type="button" class="text-brand-ink hover:underline" @click="sel = [...new Set([...sel, ...shown().map(x => String(x.id))])]">{{ __('Görünənləri seç') }}</button>
             <span class="text-muted" x-text="sel.length ? sel.length + ' {{ __('seçilib') }}' : ''"></span>
@@ -36,7 +36,7 @@
                     <span x-text="x.label"></span>
                 </label>
             </template>
-            <p x-show="!shown().length" class="px-3 py-3 text-sm text-muted">{{ __('Trade tapılmadı.') }}</p>
+            <p x-show="!shown().length" class="px-3 py-3 text-sm text-muted">{{ __('Sifariş tapılmadı.') }}</p>
         </div>
         <div class="flex justify-end pt-2 mt-1 border-t border-line"><button type="button" class="btn btn-secondary btn-sm" @click="open = false">{{ __('Hazır') }}</button></div>
     </div>

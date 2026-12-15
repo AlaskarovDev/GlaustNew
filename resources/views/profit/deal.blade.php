@@ -1,13 +1,13 @@
 <x-layouts.app :title="__('Mənfəət').' · '.$deal->code">
-    <x-page-header :title="__('Mənfəətin hesablanması').' · Trade '.$deal->code" icon="target"
+    <x-page-header :title="__('Mənfəətin hesablanması').' · Sifariş '.$deal->code" icon="target"
                    :subtitle="$deal->title.($deal->supplier || $deal->counterparty ? ' · '.($deal->supplier?->name ?? '—').' → '.($deal->counterparty?->name ?? '—') : '')"
                    :back="route('profit.project', $deal->project)">
         <x-slot:actions>
-            <a href="{{ route('deals.show', $deal) }}" class="btn btn-secondary"><x-icon name="arrow-right" class="size-4"/> {{ __('Trade-ə keç') }}</a>
+            <a href="{{ route('deals.show', $deal) }}" class="btn btn-secondary"><x-icon name="arrow-right" class="size-4"/> {{ __('Sifarişə keç') }}</a>
         </x-slot:actions>
     </x-page-header>
 
-    @include('profit._hero', ['t' => $totals, 'meta' => 'Trade '.$deal->code.' · '.$totals['rows'].' '.__('satıcı fakturası')])
+    @include('profit._hero', ['t' => $totals, 'meta' => 'Sifariş '.$deal->code.' · '.$totals['rows'].' '.__('satıcı fakturası')])
 
     @forelse($rows as $r)
         <article class="card mb-6 overflow-hidden" id="invoice-{{ $r['invoice']->id }}">
@@ -27,7 +27,7 @@
             <div class="p-5">@include('profit._steps', ['r' => $r])</div>
         </article>
     @empty
-        <div class="card"><x-empty icon="receipt" :title="__('Satıcı fakturası yoxdur')" :text="__('Trade-ə satıcının fakturası import olunanda hesablama burada görünəcək.')"/></div>
+        <div class="card"><x-empty icon="receipt" :title="__('Satıcı fakturası yoxdur')" :text="__('Sifarişə satıcının fakturası import olunanda hesablama burada görünəcək.')"/></div>
     @endforelse
     @include('profit._method')
 </x-layouts.app>

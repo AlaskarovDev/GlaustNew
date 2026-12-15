@@ -12,7 +12,7 @@
     $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'bank' => \App\Models\BankFeeRule::bankKey($a->bank_name), 'currency' => $a->currency,
         'balance' => round($a->currentBalance() + ($editing && (int) $editing->bank_account_id === $a->id ? (float) $editing->account_amount : 0)
             + ($editing && (int) ($editing->fee_account_id ?? $editing->bank_account_id) === $a->id ? (float) $editing->fee_account_amount : 0), 2)])->values();
-    $autoPurpose = $editing && str_starts_with((string) $editing->purpose, 'Trade '.$deal->code.' üzrə satıcıya ödəniş: ');
+    $autoPurpose = $editing && str_starts_with((string) $editing->purpose, 'Sifariş '.$deal->code.' üzrə satıcıya ödəniş: ');
     $ed = fn (string $k, $v) => $mine ? old($k, '') : ($editing ? $v : '');
 @endphp
 @canany(['bank.create', 'bank.update'])
@@ -110,7 +110,7 @@
                     </x-field>
                     <div class="grid grid-cols-2 gap-4">
                         <x-field :label="__('İstinad / ödəniş tapşırığı №')" name="reference"><input name="reference" value="{{ $ed('reference', $editing?->reference) }}" class="input font-mono"></x-field>
-                        <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $ed('purpose', $autoPurpose ? '' : $editing?->purpose) }}" placeholder="{{ __('Trade :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
+                        <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $ed('purpose', $autoPurpose ? '' : $editing?->purpose) }}" placeholder="{{ __('Sifariş :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
                     </div>
                 </div>
             </div>

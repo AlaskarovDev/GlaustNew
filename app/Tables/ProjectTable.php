@@ -63,7 +63,7 @@ class ProjectTable extends Table
             Column::make(__('Satan tərəf'), 'supplier.name'),
             Column::make(__('Alan tərəf'), 'counterparty.name'),
             Column::make(__('Məsul şəxs'), 'manager.name'),
-            Column::make(__('Trade-lər'), 'deals_count', 'number', total: true),
+            Column::make(__('Sifarişlər'), 'deals_count', 'number', total: true),
             Column::make(__('Davam edən'), 'active_deals_count', 'number', total: true),
             Column::make(__('Proqnoz mənfəət (AZN)'), fn ($p) => \App\Support\ProjectForecast::profit($p->deals), 'money', total: true),
         ];

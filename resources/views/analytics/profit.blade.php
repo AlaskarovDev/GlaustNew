@@ -44,7 +44,7 @@
             <select name="project_id" class="input"><option value="">{{ __('Bütün şirkət') }}</option>
                 @foreach($projects as $p)<option value="{{ $p->id }}" @selected($projectId === $p->id)>{{ $p->code }} · {{ $p->name }}</option>@endforeach
             </select></label>
-        <div class="min-w-[260px]"><span class="field-label">Trade</span>
+        <div class="min-w-[260px]"><span class="field-label">Sifariş</span>
             <x-trade-picker :items="$deals->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.($d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 50) : '')])" :selected="$dealId"/></div>
         <button class="btn btn-primary"><x-icon name="filter" class="size-4"/> {{ __('Göstər') }}</button>
     </form>
@@ -136,7 +136,7 @@
         </div>
         <p class="px-5 py-3 border-t border-line text-[11px] text-muted leading-relaxed">
             <span class="font-medium text-ink-2">{{ __('Rəqəmə toxunun — necə yarandığı açılacaq.') }}</span>
-            {{ __('217.2 — hər Trade-in satışı akt gününün CBAR kursu ilə (H × BK), aktın ayında. 232.1 — həmin Trade-lərin alışı (D × BJ) və logistikası akt gününün kursu ilə. 214 / 219.3 — 1C metodu ilə məzənnə fərqi yazılışları. 221.13 — Cash flow-un «Kurs fərqi» (bank ilə CBAR fərqi) və bank komissiyası xərcləri. Digər xərclər kateqoriyasının «MZ sətri»nə görə (Xərclər → Kateqoriyalar), tarixinə görə.') }}
+            {{ __('217.2 — hər sifarişin satışı akt gününün CBAR kursu ilə (H × BK), aktın ayında. 232.1 — həmin sifarişlərin alışı (D × BJ) və logistikası akt gününün kursu ilə. 214 / 219.3 — 1C metodu ilə məzənnə fərqi yazılışları. 221.13 — Cash flow-un «Kurs fərqi» (bank ilə CBAR fərqi) və bank komissiyası xərcləri. Digər xərclər kateqoriyasının «MZ sətri»nə görə (Xərclər → Kateqoriyalar), tarixinə görə.') }}
         </p>
 
         <div x-cloak x-show="open" class="fixed inset-0 z-[75] grid place-items-center p-4" role="dialog" aria-modal="true" @keydown.escape.window="open = null">

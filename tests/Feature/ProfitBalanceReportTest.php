@@ -62,7 +62,7 @@ class ProfitBalanceReportTest extends TestCase
         // a Trade / project filter: its sale and costs, not the company's own expenses
         $f = $this->inTenant($admin, fn () => (new ProfitLossReport)->build('2025-01', '2025-01', null, $deal->id));
         $this->assertSame($l('217.2'), $f['lines']['217.2']['values']['2025-01']);
-        $this->assertSame(0.0, $f['lines']['221.1.2']['total'], 'the salary is not the Trade\'s');
+        $this->assertSame(0.0, $f['lines']['221.1.2']['total'], 'the salary is not the sifariş\'s');
         $none = $this->inTenant($admin, fn () => (new ProfitLossReport)->build('2025-01', '2025-01', 999999));
         $this->assertSame(0.0, $none['lines']['217.2']['total']);
 
@@ -97,7 +97,7 @@ class ProfitBalanceReportTest extends TestCase
         file_put_contents($path, $xlsx->streamedContent());
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet()->toArray(null, true, false, false);
         // one row a Trade: the sale 9 898 036.68 RUB at 0.0165, the purchase in EUR at 1.79, the forecast profit and the fact
-        $head = array_search('Trade', $sheet[3], true);
+        $head = array_search('Sifariş', $sheet[3], true);
         $line = collect($sheet)->first(fn ($r) => ($r[$head + 1] ?? null) === $tr['code']);
         $this->assertSame([9898036.68, 'RUB', 0.0165, round($sale['v'], 2)], [(float) $line[5], $line[6], (float) $line[7], (float) $line[8]]);
         $this->assertSame(['EUR', 1.79], [$line[10], (float) $line[11]]);
@@ -145,7 +145,7 @@ class ProfitBalanceReportTest extends TestCase
         $jan = $this->inTenant($admin, fn () => app(BalanceReport::class)->build('2025-01-31'));
         $this->assertSame(0.0, $jan['liabilities']['64']['value']);
         $this->assertSame(round(979732.68 * 0.0175, 2), $jan['liabilities']['60']['value']);
-        $this->assertSame('Trade TR-1 · logistikaya borc', $jan['liabilities']['60']['items'][0]['t']);
+        $this->assertSame('Sifariş TR-1 · logistikaya borc', $jan['liabilities']['60']['items'][0]['t']);
         $pl = $this->inTenant($admin, fn () => array_sum((new ProfitLossReport)->build('2025-01', '2025-01')['result']));
         $this->assertEqualsWithDelta($pl, $jan['liabilities']['80']['value'], 0.001, '80 is the year\'s result to the day');
         $this->assertSame(round($jan['assetsTotal'] - $jan['liabilitiesTotal'], 2), $jan['gap']);

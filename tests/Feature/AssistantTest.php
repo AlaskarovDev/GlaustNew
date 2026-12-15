@@ -35,7 +35,7 @@ class AssistantTest extends TestCase
 
         Mail::fake();
         Http::fake(['api.anthropic.com/*' => Http::sequence()
-            ->push($this->reply("Komissiya faizi **«Komissiya faizi»** kartında dəyişdirilir:\n\n1. Trade-i açın"))
+            ->push($this->reply("Komissiya faizi **«Komissiya faizi»** kartında dəyişdirilir:\n\n1. Sifarişi açın"))
             ->push($this->reply('Bu funksiya sistemdə yoxdur. Developerə bildirim?'))
             ->push(['id' => 'm3', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'stop_reason' => 'tool_use',
                 'content' => [['type' => 'text', 'text' => 'Göndərirəm.'], ['type' => 'tool_use', 'id' => 'tu_1', 'name' => 'create_ticket',

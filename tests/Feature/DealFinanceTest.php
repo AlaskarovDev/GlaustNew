@@ -50,6 +50,6 @@ class DealFinanceTest extends TestCase
 
         $this->get(route('deals.show', [$deal, 'tab' => 'finance']))->assertOk()->assertSee('Maliyyə icmalı')->assertSee('Artıq alınıb')
             ->assertSee(money(300, 'EUR'))->assertSee('Valyuta alışı')->assertSee('Logistika ödənişi')->assertSee('Satıcıya ödəniş');
-        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Trade seçsəniz, onun valyuta ehtiyacı burada görünəcək.');
+        $this->get(route('bank.exchanges.index'))->assertOk()->assertSee('Sifariş seçsəniz, onun valyuta ehtiyacı burada görünəcək.');
     }
 }

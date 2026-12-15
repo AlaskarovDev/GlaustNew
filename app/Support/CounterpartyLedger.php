@@ -42,7 +42,7 @@ class CounterpartyLedger
         foreach ($commercials as $ci) {
             $first = $ci->revisions->sortBy('id')->first();
             $issued = $first ? (float) $first->total_before : $ci->grandTotal();
-            $push($ci->doc_date, 'Commercial Invoice '.$ci->number, 'Trade '.$ci->deal?->code, $ci->currency, $issued, 0, route('sales-documents.show', $ci));
+            $push($ci->doc_date, 'Commercial Invoice '.$ci->number, 'Sifariş '.$ci->deal?->code, $ci->currency, $issued, 0, route('sales-documents.show', $ci));
             foreach ($ci->revisions->sortBy('id') as $rv) {
                 $d = (float) $rv->difference;
                 $push($rv->created_at, __('Düzəliş').' · '.$ci->number, $rv->reason ?: __('Commercial Invoice dəyişdi'), $ci->currency, max(0, $d), max(0, -$d), route('sales-documents.show', $ci));
@@ -54,7 +54,7 @@ class CounterpartyLedger
             ->whereHas('deal', fn ($q) => $q->where('counterparty_id', $cp->id))->get();
         foreach ($manualSales as $inv) {
             if (($sale = $inv->saleTotal()) !== null) {
-                $push($inv->invoice_date, __('Fakturasız məbləğ').' '.$inv->number, 'Trade '.$inv->deal?->code, $inv->saleCurrency(), $sale, 0, route('invoices.show', $inv));
+                $push($inv->invoice_date, __('Fakturasız məbləğ').' '.$inv->number, 'Sifariş '.$inv->deal?->code, $inv->saleCurrency(), $sale, 0, route('invoices.show', $inv));
             }
         }
 
@@ -64,7 +64,7 @@ class CounterpartyLedger
             ->where(fn ($q) => $q->whereIn('id', $withCommercial)->orWhere('entry_mode', 'manual'))->get();
         $ciDates = SalesDocument::where('kind', 'commercial')->pluck('doc_date', 'source_invoice_id');
         foreach ($sellerInvoices as $inv) {
-            $push($ciDates[$inv->id] ?? $inv->approved_at ?? $inv->invoice_date, __('Satıcı fakturası').' '.$inv->number, 'Trade '.$inv->deal?->code, $inv->currency, 0, (float) $inv->total, route('invoices.show', $inv));
+            $push($ciDates[$inv->id] ?? $inv->approved_at ?? $inv->invoice_date, __('Satıcı fakturası').' '.$inv->number, 'Sifariş '.$inv->deal?->code, $inv->currency, 0, (float) $inv->total, route('invoices.show', $inv));
             foreach ($inv->adjustments()->get() as $adj) {   // − : the seller owes us back
                 $push($adj->adjustment_date, __('Düzəliş').' · '.$inv->number, $adj->reason ?? '', $adj->currency, max(0, -(float) $adj->amount), max(0, (float) $adj->amount));
             }
@@ -85,13 +85,13 @@ class CounterpartyLedger
 
         $supplierPayments = SupplierPayment::with('deal')->where('counterparty_id', $cp->id)->get();
         foreach ($supplierPayments as $p) {
-            $push($p->payment_date, __('Satıcıya ödəniş'), 'Trade '.$p->deal?->code.($p->reference ? ' · '.$p->reference : ''), $p->currency, (float) $p->amount, 0);
+            $push($p->payment_date, __('Satıcıya ödəniş'), 'Sifariş '.$p->deal?->code.($p->reference ? ' · '.$p->reference : ''), $p->currency, (float) $p->amount, 0);
         }
 
         // logistics company: its invoices are our debt, payments clear them (in the invoice's currency)
         $acts = LogisticsAct::with('deal')->where('counterparty_id', $cp->id)->get();
         foreach ($acts as $a) {
-            $push($a->docDate(), $a->label(), 'Trade '.$a->deal?->code, $a->currency, 0, (float) $a->amount, route('deals.show', [$a->deal_id, 'tab' => 'logistics']));
+            $push($a->docDate(), $a->label(), 'Sifariş '.$a->deal?->code, $a->currency, 0, (float) $a->amount, route('deals.show', [$a->deal_id, 'tab' => 'logistics']));
         }
         $logisticsPayments = LogisticsPayment::with('act')->whereIn('logistics_act_id', $acts->pluck('id'))->get();
         foreach ($logisticsPayments as $lp) {
@@ -102,7 +102,7 @@ class CounterpartyLedger
         $skip = $supplierPayments->pluck('transaction_id')->merge($logisticsPayments->pluck('transaction_id'))->filter()->all();
         foreach (BankTransaction::with('deal')->where('counterparty_id', $cp->id)->where('kind', 'regular')->whereNotIn('id', $skip)->get() as $t) {
             $in = $t->direction === 'in';
-            $push($t->transaction_date, $in ? __('Daxilolma') : __('Ödəniş'), trim(($t->deal ? 'Trade '.$t->deal->code.' · ' : '').($t->purpose ?? '')), $t->currency,
+            $push($t->transaction_date, $in ? __('Daxilolma') : __('Ödəniş'), trim(($t->deal ? 'Sifariş '.$t->deal->code.' · ' : '').($t->purpose ?? '')), $t->currency,
                 $in ? 0 : (float) $t->amount, $in ? (float) $t->amount : 0, auth()->user()?->can('bank.view') ? route('bank.transactions.show', $t) : null);
         }
 

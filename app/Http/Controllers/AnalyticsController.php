@@ -140,7 +140,7 @@ class AnalyticsController extends Controller
             }
             $cols[] = Column::make(__('Cəmi'), 'total', 'money');
             $filters = array_filter([__('Dövr').': '.$label($from).' — '.$label($to), $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null,
-                $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null]);
+                $dealId ? 'Sifariş: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null]);
 
             return app(SpreadsheetExporter::class)->download('Cash flow', $cols, $rows, 'cash-flow-'.$from.'-'.$to.'.xlsx', array_values($filters));
         }
@@ -225,7 +225,7 @@ class AnalyticsController extends Controller
             $cols[] = Column::make(__('Cəmi'), 'total', 'money');
 
             return app(SpreadsheetExporter::class)->download(__('Mənfəət və zərər'), $cols, $rows, 'mz-'.$from.'-'.$to.'.xlsx', array_values(array_filter([__('Dövr').': '.$label($from).' — '.$label($to),
-                $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null, $dealId ? 'Trade: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null])));
+                $projectId ? __('Layihə').': '.Project::find($projectId)?->name : null, $dealId ? 'Sifariş: '.\App\Models\Deal::whereKey($dealId)->orderBy('code')->pluck('code')->implode(', ') : null])));
         }
 
         return view('analytics.profit', $page + ['data' => $data, 'from' => $from, 'to' => $to, 'label' => $label, 'projectId' => $projectId, 'dealId' => $dealId,
@@ -298,7 +298,7 @@ class AnalyticsController extends Controller
             $rows[] = ['project' => __('Bütün layihələr'), 'name' => __('Cəmi')] + self::forecastSums($all);
             $m = fn ($k) => fn ($r) => $r[$k] ?? null;
             $date = fn ($k) => fn ($r) => isset($r[$k]) ? azdate($r[$k]) : '';
-            $cols = [Column::make(__('Layihə'), 'project', 'text', 22), Column::make('Trade', $m('name'), 'text', 34), Column::make(__('Kod'), $m('code'), 'text', 15),
+            $cols = [Column::make(__('Layihə'), 'project', 'text', 22), Column::make('Sifariş', $m('name'), 'text', 34), Column::make(__('Kod'), $m('code'), 'text', 15),
                 Column::make(__('Proqnoz kursunun tarixi'), $date('fdate'), 'text', 12), Column::make(__('Akt tarixi'), $date('day'), 'text', 11),
                 Column::make(__('Satış'), $m('s_n'), 'money'), Column::make(__('Valyuta'), $m('s_cur'), 'text', 7), Column::make(__('Proqnoz kursu'), $m('s_rate'), 'rate'), Column::make(__('Satış, AZN'), $m('s_azn'), 'money'),
                 Column::make(__('Alış'), $m('p_n'), 'money'), Column::make(__('Valyuta'), $m('p_cur'), 'text', 7), Column::make(__('Proqnoz kursu'), $m('p_rate'), 'rate'), Column::make(__('Alış, AZN'), $m('p_azn'), 'money'),
@@ -326,7 +326,7 @@ class AnalyticsController extends Controller
             }
             $rows[] = ['project' => __('Bütün layihələr'), 'name' => __('Cəmi')] + $data['total'];
             $m = fn ($k) => fn ($r) => $r[$k] ?? null;
-            $cols = [Column::make(__('Layihə'), 'project', 'text', 24), Column::make('Trade', $m('name'), 'text', 34), Column::make(__('Kod'), $m('code'), 'text', 16), Column::make(__('Akt tarixi'), fn ($r) => isset($r['day']) ? azdate($r['day']) : '', 'text', 12),
+            $cols = [Column::make(__('Layihə'), 'project', 'text', 24), Column::make('Sifariş', $m('name'), 'text', 34), Column::make(__('Kod'), $m('code'), 'text', 16), Column::make(__('Akt tarixi'), fn ($r) => isset($r['day']) ? azdate($r['day']) : '', 'text', 12),
                 Column::make(__('Satış'), $m('revenue'), 'money'), Column::make(__('Alış'), $m('purchase'), 'money'), Column::make(__('Logistika'), $m('logistics'), 'money'),
                 Column::make(__('Komissiya'), $m('fees'), 'money'), Column::make(__('Kurs fərqi'), $m('fx'), 'money'), Column::make(__('Mənfəət'), $m('profit'), 'money'),
                 Column::make(__('Marja, %'), $m('margin'), 'money')];
@@ -369,7 +369,7 @@ class AnalyticsController extends Controller
         $label = fn ($m) => \Carbon\Carbon::createFromFormat('!Y-m', $m)->locale(app()->getLocale())->isoFormat('MMM YY');
 
         if ($request->query('format') === 'xlsx') {
-            $cols = [Column::make(__('Tarix'), fn ($r) => azdate($r['date']), 'text', 12), Column::make(__('Əməliyyat'), 'kind', 'text', 22), Column::make('Trade', fn ($r) => $r['trade'] ?? '', 'text', 16),
+            $cols = [Column::make(__('Tarix'), fn ($r) => azdate($r['date']), 'text', 12), Column::make(__('Əməliyyat'), 'kind', 'text', 22), Column::make('Sifariş', fn ($r) => $r['trade'] ?? '', 'text', 16),
                 Column::make(__('Valyuta'), 'cur', 'text', 8), Column::make(__('Təsvir'), 'text', 'text', 60), Column::make(__('Fərq (AZN)'), 'azn', 'money')];
 
             return app(SpreadsheetExporter::class)->download(__('Kurs fərqləri'), $cols, $fx['rows'], 'kurs-ferqleri-'.$from.'-'.$to.'.xlsx',
@@ -486,8 +486,8 @@ class AnalyticsController extends Controller
             }
             $filters = array_filter([
                 $projectId ? __('Layihə').': '.($projects->firstWhere('id', $projectId)?->name ?? '') : null,
-                $dealId ? 'Trade: '.$dealList->whereIn('id', $dealId)->pluck('code')->sort()->implode(', ') : null,
-                $asOf ? __('Bitməyən Trade-lər :v1 (ay sonu) kursu ilə', ['v1' => azdate($asOf)]) : null,
+                $dealId ? 'Sifariş: '.$dealList->whereIn('id', $dealId)->pluck('code')->sort()->implode(', ') : null,
+                $asOf ? __('Bitməyən sifarişlər :v1 (ay sonu) kursu ilə', ['v1' => azdate($asOf)]) : null,
                 $forecast ? __('Proqnoz üzrə: bütün kurslar hesab verilən günün proqnozu') : null,
             ]);
 

@@ -242,12 +242,12 @@ class Reconciler
             return;
         }
         foreach (SupplierPayment::with('deal:id,code')->whereIn('transaction_id', $ids)->get() as $p) {
-            $this->sources[$p->transaction_id] = ['kind' => 'supplier', 'id' => $p->id, 'label' => __('Satıcıya ödəniş').($p->deal ? ' · Trade '.$p->deal->code : ''),
+            $this->sources[$p->transaction_id] = ['kind' => 'supplier', 'id' => $p->id, 'label' => __('Satıcıya ödəniş').($p->deal ? ' · Sifariş '.$p->deal->code : ''),
                 'url' => $p->deal ? route('deals.show', $p->deal) : null];
         }
         foreach (LogisticsPayment::with('act.deal:id,code')->whereIn('transaction_id', $ids)->get() as $p) {
             $deal = $p->act?->deal;
-            $this->sources[$p->transaction_id] = ['kind' => 'logistics', 'id' => $p->id, 'label' => __('Logistikaya ödəniş').($deal ? ' · Trade '.$deal->code : ''),
+            $this->sources[$p->transaction_id] = ['kind' => 'logistics', 'id' => $p->id, 'label' => __('Logistikaya ödəniş').($deal ? ' · Sifariş '.$deal->code : ''),
                 'url' => $deal ? route('deals.show', $deal) : null];
         }
         foreach (Expense::with('category:id,name')->whereIn('bank_transaction_id', $ids)->get() as $e) {

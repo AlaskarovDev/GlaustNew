@@ -11,7 +11,7 @@
         <div class="card p-4"><div class="text-xs text-muted">{{ __('Anbar') }}</div><div class="font-semibold">{{ $doc->warehouse?->label() }}</div>
             @if($doc->toWarehouse)<div class="text-sm">→ {{ $doc->toWarehouse->label() }}</div><div class="text-[11px] text-muted">{{ __('qəbul') }}: {{ azdate($doc->received_date) }}@if($doc->received_date && $doc->received_date->gt($doc->date)) · {{ __('arada yolda') }}@endif</div>@endif</div>
         <div class="card p-4"><div class="text-xs text-muted">{{ __('Kontragent') }}</div><div class="font-semibold">{{ $doc->counterparty?->name ?? '—' }}</div>
-            @if($doc->deal)<a href="{{ route('deals.show', $doc->deal) }}" class="text-sm text-brand-ink hover:underline">Trade {{ $doc->deal->code }}</a>@endif
+            @if($doc->deal)<a href="{{ route('deals.show', $doc->deal) }}" class="text-sm text-brand-ink hover:underline">Sifariş {{ $doc->deal->code }}</a>@endif
             @if($doc->invoice)<a href="{{ route('invoices.show', $doc->invoice) }}" class="block text-sm text-brand-ink hover:underline">{{ __('Faktura') }} № {{ $doc->invoice->number }}</a>@endif</div>
         <div class="card p-4"><div class="text-xs text-muted">{{ __('Miqdar') }}</div><div class="text-xl font-semibold font-mono">{{ num($doc->total_qty, 3) }}</div></div>
         <div class="card p-4"><div class="text-xs text-muted">{{ __('Maya (AZN)') }}</div><div class="text-xl font-semibold font-mono">{{ money($doc->total_cost) }}</div>

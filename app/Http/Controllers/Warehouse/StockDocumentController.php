@@ -58,7 +58,7 @@ class StockDocumentController extends Controller
         if ($type === 'receipt' && ($inv = $request->integer('invoice') ? Invoice::with('items', 'deal')->find($request->integer('invoice')) : null)) {
             $inv->items->each->setRelation('invoice', $inv);
             $header = array_merge($header, ['invoice_id' => $inv->id, 'deal_id' => $inv->deal_id, 'counterparty_id' => $inv->counterparty_id,
-                'note' => __('Satıcının fakturası').' № '.$inv->number.($inv->deal ? ' · Trade '.$inv->deal->code : '')]);
+                'note' => __('Satıcının fakturası').' № '.$inv->number.($inv->deal ? ' · Sifariş '.$inv->deal->code : '')]);
             foreach ($inv->items as $it) {
                 $p = $it->product_code ? Product::where('code', $it->product_code)->first() : Product::whereNull('code')->where('name', $it->description)->first();
                 $lines[] = ['product_id' => $p?->id, 'label' => $p?->label(), 'new' => $p ? null : ['code' => $it->product_code, 'name' => $it->description, 'hs' => $it->hs_code, 'uom' => $it->uom],
@@ -67,7 +67,7 @@ class StockDocumentController extends Controller
         }
         // an issue for a Trade: to its buyer, the goods of its seller invoices
         if ($type === 'issue' && ($deal = $request->integer('deal') ? Deal::with('invoices.items')->find($request->integer('deal')) : null)) {
-            $header = array_merge($header, ['deal_id' => $deal->id, 'counterparty_id' => $deal->counterparty_id, 'note' => 'Trade '.$deal->code]);
+            $header = array_merge($header, ['deal_id' => $deal->id, 'counterparty_id' => $deal->counterparty_id, 'note' => 'Sifariş '.$deal->code]);
             foreach ($deal->invoices->where('type', 'supplier')->flatMap->items as $it) {
                 if ($p = $it->product_code ? Product::where('code', $it->product_code)->first() : Product::whereNull('code')->where('name', $it->description)->first()) {
                     $lines[] = ['product_id' => $p->id, 'label' => $p->label(), 'new' => null, 'qty' => (string) (float) $it->quantity];

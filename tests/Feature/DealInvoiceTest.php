@@ -41,7 +41,7 @@ class DealInvoiceTest extends TestCase
                 'subject' => 'Boya', 'amount' => 100000, 'currency' => 'EUR', 'cbar_rate' => 1.9, 'amount_azn' => 190000, 'status' => 'active']);
             $sale = $mk($buyer, 'sale', 'S-1');
             $purchase = $mk($seller, 'purchase', 'P-1');
-            $project = Project::create(['code' => 'PRJ-1', 'name' => 'Boya Trade-i', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR',
+            $project = Project::create(['code' => 'PRJ-1', 'name' => 'Boya sifarişi', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR',
                 'counterparty_id' => $buyer->id, 'sale_contract_id' => $sale->id, 'supplier_id' => $seller->id, 'purchase_contract_id' => $purchase->id]);
 
             return compact('buyer', 'seller', 'sale', 'purchase', 'project');
@@ -100,7 +100,7 @@ class DealInvoiceTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $deal = $this->inTenant($admin, fn () => Deal::firstOrFail());
-        $this->assertMatchesRegularExpression('/^TR-\d{4}-0001$/', $deal->code);
+        $this->assertSame('STA/01', $deal->code, 'initials of the seller (Satıcı GmbH), us (Test MMC) and the buyer (Alıcı OOO)');
         $this->assertSame($d['seller']->id, $deal->supplier_id);
         $this->assertSame($admin->id, $deal->created_by, 'the creator is recorded');
         $this->assertSame(1, $this->inTenant($admin, fn () => $d['purchase']->attachments()->count()), 'signed PDF kept on the contract');
@@ -108,13 +108,29 @@ class DealInvoiceTest extends TestCase
         $this->get(route('deals.show', $deal))->assertOk()->assertSee('Məhsul qiyməti formalaşdırma mərhələsi')->assertDontSee('alis-imzali.pdf');
         $this->get(route('deals.show', [$deal, 'tab' => 'contracts']))->assertOk()->assertSee('alis-imzali.pdf')->assertSee('Alış müqaviləsi')->assertDontSee('Məhsul qiyməti formalaşdırma mərhələsi');
         $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()->assertSee('Oktyabr partiyası')
-            ->assertSee('Yaradan:')->assertSee($admin->name)->assertDontSee('Tamamlanan Trade-lər');
+            ->assertSee('Yaradan:')->assertSee($admin->name)->assertDontSee('Tamamlanan sifarişlər');
         // a completed Trade is hidden until the button shows it
         $this->inTenant($admin, fn () => $deal->update(['status' => 'completed']));
         $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()
-            ->assertDontSee('Oktyabr partiyası')->assertSee('Tamamlanan Trade-lər (1)')->assertSee('Açıq Trade yoxdur');
+            ->assertDontSee('Oktyabr partiyası')->assertSee('Tamamlanan sifarişlər (1)')->assertSee('Açıq sifariş yoxdur');
         $this->get(route('projects.show', [$d['project'], 'tab' => 'deals', 'done' => 1]))->assertOk()
             ->assertSee('Oktyabr partiyası')->assertSee('aria-pressed="true"', false);
+
+        // the next order of the same sides: STA/02, its name too while the suggestion is untouched
+        $this->get(route('deals.create', $d['project']))->assertOk()->assertSee('value="STA/02"', false)->assertSee('Satıcı-Test-Alıcı 02');
+        $this->post(route('deals.store', $d['project']), [
+            'code' => 'STA/02', 'suggested_code' => 'STA/02', 'title' => 'Satıcı-Test-Alıcı 02', 'suggested_title' => 'Satıcı-Test-Alıcı 02',
+            'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'draft',
+            'counterparty_id' => $d['buyer']->id, 'sale_contract_id' => $d['sale']->id, 'purchase_contract_id' => $d['purchase']->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue($this->inTenant($admin, fn () => Deal::where('code', 'STA/02')->where('title', 'Satıcı-Test-Alıcı 02')->exists()));
+        // a code typed by hand is kept
+        $this->post(route('deals.store', $d['project']), [
+            'code' => 'XYZ-9', 'suggested_code' => 'STA/03', 'title' => 'Əl ilə', 'suggested_title' => 'Satıcı-Test-Alıcı 03',
+            'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'draft',
+            'counterparty_id' => $d['buyer']->id, 'sale_contract_id' => $d['sale']->id, 'purchase_contract_id' => $d['purchase']->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue($this->inTenant($admin, fn () => Deal::where('code', 'XYZ-9')->where('title', 'Əl ilə')->exists()));
     }
 
     public function test_deal_contract_slots_follow_the_side_rules(): void

@@ -120,7 +120,7 @@ class MailboxTest extends TestCase
         Http::fake(['api.anthropic.com/*' => function (HttpRequest $r) use ($inv) {
             $about = str_contains(json_encode($r->data(), JSON_UNESCAPED_UNICODE), 'Payment for invoice 221619');
             $out = $about ? ['summary' => 'Alıcı 221619 fakturasının ödənişini təsdiqləyir.', 'sender' => 'E. Dulinov, CCL Kontur — alıcı', 'category' => 'payment', 'urgency' => 'high',
-                'deal_id' => $inv->deal_id, 'deal_reason' => '221619 nömrəsi', 'status' => 'Trade ödənişlər addımındadır.', 'action' => 'Ödənişi bankda yoxlayın.']
+                'deal_id' => $inv->deal_id, 'deal_reason' => '221619 nömrəsi', 'status' => 'Sifariş ödənişlər addımındadır.', 'action' => 'Ödənişi bankda yoxlayın.']
                 : ['summary' => 'Köhnə məktub.', 'sender' => 'Naməlum', 'category' => 'other', 'urgency' => 'low', 'deal_id' => 0, 'deal_reason' => '', 'status' => '', 'action' => ''];
 
             return Http::response(['id' => 'm', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-sonnet-5-5', 'stop_reason' => 'end_turn',

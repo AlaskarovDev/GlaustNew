@@ -56,7 +56,7 @@ class TradeBookCommand extends Command
 {
     protected $signature = 'glaust:trade-book {company : id} {payload?} {--tag=trade} {--undo} {--dry}';
 
-    protected $description = 'Bank çıxarışlarından ili Trade-lərlə birlikdə sistemə yazır (yoxlama, geri alma)';
+    protected $description = 'Bank çıxarışlarından ili sifarişlərlə birlikdə sistemə yazır (yoxlama, geri alma)';
 
     private array $acc = [];
 
@@ -96,7 +96,7 @@ class TradeBookCommand extends Command
 
                 return self::FAILURE;
             }
-            $this->line('Mövcud: '.BankAccount::count().' hesab, '.Deal::count().' Trade, '.BankTransaction::count().' bank hərəkəti.');
+            $this->line('Mövcud: '.BankAccount::count().' hesab, '.Deal::count().' Sifariş, '.BankTransaction::count().' bank hərəkəti.');
 
             DB::beginTransaction();
             try {
@@ -209,7 +209,7 @@ class TradeBookCommand extends Command
             if (empty($t['open'])) {
                 $deal->update(['status' => 'completed']);
             }
-            $this->line("Trade {$deal->code}: {$t['title']}");
+            $this->line("Sifariş {$deal->code}: {$t['title']}");
         }
 
         $category = fn (string $name, string $scope) => Category::firstOrCreate(['scope' => $scope, 'name' => $name], ['color' => '#64748b']);
@@ -237,7 +237,7 @@ class TradeBookCommand extends Command
             };
             $done[$op['type']]++;
         }
-        $this->line(count($this->deal)." Trade, {$done['exchange']} konvertasiya, {$done['expense']} xərc, {$done['transfer']} köçürmə, {$done['income']} daxilolma, {$done['founder']} təsisçi əməliyyatı.");
+        $this->line(count($this->deal)." Sifariş, {$done['exchange']} konvertasiya, {$done['expense']} xərc, {$done['transfer']} köçürmə, {$done['income']} daxilolma, {$done['founder']} təsisçi əməliyyatı.");
     }
 
     /** Each account's balance after booking against its statement's closing balance. */
@@ -274,7 +274,7 @@ class TradeBookCommand extends Command
             $e->each(fn ($v) => app(ExpenseService::class)->delete($v));
             $t = BankTransaction::where('reference', 'like', $tag.':%')->get();
             $t->each(fn ($v) => BankTransaction::whereKey($v->id)->exists() ? app(BankLedger::class)->delete($v) : null);
-            $this->info("Geri alındı: {$deals->count()} Trade, {$x->count()} konvertasiya, {$e->count()} xərc, {$t->count()} bank hərəkəti.");
+            $this->info("Geri alındı: {$deals->count()} sifariş, {$x->count()} konvertasiya, {$e->count()} xərc, {$t->count()} bank hərəkəti.");
 
             return self::SUCCESS;
         });

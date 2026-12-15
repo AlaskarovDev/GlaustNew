@@ -73,7 +73,7 @@ class CurrencyExchangeController extends Controller
         if (! empty($data['deal_id'])) {
             $dealProject = \App\Models\Deal::findOrFail($data['deal_id'])->project_id;
             if (! empty($data['project_id']) && (int) $data['project_id'] !== $dealProject) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['deal_id' => __('Seçilən Trade bu layihəyə aid deyil.')]);
+                throw \Illuminate\Validation\ValidationException::withMessages(['deal_id' => __('Seçilən sifariş bu layihəyə aid deyil.')]);
             }
             $data['project_id'] = $dealProject;
         }

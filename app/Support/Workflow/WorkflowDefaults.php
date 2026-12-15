@@ -17,7 +17,7 @@ class WorkflowDefaults
             ['start', 'Başlanğıc', 'blue', 4, 'started', [
                 ['Alış müqaviləsini seç', true, 'purchase_contract'],
                 ['Satış müqaviləsini seç', true, 'sale_contract'],
-                ['Trade-ə məsul təyin et', false, 'responsible'],
+                ['Sifarişə məsul təyin et', false, 'responsible'],
                 ['Satıcının proformasını import et', true, 'seller_invoice'],
                 ['Sətirləri, kodları və miqdarları satıcının sənədi ilə yoxla', false, null],
             ]],
@@ -30,8 +30,8 @@ class WorkflowDefaults
                 ['Sənədləri alıcıya göndər', false, null],
             ]],
             ['payments', 'Ödənişlər', 'saffron', 10, 'paid', [
-                ['Alıcının ödənişini qəbul et və Trade-ə bağla', true, 'buyer_paid'],
-                ['Satıcıya ödənişi et və Trade-ə bağla', true, 'seller_paid'],
+                ['Alıcının ödənişini qəbul et və sifarişə bağla', true, 'buyer_paid'],
+                ['Satıcıya ödənişi et və sifarişə bağla', true, 'seller_paid'],
             ]],
             ['delivery', 'Daşınma və bağlanış', 'teal', 21, 'settled', [
                 ['Logistika şirkətinin fakturasını daxil et', true, 'logistics_act'],

@@ -1,5 +1,5 @@
-<x-layouts.app :title="__('Toplu Trade importu')" wide>
-    <x-page-header :title="__('Toplu Trade importu — yoxlama')" icon="layers" :back="route('imports.atf.create')"
+<x-layouts.app :title="__('Toplu sifariş importu')" wide>
+    <x-page-header :title="__('Toplu sifariş importu — yoxlama')" icon="layers" :back="route('imports.atf.create')"
                    :subtitle="$job['file'].' · '.count($rows).' '.__('sətir').' · '.($project?->code.' '.$project?->name)"/>
 
     @php
@@ -83,7 +83,7 @@
                         <td class="text-xs">
                             <template x-if="rows[{{ $i }}].status === 'ready'"><span class="badge badge-teal">{{ __('Hazır') }}</span></template>
                             <template x-if="rows[{{ $i }}].status === 'update'"><span><span class="badge badge-blue">{{ __('Yenilənəcək') }}</span>
-                                <span class="block mt-1 text-[11px] text-muted">{{ __('Trade artıq var, logistikası yoxdur — akt və ödəniş əlavə olunacaq') }}</span></span></template>
+                                <span class="block mt-1 text-[11px] text-muted">{{ __('Sifariş artıq var, logistikası yoxdur — akt və ödəniş əlavə olunacaq') }}</span></span></template>
                             <template x-if="rows[{{ $i }}].status === 'updated'"><span><a :href="rows[{{ $i }}].url" class="badge badge-green hover:underline" x-text="'↻ ' + rows[{{ $i }}].code"></a>
                                 <span class="block mt-1 text-[11px] text-muted" x-text="rows[{{ $i }}].message"></span></span></template>
                             <template x-if="rows[{{ $i }}].status === 'running'"><span class="badge badge-amber">{{ __('İşlənir…') }}</span></template>

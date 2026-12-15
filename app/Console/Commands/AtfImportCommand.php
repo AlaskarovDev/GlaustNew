@@ -23,7 +23,7 @@ class AtfImportCommand extends Command
 {
     protected $signature = 'glaust:atf-import {company : id} {payload} {--like= : seller invoice № of an imported Trade whose setup to use} {--dry}';
 
-    protected $description = 'ATF sətirlərini yeni Trade kimi idxal edir (mövcud Trade-in ayarları ilə)';
+    protected $description = 'ATF sətirlərini yeni sifariş kimi idxal edir (mövcud sifarişin ayarları ilə)';
 
     public function handle(AtfImporter $importer): int
     {
@@ -48,7 +48,7 @@ class AtfImportCommand extends Command
                 'eur_account' => $deal->supplierPayments->first()?->bank_account_id ?? $buy?->to_account_id, 'rub_account' => $in, 'azn_account' => $buy?->from_account_id,
             ] : null;
             if (! $setup || ! $setup['eur_account'] || ! $setup['rub_account'] || ! $setup['azn_account']) {
-                $this->error('--like Trade-i və ya onun hesabları tapılmadı.');
+                $this->error('--like sifarişi və ya onun hesabları tapılmadı.');
 
                 return self::FAILURE;
             }
@@ -60,7 +60,7 @@ class AtfImportCommand extends Command
                     $failed = 0;
                     foreach ($rows as $row) {
                         if ($inv = AtfImporter::existing($setup['project_id'], (string) $row['seller_no'])) {
-                            $this->line("{$row['seller_no']}: artıq var — Trade {$inv->deal?->code}");
+                            $this->line("{$row['seller_no']}: artıq var — sifariş {$inv->deal?->code}");
 
                             continue;
                         }
@@ -72,7 +72,7 @@ class AtfImportCommand extends Command
                         }
                         try {
                             $res = $importer->import($row, $setup, $user->id);
-                            $this->line("{$row['seller_no']}: Trade {$res['deal']->code} — ".implode(' · ', $res['steps']));
+                            $this->line("{$row['seller_no']}: Sifariş {$res['deal']->code} — ".implode(' · ', $res['steps']));
                         } catch (ValidationException $e) {
                             $failed++;
                             $this->line("{$row['seller_no']}: XƏTA — ".collect($e->errors())->flatten()->first());

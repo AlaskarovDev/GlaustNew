@@ -23,7 +23,7 @@
                 <p class="text-sm text-muted mt-0.5">{{ __('Alıcı') }}: <b class="text-ink-2 font-medium">{{ $deal->counterparty?->name ?? '—' }}</b> · {{ __('Satıcı') }}: <b class="text-ink-2 font-medium">{{ $deal->supplier?->name ?? '—' }}</b></p>
             </div>
             @if((int) auth()->user()->company_id === $company->id)
-                <a href="{{ route('deals.show', $deal) }}" class="btn btn-secondary btn-sm">{{ __('Trade-i aç') }} <x-icon name="arrow-right" class="size-3.5"/></a>
+                <a href="{{ route('deals.show', $deal) }}" class="btn btn-secondary btn-sm">{{ __('Sifarişi aç') }} <x-icon name="arrow-right" class="size-3.5"/></a>
             @endif
         </div>
     </header>
@@ -65,7 +65,7 @@
             <span>{{ __('Bu addımda') }}: <b class="font-mono text-ink-2">{{ azdate($card->stage_entered_at, true) }}</b>{{ __('-dən') }}</span>
             @if($card->stage_due_at && ! $card->isFinished())<span>{{ __('Son müddət') }}: <b @class(['font-mono', 'text-danger' => $card->isLate(), 'text-ink-2' => ! $card->isLate()])>{{ azdate($card->stage_due_at, true) }}</b>@if($card->isLate()) <span class="badge badge-rose !h-5">{{ __('gecikir') }}</span>@endif</span>@endif
             @if($card->finished_at)<span>{{ __('Bitib') }}: <b class="font-mono text-success">{{ azdate($card->finished_at) }}</b></span>@endif
-            @if($card->due_date)<span>{{ __('Trade-in hədəfi') }}: <b class="font-mono text-ink-2">{{ azdate($card->due_date) }}</b></span>@endif
+            @if($card->due_date)<span>{{ __('Sifarişin hədəfi') }}: <b class="font-mono text-ink-2">{{ azdate($card->due_date) }}</b></span>@endif
         </div>
     </section>
 
@@ -195,7 +195,7 @@
                 </select>
                 <label class="field-label" for="wf-sd">{{ __('Bu addımın son müddəti') }}</label>
                 <input id="wf-sd" type="date" name="stage_due_at" value="{{ $card->stage_due_at?->toDateString() }}" class="input !h-9">
-                <label class="field-label" for="wf-dd">{{ __('Trade-in bitmə hədəfi') }}</label>
+                <label class="field-label" for="wf-dd">{{ __('Sifarişin bitmə hədəfi') }}</label>
                 <input id="wf-dd" type="date" name="due_date" value="{{ $card->due_date?->toDateString() }}" class="input !h-9">
                 <button class="btn btn-secondary btn-sm w-full">{{ __('Yadda saxla') }}</button>
             </form>

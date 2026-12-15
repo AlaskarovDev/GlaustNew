@@ -37,7 +37,7 @@
                 <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="sparkles" class="size-4 text-brand"/> {{ __('Necə işləyir') }}</h2>
                 <ol class="list-decimal pl-5 space-y-1.5 text-ink-2">
                     <li>{{ __('Sistem poçtunuzu hər 2 dəqiqədən bir yoxlayır (yalnız oxuyur: məktublar poçtda «oxunmamış» qalır).') }}</li>
-                    <li>{{ __('Yeni məktubu AI oxuyur: nə haqqındadır, kimdəndir, hansı Trade-ə aiddir, o Trade hansı addımdadır və nə etmək lazımdır.') }}</li>
+                    <li>{{ __('Yeni məktubu AI oxuyur: nə haqqındadır, kimdəndir, hansı sifarişə aiddir, o sifariş hansı addımdadır və nə etmək lazımdır.') }}</li>
                     <li>{{ __('Sistemdə olduğunuz vaxt ekranda bildiriş çıxır; bütün məktublar «Poçt qutusu» səhifəsindədir.') }}</li>
                 </ol>
                 <p class="text-xs text-muted">{{ __('Qoşulanda son :n məktub gətirilir (bildirişsiz). Məktublar və qoşmalar yalnız sizə görünür. Analiz üçün məktub şirkətin Claude API açarı ilə Anthropic-ə göndərilir.', ['n' => \App\Support\Mail\MailboxSync::FIRST]) }}</p>

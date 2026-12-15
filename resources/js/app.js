@@ -884,3 +884,4 @@ Alpine.start();
 
 // Flash messages rendered by the server.
 for (const f of pageData('glaust-flash', [])) toast(f.type, f.message);
+'

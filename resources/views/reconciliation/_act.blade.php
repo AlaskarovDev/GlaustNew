@@ -40,7 +40,7 @@
         <tbody>
         @foreach($act['invoices'] as $i)
             <tr>
-                <td><a href="{{ $i['url'] }}" class="font-medium text-ink hover:text-brand-ink">{{ $i['kind'] }} № {{ $i['number'] }}</a>@if($i['deal'])<div class="text-[11px] text-muted">Trade {{ $i['deal']->code }}</div>@endif</td>
+                <td><a href="{{ $i['url'] }}" class="font-medium text-ink hover:text-brand-ink">{{ $i['kind'] }} № {{ $i['number'] }}</a>@if($i['deal'])<div class="text-[11px] text-muted">Sifariş {{ $i['deal']->code }}</div>@endif</td>
                 <td class="font-mono text-xs whitespace-nowrap">{{ azdate($i['date']) }}</td>
                 <td class="num whitespace-nowrap">{{ money($i['initial'], $i['cur']) }}</td>
                 <td class="text-xs min-w-[220px]">
@@ -66,14 +66,14 @@
 @if($act['payments'])
 <section class="card overflow-hidden mb-6 break-inside-avoid">
     <header class="px-5 py-3 border-b border-line"><h2 class="text-sm font-semibold">{{ __('Müştərinin ödənişləri') }}</h2>
-        <p class="text-[11px] text-muted">{{ __('Hər ödəniş əvvəl öz Trade-inin fakturasını, sonra ən köhnə açıq fakturanı bağlayır; artığı avans sayılır.') }}</p></header>
+        <p class="text-[11px] text-muted">{{ __('Hər ödəniş əvvəl öz sifarişinin fakturasını, sonra ən köhnə açıq fakturanı bağlayır; artığı avans sayılır.') }}</p></header>
     <div class="overflow-x-auto"><table class="table-g text-[13px]">
         <thead><tr><th>{{ __('Tarix') }}</th><th>{{ __('Təyinat') }}</th><th class="!text-right">{{ __('Məbləğ') }}</th><th>{{ __('Hansı fakturanı bağladı') }}</th></tr></thead>
         <tbody>
         @foreach($act['payments'] as $p)
             <tr>
                 <td class="font-mono text-xs whitespace-nowrap">{{ azdate($p['date']) }}</td>
-                <td class="text-xs">@if($p['url'])<a href="{{ $p['url'] }}" class="hover:text-brand-ink">@endif{{ $p['in'] ? __('Daxilolma') : __('Geri ödəniş') }}@if($p['deal']) · Trade {{ $p['deal']->code }}@endif @if($p['purpose'])<span class="text-muted">· {{ \Illuminate\Support\Str::limit($p['purpose'], 90) }}</span>@endif @if($p['url'])</a>@endif</td>
+                <td class="text-xs">@if($p['url'])<a href="{{ $p['url'] }}" class="hover:text-brand-ink">@endif{{ $p['in'] ? __('Daxilolma') : __('Geri ödəniş') }}@if($p['deal']) · sifariş {{ $p['deal']->code }}@endif @if($p['purpose'])<span class="text-muted">· {{ \Illuminate\Support\Str::limit($p['purpose'], 90) }}</span>@endif @if($p['url'])</a>@endif</td>
                 <td @class(['num font-semibold whitespace-nowrap', 'text-danger' => ! $p['in']])>{{ $p['in'] ? '' : '−' }}{{ money($p['amount'], $p['cur']) }}</td>
                 <td class="text-xs">
                     @foreach($p['covers'] as $c)

@@ -9,7 +9,7 @@
             <x-input name="expected_date" type="date" :label="__('Gözlənilən tarix')"/>
             <x-field :label="__('Valyuta')" name="currency" required><select name="currency" class="input">@foreach(config('glaust.currencies') as $c)<option value="{{ $c }}" @selected(old('currency', $header['currency']) === $c)>{{ $c }}</option>@endforeach</select></x-field>
             <x-field :label="__('Anbar')" name="warehouse_id"><select name="warehouse_id" class="input"><option value="">—</option>@foreach($warehouses as $w)<option value="{{ $w->id }}" @selected((string) old('warehouse_id') === (string) $w->id)>{{ $w->label() }}</option>@endforeach</select></x-field>
-            <x-field label="Trade" name="deal_id"><select name="deal_id" class="input"><option value="">—</option>@foreach($deals as $d)<option value="{{ $d->id }}" @selected((string) old('deal_id') === (string) $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 40) : '' }}</option>@endforeach</select></x-field>
+            <x-field label="Sifariş" name="deal_id"><select name="deal_id" class="input"><option value="">—</option>@foreach($deals as $d)<option value="{{ $d->id }}" @selected((string) old('deal_id') === (string) $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 40) : '' }}</option>@endforeach</select></x-field>
             <x-input name="note" :label="__('Qeyd')" wrapper="sm:col-span-2 lg:col-span-3"/>
         </section>
         @include('purchasing._lines', ['lines' => [], 'weight' => false])

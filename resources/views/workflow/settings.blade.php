@@ -1,7 +1,7 @@
 @use(App\Models\WorkflowStage)
 <x-layouts.app :title="__('Layihə idarəetməsi · addımlar')" wide>
     <x-page-header :title="__('Layihə idarəetməsinin addımları')" icon="settings" :back="route('workflow.index')"
-                   :subtitle="__('Trade-in keçdiyi addımlar, hər birinin müddəti, icraçısı, sistemin yoxladığı şərt və görüləcək işlər')"/>
+                   :subtitle="__('Sifarişin keçdiyi addımlar, hər birinin müddəti, icraçısı, sistemin yoxladığı şərt və görüləcək işlər')"/>
     @php
         $rows = old('stages') !== null ? collect(old('stages'))->values()->map(fn ($r, $i) => $r + ['k' => 'o'.$i, 'cards' => 0])
             : $stages->map(fn ($s) => ['k' => 's'.$s->id, 'id' => $s->id, 'name' => $s->name, 'color' => $s->color, 'sla_days' => $s->sla_days, 'wip_limit' => $s->wip_limit,

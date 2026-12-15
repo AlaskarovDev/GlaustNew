@@ -139,7 +139,7 @@ class TradeReportTest extends TestCase
         // the page: no button any more; a month adds the 1C detail columns
         $this->actingAs($admin);
         $this->get(route('analytics.show', 'summary'))->assertOk()->assertDontSee('1C metodu ilə məzənnə fərqi')
-            ->assertSee('Müsbət məzənnə fərqi (214)')->assertDontSee('1C: seçilmiş ay — 219.3')->assertSee('Yazılışlar (Trade-in bütün müddəti)');
+            ->assertSee('Müsbət məzənnə fərqi (214)')->assertDontSee('1C: seçilmiş ay — 219.3')->assertSee('Yazılışlar (Sifarişin bütün müddəti)');
         $this->get(route('analytics.show', ['summary', 'as_month' => '2025-01']))->assertOk()
             ->assertSee('Müsbət məzənnə fərqi (214)')->assertSee('1C: seçilmiş ay — 219.3')->assertSee('Yazılışlar (dövr: 1 yanvar → ay sonu)');
     }

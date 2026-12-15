@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Contract;
+use App\Models\Counterparty;
 use App\Models\Deal;
 use App\Models\Project;
 use App\Models\User;
 use App\Rules\TenantExists;
 use App\Services\NumberGenerator;
 use App\Support\ContractSides;
+use App\Support\Deals\DealCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,7 @@ class DealController extends Controller
         // latest Trade (same buyer and seller, usually the same contracts and currencies).
         $last = $project->deals()->with('counterparty', 'supplier', 'saleContract', 'purchaseContract')->latest('deal_date')->latest('id')->first();
         $deal = new Deal([
-            'code' => $numbers->next('deal'), 'title' => 'Trade — '.$project->name, 'deal_date' => today(),
+            'code' => $numbers->next('deal'), 'title' => 'Sifariş — '.$project->name, 'deal_date' => today(),
             'currency' => $last?->currency ?? 'EUR', 'sale_currency' => $last?->sale_currency ?? 'RUB',
             'status' => 'draft', 'responsible_id' => $request->user()->id,
         ]);
@@ -40,6 +42,12 @@ class DealController extends Controller
             $deal->{$key} = $source?->{$key};
             $deal->setRelation($rel, $source?->{$rel});
         }
+        // Code and name from the sides' initials (FAP/01 …); kept in hidden fields so the store can
+        // tell an untouched suggestion (recomputed from the sides finally chosen) from a typed one.
+        if ($s = DealCode::suggest($deal->supplier, $deal->counterparty)) {
+            $deal->code = $s['code'];
+            $deal->title = $s['title'];
+        }
 
         return view('deals.form', ['deal' => $deal, 'project' => $project]);
     }
@@ -47,17 +55,30 @@ class DealController extends Controller
     public function store(Request $request, Project $project, NumberGenerator $numbers): RedirectResponse
     {
         $this->authorize('projects.create');
+        $autoCode = blank($request->input('code')) || $request->input('code') === $request->input('suggested_code');
+        $autoTitle = filled($request->input('suggested_title')) && $request->input('title') === $request->input('suggested_title');
         if (blank($request->input('code'))) {
             $request->merge(['code' => $numbers->next('deal')]);
         }
-        $deal = DB::transaction(function () use ($request, $project) {
-            $deal = Deal::create($this->validated($request) + ['project_id' => $project->id]);
+        $deal = DB::transaction(function () use ($request, $project, $autoCode, $autoTitle) {
+            $data = $this->validated($request);
+            $s = ($autoCode || $autoTitle) ? DealCode::suggest(
+                empty($data['supplier_id']) ? null : Counterparty::find($data['supplier_id']),
+                empty($data['counterparty_id']) ? null : Counterparty::find($data['counterparty_id']),
+            ) : null;
+            if ($s && $autoCode) {
+                $data['code'] = $s['code'];
+            }
+            if ($s && $autoTitle) {
+                $data['title'] = $s['title'];
+            }
+            $deal = Deal::create($data + ['project_id' => $project->id]);
             $this->storeContractFiles($request, $deal);
 
             return $deal;
         });
 
-        return redirect()->route('deals.show', $deal)->with('success', __('Trade :v1 yaradıldı. İndi təchizatçı fakturasını Excel-dən import edin.', ['v1' => $deal->code]));
+        return redirect()->route('deals.show', $deal)->with('success', __('Sifariş :v1 yaradıldı. İndi təchizatçı fakturasını Excel-dən import edin.', ['v1' => $deal->code]));
     }
 
     /** Tabs follow the order of the work: invoices (buy, calculate, documents) -> income (buyer pays) -> logistics. */
@@ -104,7 +125,7 @@ class DealController extends Controller
             $this->storeContractFiles($request, $deal);
         });
 
-        return redirect()->route('deals.show', $deal)->with('success', __('Trade yeniləndi.'));
+        return redirect()->route('deals.show', $deal)->with('success', __('Sifariş yeniləndi.'));
     }
 
     public function destroy(Deal $deal): RedirectResponse
@@ -112,12 +133,12 @@ class DealController extends Controller
         $this->authorize('projects.delete');
         // a Trade with money on it goes with everything it holds — confirmed by typing its code
         if (trim((string) request('confirm_code')) !== $deal->code && app(\App\Services\DealRemover::class)->summary($deal) !== array_fill_keys(['invoices', 'documents', 'payments', 'supplier_payments', 'logistics', 'expenses', 'exchanges'], 0)) {
-            return back()->with('error', __('Silmək üçün Trade-in kodunu düzgün yazın: :v1', ['v1' => $deal->code]));
+            return back()->with('error', __('Silmək üçün sifarişin kodunu düzgün yazın: :v1', ['v1' => $deal->code]));
         }
         $project = $deal->project_id;
         app(\App\Services\DealRemover::class)->deleteDeal($deal);
 
-        return redirect()->route('projects.show', [$project, 'tab' => 'deals'])->with('success', __('Trade :v1 silindi.', ['v1' => $deal->code]));
+        return redirect()->route('projects.show', [$project, 'tab' => 'deals'])->with('success', __('Sifariş :v1 silindi.', ['v1' => $deal->code]));
     }
 
     private function validated(Request $request, ?Deal $deal = null): array
@@ -133,7 +154,7 @@ class DealController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
             'sale_contract_file' => ['nullable', 'file', 'mimes:pdf', 'max:'.config('glaust.upload.max_kb')],
             'purchase_contract_file' => ['nullable', 'file', 'mimes:pdf', 'max:'.config('glaust.upload.max_kb')],
-        ], ContractSides::rules()), ['code.unique' => __('Bu kodla Trade artıq var.')], ContractSides::attributes() + [
+        ], ContractSides::rules()), ['code.unique' => __('Bu kodla sifariş artıq var.')], ContractSides::attributes() + [
             'code' => __('Kod'), 'title' => 'Ad', 'deal_date' => __('Tarix'), 'currency' => __('Alış valyutası'), 'sale_currency' => __('Satış valyutası'), 'sale_contract_file' => __('Satış müqaviləsinin PDF-i'), 'purchase_contract_file' => __('Alış müqaviləsinin PDF-i'),
         ]);
 

@@ -1,11 +1,11 @@
-<x-layouts.app :title="'Trade '.$deal->code">
+<x-layouts.app :title="'Sifariş '.$deal->code">
     @php
         $supplierInvoices = $deal->invoices->where('type', 'supplier');
         $customerInvoices = $deal->invoices->where('type', 'customer');
         $importErrors = session('import_errors', []);
     @endphp
     <x-page-header :title="$deal->title" :back="route('projects.show', [$deal->project, 'tab' => 'deals'])"
-                   :subtitle="'Trade '.$deal->code.' · '.azdate($deal->deal_date).__(' · Layihə ').$deal->project->code">
+                   :subtitle="'Sifariş '.$deal->code.' · '.azdate($deal->deal_date).__(' · Layihə ').$deal->project->code">
         <x-slot:actions>
             @can('warehouse.create')
                 <a href="{{ route('warehouse.documents.create', ['type' => 'issue', 'deal' => $deal->id]) }}" class="btn btn-secondary"><x-icon name="package" class="size-4"/> {{ __('Anbardan məxaric') }}</a>
@@ -15,9 +15,9 @@
             @endcan
             @can('projects.delete')
                 @php $sum = app(\App\Services\DealRemover::class)->summary($deal); @endphp
-                <x-danger-delete :action="route('deals.destroy', $deal)" :code="$deal->code" :title="__('Trade :v1 silinsin?', ['v1' => $deal->code])"
+                <x-danger-delete :action="route('deals.destroy', $deal)" :code="$deal->code" :title="__('Sifariş :v1 silinsin?', ['v1' => $deal->code])"
                     :items="[__('Satıcı fakturaları') => $sum['invoices'], __('Alıcı sənədləri') => $sum['documents'], __('Mədaxillər (bank hərəkəti ilə)') => $sum['payments'],
-                             __('Satıcıya ödənişlər (komissiya ilə)') => $sum['supplier_payments'], __('Logistika invoysları və ödənişləri') => $sum['logistics'], __('Valyuta alış-satışı') => $sum['exchanges'], __('Trade-in xərcləri') => $sum['expenses']]"
+                             __('Satıcıya ödənişlər (komissiya ilə)') => $sum['supplier_payments'], __('Logistika invoysları və ödənişləri') => $sum['logistics'], __('Valyuta alış-satışı') => $sum['exchanges'], __('Sifarişin xərcləri') => $sum['expenses']]"
                     :note="__('Bank hesablarından silinmələr, mədaxillər və valyuta alış-satışı (hər iki hesabdakı hərəkəti ilə) geri qaytarılır.')"/>
             @endcan
         </x-slot:actions>
@@ -31,7 +31,7 @@
     </div>
 
     {{-- Flow: seller -> us -> buyer --}}
-    <ol class="grid md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3 mb-6" aria-label="{{ __('Trade axını') }}">
+    <ol class="grid md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3 mb-6" aria-label="{{ __('Sifariş axını') }}">
         <li class="card p-4">
             <div class="text-xs text-muted">{{ __('Satıcı (məhsulu ondan alırıq)') }}</div>
             <div class="font-semibold truncate">{{ $deal->supplier?->name ?? '—' }}</div>
@@ -64,7 +64,7 @@
     @endphp
     @include('deals._obligations')
 
-    <nav class="deal-steps mb-6" aria-label="{{ __('Trade bölmələri') }}">
+    <nav class="deal-steps mb-6" aria-label="{{ __('Sifariş bölmələri') }}">
         @foreach($tabs as $key => [$no, $label, $count])
             <a href="{{ route('deals.show', [$deal, 'tab' => $key]) }}" @class(['deal-step', 'is-active' => $tab === $key]) @if($tab === $key) aria-current="page" @endif>
                 <span class="deal-step-no">@if($no){{ $no }}@else<x-icon name="signature" class="size-4"/>@endif</span>

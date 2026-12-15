@@ -193,7 +193,7 @@ class LogisticsService
         $act->loadMissing('deal');
         $r = Reminder::firstOrCreate(['dedupe_key' => 'logistics-act:'.$act->id.':'.$act->planned_date->toDateString()], [
             'user_id' => auth()->id(), 'source' => 'logistics_payment',
-            'title' => 'Logistika ödənişi: '.($act->logistics_invoice_number ? 'invoys '.$act->logistics_invoice_number : 'akt '.$act->act_number), 'body' => money($act->amount, $act->currency).' · Trade '.$act->deal->code,
+            'title' => 'Logistika ödənişi: '.($act->logistics_invoice_number ? 'invoys '.$act->logistics_invoice_number : 'akt '.$act->act_number), 'body' => money($act->amount, $act->currency).' · Sifariş '.$act->deal->code,
             'url' => route('deals.show', [$act->deal_id, 'tab' => 'logistics'], false), 'remindable_type' => 'logistics_act', 'remindable_id' => $act->id,
             'remind_at' => $act->planned_date->copy()->setTime(9, 0),
         ]);

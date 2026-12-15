@@ -20,7 +20,7 @@ class AtfCompleteCommand extends Command
 {
     protected $signature = 'glaust:atf-complete {company : id} {payload} {--dry : only say what would be done}';
 
-    protected $description = 'İdxal olunmuş Trade-lərə çatışmayan logistikanı ATF sətirlərindən əlavə edir';
+    protected $description = 'İdxal olunmuş sifarişlərə çatışmayan logistikanı ATF sətirlərindən əlavə edir';
 
     public function handle(AtfImporter $importer): int
     {
@@ -48,7 +48,7 @@ class AtfCompleteCommand extends Command
             foreach ($rows as $row) {
                 $inv = Invoice::with('deal')->where('type', 'supplier')->where('number', (string) $row['seller_no'])->first();
                 if (! $inv) {
-                    $this->line("{$row['seller_no']}: Trade yoxdur");
+                    $this->line("{$row['seller_no']}: Sifariş yoxdur");
 
                     continue;
                 }

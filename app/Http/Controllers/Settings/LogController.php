@@ -139,7 +139,7 @@ class LogController extends Controller
     public static function types(): array
     {
         return ['project' => __('Layihə'), 'task' => __('Tapşırıq'), 'contract' => __('Müqavilə'), 'counterparty' => __('Kontragent'), 'bank_transaction' => __('Bank əməliyyatı'),
-            'bank_account' => __('Bank hesabı'), 'shipment' => __('Yük'), 'deal' => 'Trade', 'invoice' => __('Faktura'), 'shipment_cost' => __('Logistika xərci'), 'user' => __('İstifadəçi'), 'role' => __('Rol'), 'company' => __('Şirkət')];
+            'bank_account' => __('Bank hesabı'), 'shipment' => __('Yük'), 'deal' => 'Sifariş', 'invoice' => __('Faktura'), 'shipment_cost' => __('Logistika xərci'), 'user' => __('İstifadəçi'), 'role' => __('Rol'), 'company' => __('Şirkət')];
     }
 
     public static function actions(): array

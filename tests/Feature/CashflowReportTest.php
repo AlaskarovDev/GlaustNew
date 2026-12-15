@@ -55,7 +55,7 @@ class CashflowReportTest extends TestCase
         $this->assertCount(1, $seller['details']['2025-01']);
         $this->assertSame(130100.9, $seller['details']['2025-01'][0]['v']);
         $this->assertStringContainsString(num(73644.8).' EUR × 1,7666', $seller['details']['2025-01'][0]['c']);
-        $this->assertStringContainsString('Trade '.$deal->code, $seller['details']['2025-01'][0]['t']);
+        $this->assertStringContainsString('Sifariş '.$deal->code, $seller['details']['2025-01'][0]['t']);
         $fx = collect($d['payments'])->firstWhere('label', 'Kurs fərqi');
         $this->assertSame([613.68, 915.48], collect($fx['details']['2025-01'])->pluck('v')->sort()->values()->all());
         $this->assertSame(['in' => 0.0, 'out' => 0.0, 'other' => 0.0], $d['before']);

@@ -103,14 +103,14 @@ class ReconciliationAct
         // the statement: every invoice as first billed, each change, each payment — by day, a running balance per currency
         $rows = [];
         foreach ($invoices as $i) {
-            $rows[] = ['date' => $i['date'], 'doc' => $i['kind'].' № '.$i['number'], 'text' => $i['deal'] ? 'Trade '.$i['deal']->code : '', 'cur' => $i['cur'], 'debit' => $i['initial'], 'credit' => 0.0, 'url' => $i['url']];
+            $rows[] = ['date' => $i['date'], 'doc' => $i['kind'].' № '.$i['number'], 'text' => $i['deal'] ? 'Sifariş '.$i['deal']->code : '', 'cur' => $i['cur'], 'debit' => $i['initial'], 'credit' => 0.0, 'url' => $i['url']];
             foreach ($i['changes'] as $c) {
                 $rows[] = ['date' => $c['date'], 'doc' => __('Dəyişmə').' · '.$i['number'], 'text' => $c['reason'], 'cur' => $i['cur'],
                     'debit' => max(0, $c['diff']), 'credit' => max(0, -$c['diff']), 'url' => $i['url']];
             }
         }
         foreach ($payments as $p) {
-            $rows[] = ['date' => $p['date'], 'doc' => $p['in'] ? __('Ödəniş (daxilolma)') : __('Geri ödəniş'), 'text' => trim(($p['deal'] ? 'Trade '.$p['deal']->code.' · ' : '').$p['purpose'], ' ·'),
+            $rows[] = ['date' => $p['date'], 'doc' => $p['in'] ? __('Ödəniş (daxilolma)') : __('Geri ödəniş'), 'text' => trim(($p['deal'] ? 'Sifariş '.$p['deal']->code.' · ' : '').$p['purpose'], ' ·'),
                 'cur' => $p['cur'], 'debit' => $p['in'] ? 0.0 : $p['amount'], 'credit' => $p['in'] ? $p['amount'] : 0.0, 'url' => $p['url']];
         }
         usort($rows, fn ($a, $b) => [$a['date'], $a['credit'] > 0] <=> [$b['date'], $b['credit'] > 0]);

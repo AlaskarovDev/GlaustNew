@@ -19,7 +19,7 @@
         <div class="card p-4 text-sm"><div class="text-xs text-muted">{{ __('Sənədlər') }}</div>
             @if($r->supplier_invoice_no)<div>{{ __('Faktura') }} {{ $r->supplier_invoice_no }}@if($r->supplier_invoice_date) · {{ azdate($r->supplier_invoice_date) }}@endif</div>@endif
             @if($r->order)<a href="{{ route('purchasing.orders.show', $r->order) }}" class="block text-brand-ink hover:underline">{{ __('Sifariş') }} {{ $r->order->doc_no }}</a>@endif
-            @if($r->deal)<a href="{{ route('deals.show', $r->deal) }}" class="block text-brand-ink hover:underline">Trade {{ $r->deal->code }}</a>@endif</div>
+            @if($r->deal)<a href="{{ route('deals.show', $r->deal) }}" class="block text-brand-ink hover:underline">Sifariş {{ $r->deal->code }}</a>@endif</div>
     </div>
 
     <section class="card overflow-hidden mb-6">

@@ -7,7 +7,7 @@
 @endphp
 <x-layouts.app :title="'Packing List '.$doc->number" wide>
     <x-page-header :title="'Packing List № '.$doc->number" :back="route('deals.show', [$doc->deal, 'tab' => 'invoices'])"
-                   :subtitle="__('Qablaşdırma siyahısı').' · '.($doc->counterparty?->name ?? '').' · Trade '.$doc->deal?->code">
+                   :subtitle="__('Qablaşdırma siyahısı').' · '.($doc->counterparty?->name ?? '').' · Sifariş '.$doc->deal?->code">
         <x-slot:actions>
             @if($proforma)<a href="{{ route('sales-documents.show', $proforma) }}" class="btn btn-secondary"><x-icon name="contract" class="size-4"/> Proforma</a>@endif
             <a href="{{ route('sales-documents.pdf', [$doc, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-secondary"><x-icon name="eye" class="size-4"/> {{ __('PDF-ə bax') }}</a>

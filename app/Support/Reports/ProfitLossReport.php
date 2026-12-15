@@ -149,7 +149,7 @@ class ProfitLossReport
         for ($y = (int) substr($from, 0, 4); $y <= (int) substr($to, 0, 4); $y++) {
             $yearEnd = min("{$y}-12-31", $end);
             foreach (app(TradeReport::class)->rows($deals, null, $yearEnd) as $r) {
-                $trade = 'Trade '.$r['deal']->code.' · '.$r['seller_no'];
+                $trade = 'Sifariş '.$r['deal']->code.' · '.$r['seller_no'];
                 $act = $r['BI'] instanceof \DateTimeInterface ? $r['BI']->format('Y-m-d') : null;
                 if ($act && substr($act, 0, 4) === (string) $y && $act <= $yearEnd) {
                     $add('217.2', $act, (float) $r['BM'], ['t' => $trade, 'c' => num((float) $r['H']).' '.$r['saleCur'].' × '.rate_fmt((float) $r['BK']).' CBAR · '.__('akt').' '.azdate($act)]);

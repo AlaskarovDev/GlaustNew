@@ -1,6 +1,6 @@
 @php $editing = $deal->exists; @endphp
-<x-layouts.app :title="$editing ? 'Trade '.$deal->code : 'Yeni Trade'">
-    <x-page-header :title="$editing ? 'Trade '.$deal->code : 'Yeni Trade'" :back="$editing ? route('deals.show', $deal) : route('projects.show', [$project, 'tab' => 'deals'])"
+<x-layouts.app :title="$editing ? 'Sifariş '.$deal->code : 'Yeni sifariş'">
+    <x-page-header :title="$editing ? 'Sifariş '.$deal->code : 'Yeni sifariş'" :back="$editing ? route('deals.show', $deal) : route('projects.show', [$project, 'tab' => 'deals'])"
                    :subtitle="__('Layihə: ').$project->code.' · '.$project->name.__(' — məhsulu satıcıdan alıb alıcıya satırıq')"/>
 
     @if($errors->any())
@@ -15,9 +15,13 @@
         @if($editing) @method('PUT') @endif
         <div class="space-y-6 min-w-0">
             <section class="card p-6">
-                <h2 class="text-base font-semibold mb-5">{{ __('Trade') }}</h2>
+                <h2 class="text-base font-semibold mb-5">{{ __('Sifariş') }}</h2>
                 <div class="grid sm:grid-cols-4 gap-4">
-                    <x-input name="code" :label="__('Kod')" :value="$deal->code" required class="font-mono" :hint="__('Avtomatik')"/>
+                    <x-input name="code" :label="__('Kod')" :value="$deal->code" required class="font-mono" :hint="$editing ? __('Avtomatik') : __('Satıcı · biz · alıcı baş hərfləri')"/>
+                    @unless($editing)
+                        <input type="hidden" name="suggested_code" value="{{ old('suggested_code', $deal->code) }}">
+                        <input type="hidden" name="suggested_title" value="{{ old('suggested_title', $deal->title) }}">
+                    @endunless
                     <x-input name="title" :label="__('Ad')" :value="$deal->title" required wrapper="sm:col-span-3" :placeholder="__('Məs: Boya partiyası — oktyabr')"/>
                     <x-input name="deal_date" type="date" :label="__('Tarix')" :value="$deal->deal_date" required/>
                     <x-select name="currency" :label="__('Alış hansı valyuta ilə olacaq')" :hint="__('Satıcıya ödəniş və onun fakturası bu valyutadadır')" :options="array_combine(config('glaust.currencies'), config('glaust.currencies'))" :value="$deal->currency" required/>
@@ -39,7 +43,7 @@
                 <button class="btn btn-primary flex-1" :disabled="busy"><x-icon name="check" class="size-4"/> {{ $editing ? 'Yadda saxla' : 'Yarat' }}</button>
             </div>
             @unless($editing)
-                <p class="text-xs text-muted px-1">{{ __('Növbəti addım: Trade yaradıldıqdan sonra satıcının fakturasını (proforma) Excel şablonu ilə import edəcəksiniz.') }}</p>
+                <p class="text-xs text-muted px-1">{{ __('Növbəti addım: Sifariş yaradıldıqdan sonra satıcının fakturasını (proforma) Excel şablonu ilə import edəcəksiniz.') }}</p>
             @endunless
         </aside>
     </form>

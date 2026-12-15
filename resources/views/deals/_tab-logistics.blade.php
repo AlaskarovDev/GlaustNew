@@ -208,7 +208,7 @@
                   x-data="logisticsPay({ mode: 'new', currency: @js(old('currency', $openInvoice?->logistics_currency ?? 'EUR')), amount: @js((string) old('amount', $openInvoice && $coverage[$openInvoice->id]['left'] > 0.01 ? $coverage[$openInvoice->id]['left'] : '')), actDate: @js(old('logistics_invoice_date', $today)), today: @js($today), plan: @js(old('payment_plan', 'invoice')), plannedDate: @js(old('planned_date', '')), hasAct: @js((bool) old('has_act')), accounts: @js($accountsData), fees: @js($fees) })">
                 @csrf
                 <header class="flex items-start justify-between gap-4 px-6 py-4 border-b border-line">
-                    <div><h2 id="la-title" class="text-lg font-semibold">{{ __('Logistika invoysu əlavə et') }}</h2><p class="text-xs text-muted">Trade {{ $deal->code }} {{ __('· məbləğ invoys tarixinin CBAR kursları ilə hesablanır') }}</p></div>
+                    <div><h2 id="la-title" class="text-lg font-semibold">{{ __('Logistika invoysu əlavə et') }}</h2><p class="text-xs text-muted">Sifariş {{ $deal->code }} {{ __('· məbləğ invoys tarixinin CBAR kursları ilə hesablanır') }}</p></div>
                     <button type="button" class="btn btn-ghost btn-icon" @click="open = false" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-5"/></button>
                 </header>
                 <div class="overflow-y-auto p-6 space-y-6">

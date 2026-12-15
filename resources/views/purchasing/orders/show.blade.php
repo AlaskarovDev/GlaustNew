@@ -18,7 +18,7 @@
     <div class="flex flex-wrap gap-2 -mt-3 mb-6"><span class="badge badge-{{ $st }}">{{ __($sl) }}</span>
         @if($order->expected_date)<span class="badge badge-slate">{{ __('Gözlənilir') }}: {{ azdate($order->expected_date) }}</span>@endif
         @if($order->warehouse)<span class="badge badge-slate">{{ $order->warehouse->label() }}</span>@endif
-        @if($order->deal)<a href="{{ route('deals.show', $order->deal) }}" class="badge badge-teal">Trade {{ $order->deal->code }}</a>@endif</div>
+        @if($order->deal)<a href="{{ route('deals.show', $order->deal) }}" class="badge badge-teal">Sifariş {{ $order->deal->code }}</a>@endif</div>
 
     <section class="card overflow-hidden mb-6">
         <div class="overflow-x-auto"><table class="table-g text-[13px]">

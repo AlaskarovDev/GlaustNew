@@ -17,7 +17,7 @@ class TradePickerTest extends TestCase
         [$admin, $inv] = $this->calculated();
         $id = $inv->deal_id;
         foreach (['profit', 'cashflow', 'founders', 'summary'] as $report) {
-            $this->get(route('analytics.show', ['report' => $report, 'deal_id' => [$id, $id + 999]]))->assertOk()->assertSee('Trade seçilib', false);
+            $this->get(route('analytics.show', ['report' => $report, 'deal_id' => [$id, $id + 999]]))->assertOk()->assertSee('Sifariş seçilib', false);
             $this->get(route('analytics.show', ['report' => $report, 'deal_id' => $id]))->assertOk();
         }
         $this->inTenant($admin, function () use ($id) {

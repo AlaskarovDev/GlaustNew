@@ -1,5 +1,5 @@
 <x-layouts.app :title="$title" wide>
-    <x-page-header :title="$title" :icon="$icon" :subtitle="__('Satıcı fakturası, alıcı fakturası, kurslar, logistika və nəticə — hər Trade üzrə, şirkətin ATF cədvəlinin qaydası ilə')">
+    <x-page-header :title="$title" :icon="$icon" :subtitle="__('Satıcı fakturası, alıcı fakturası, kurslar, logistika və nəticə — hər sifariş üzrə, şirkətin ATF cədvəlinin qaydası ilə')">
         <x-slot:actions>
             @php $q = array_filter(['report' => 'summary', 'project_id' => $projectId, 'deal_id' => $dealId, 'as_month' => $asOf ? substr($asOf, 0, 7) : null]); @endphp
             @if($forecast)
@@ -44,11 +44,11 @@
             </select>
         </label>
         <div class="min-w-[260px] flex-1">
-            <span class="field-label">Trade</span>
+            <span class="field-label">Sifariş</span>
             <x-trade-picker :items="$dealList->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.' · '.($d->supplier?->name ?? '—').' → '.($d->counterparty?->name ?? '—')])" :selected="$dealId"/>
         </div>
         <label class="min-w-[200px]">
-            <span class="field-label">{{ __('Bitməyən Trade-lər') }}</span>
+            <span class="field-label">{{ __('Bitməyən sifarişlər') }}</span>
             <input type="month" name="as_month" value="{{ $month }}" max="{{ $lastMonth }}" class="input font-mono @if($monthError) is-invalid @endif" aria-describedby="as-month-hint">
             <span id="as-month-hint" class="block text-[11px] text-muted mt-1">{{ __('ay və il — kurs ayın son gününə götürülür; boş: akt olanda') }}</span>
         </label>
@@ -65,7 +65,7 @@
         <div class="card border-saffron/40 bg-saffron-soft/50 p-4 mb-6 flex items-start gap-3 text-sm">
             <x-icon name="calendar" class="size-5 text-saffron shrink-0"/>
             <div><span class="font-semibold">{{ __(':v1 ay sonuna görə', ['v1' => azdate($asOf)]) }}</span> —
-                {{ __('aktı olmayan (və ya aktı ay sonundan sonra olan) Trade-lər bu günün CBAR kursu ilə qiymətləndirilir: ay sonu akt tarixinin yerinə keçir, ondan sonrakı ödənişlər hələ baş verməmiş sayılır. Belə sətirlər «ay sonu» nişanı ilə göstərilir.') }}
+                {{ __('aktı olmayan (və ya aktı ay sonundan sonra olan) sifarişlər bu günün CBAR kursu ilə qiymətləndirilir: ay sonu akt tarixinin yerinə keçir, ondan sonrakı ödənişlər hələ baş verməmiş sayılır. Belə sətirlər «ay sonu» nişanı ilə göstərilir.') }}
                 {{ __('Məzənnə fərqi 1C metodu ilə 1 yanvar → ay sonu dövrü üçün hesablanır; maddələr üzrə və seçilmiş ayın sütunları əlavə olundu.') }}</div>
         </div>
     @endif
@@ -81,7 +81,7 @@
     @endif
 
     @if(! $rows)
-        <div class="card"><x-empty icon="layers" :title="__('Hesablanacaq faktura yoxdur')" :text="__('Seçilən layihədə / Trade-də satıcı fakturası daxil edildikdən sonra hesabat burada avtomatik qurulur.')"/></div>
+        <div class="card"><x-empty icon="layers" :title="__('Hesablanacaq faktura yoxdur')" :text="__('Seçilən layihədə / sifarişdə satıcı fakturası daxil edildikdən sonra hesabat burada avtomatik qurulur.')"/></div>
     @else
         {{-- the results at a glance --}}
         <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4 mb-6 stagger">
@@ -103,7 +103,7 @@
             <div class="card p-5" style="--i:3">
                 <div class="flex items-center gap-2 text-xs text-muted"><x-icon name="transfer" class="size-4"/> {{ __('Bank məzənnə fərqləri') }}</div>
                 <div @class(['mt-1 text-2xl font-semibold font-mono tabular-nums', 'text-danger' => $fx > 0, 'text-success' => $fx < 0])>{{ $fx > 0 ? '−' : ($fx < 0 ? '+' : '') }}{{ money(abs($fx)) }}</div>
-                <div class="text-[11px] text-faint mt-0.5">{{ count($rows) }} {{ __('faktura') }} · {{ $trades }} Trade</div>
+                <div class="text-[11px] text-faint mt-0.5">{{ count($rows) }} {{ __('faktura') }} · {{ $trades }} sifariş</div>
             </div>
             <div class="card p-5" style="--i:4">
                 <div class="flex items-center gap-2 text-xs text-muted"><x-icon name="scale" class="size-4"/> {{ __('Məzənnə fərqi — 214 / 219.3') }}</div>
@@ -111,7 +111,7 @@
                     <span class="text-lg text-success" title="{{ __('Müsbət məzənnə fərqi') }} · 214">+{{ money($sum('C1_P') ?? 0) }}</span>
                     <span class="text-lg text-danger" title="{{ __('Mənfi məzənnə fərqi') }} · 219.3">−{{ money($sum('C1_N') ?? 0) }}</span>
                 </div>
-                <div class="text-[11px] text-faint mt-0.5">{{ $oneC ? __('1C metodu: 1 yanvar → :v1', ['v1' => azdate($oneC)]) : __('1C metodu: Trade-lərin bütün müddəti') }}</div>
+                <div class="text-[11px] text-faint mt-0.5">{{ $oneC ? __('1C metodu: 1 yanvar → :v1', ['v1' => azdate($oneC)]) : __('1C metodu: Sifarişlərin bütün müddəti') }}</div>
             </div>
         </div>
 
@@ -173,7 +173,7 @@
                                     ])>
                                         @if($k === 'seller_no')
                                             <a href="{{ route('invoices.show', $r['invoice']) }}" class="font-mono font-medium text-ink hover:text-brand-ink">{{ $v }}</a>
-                                            <a href="{{ route('deals.show', $r['deal']) }}" class="block text-[10px] text-muted hover:text-brand-ink">Trade {{ $r['deal']->code }}</a>
+                                            <a href="{{ route('deals.show', $r['deal']) }}" class="block text-[10px] text-muted hover:text-brand-ink">Sifariş {{ $r['deal']->code }}</a>
                                             @if($r['provisional'])<span class="badge badge-amber !text-[10px] !h-5 mt-0.5">{{ __('ay sonu') }}</span>@endif
                                         @elseif($k === 'BI' && $r['provisional'])
                                             {{ $fmt($r, $k) }} <span class="badge badge-amber !text-[10px] !h-5">{{ __('ay sonu') }}</span>
@@ -227,11 +227,11 @@
                             {{-- 1C: the postings behind the figure, each a step between two points (no netting) --}}
                             <template x-if="meta[open].onec">
                                 <div>
-                                    <div class="text-[11px] uppercase tracking-wider text-muted mb-2">{{ $oneC ? __('Yazılışlar (dövr: 1 yanvar → ay sonu)') : __('Yazılışlar (Trade-in bütün müddəti)') }}</div>
+                                    <div class="text-[11px] uppercase tracking-wider text-muted mb-2">{{ $oneC ? __('Yazılışlar (dövr: 1 yanvar → ay sonu)') : __('Yazılışlar (Sifarişin bütün müddəti)') }}</div>
                                     <div class="space-y-3">
                                         <template x-for="(c, n) in cells.filter(c => c.e && c.e.length)" :key="'e' + n">
                                             <div class="rounded-lg border border-line overflow-hidden">
-                                                <div class="px-3 py-2 bg-surface-2 text-sm"><span class="font-mono font-medium" x-text="c.label"></span> <span class="text-[11px] text-muted" x-text="'· Trade ' + c.trade"></span></div>
+                                                <div class="px-3 py-2 bg-surface-2 text-sm"><span class="font-mono font-medium" x-text="c.label"></span> <span class="text-[11px] text-muted" x-text="'· Sifariş ' + c.trade"></span></div>
                                                 <table class="table-g text-[12px]">
                                                     <tbody>
                                                     <template x-for="(e, j) in c.e.filter(e => ['C1_A', 'C1_B', 'C1_C', 'C1_D', 'C1_E'].includes(meta[open].key) ? e.col === meta[open].key : true)" :key="j">
@@ -262,7 +262,7 @@
                                         <tbody>
                                             <template x-for="(c, n) in cells" :key="n">
                                                 <tr>
-                                                    <td class="whitespace-nowrap"><span class="font-mono" x-text="c.label"></span> <span class="block text-[11px] text-muted" x-text="'Trade ' + c.trade"></span></td>
+                                                    <td class="whitespace-nowrap"><span class="font-mono" x-text="c.label"></span> <span class="block text-[11px] text-muted" x-text="'Sifariş ' + c.trade"></span></td>
                                                     <template x-for="i in meta[open].in" :key="i.k"><td class="num text-muted whitespace-nowrap"><span x-text="c.v[i.k]"></span><span class="block text-[11px] text-faint font-sans" x-show="c.d[i.k]" x-text="c.d[i.k]"></span></td></template>
                                                     <td class="num font-semibold whitespace-nowrap bg-brand-soft/30"><span x-text="c.v[open]"></span><span class="block text-[11px] font-normal text-faint font-sans" x-show="c.d[open]" x-text="c.d[open]"></span></td>
                                                 </tr>

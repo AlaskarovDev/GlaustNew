@@ -66,12 +66,12 @@ class ProjectReport
                 'sold' => (float) $rs->sum('H'), 'saleCur' => $saleCur, 'received' => (float) $deal->payments->where('currency', $saleCur)->sum('amount'),
                 'bought' => (float) $rs->sum('D'), 'cur' => $cur, 'paid' => (float) $deal->supplierPayments->sum('amount'), 'op' => $op,
                 // what the operation-day figure is made of (the page opens it on a click)
-                'opWhy' => $operation ? ['h' => ($deal->title ?: 'Trade '.$deal->code).' · '.__('Əməliyyat tarixinə və fakt'), 'a' => __('Əməliyyat tarixinə'),
+                'opWhy' => $operation ? ['h' => ($deal->title ?: 'Sifariş '.$deal->code).' · '.__('Əməliyyat tarixinə və fakt'), 'a' => __('Əməliyyat tarixinə'),
                     's' => __('əməliyyat').': '.($rs->max(fn ($r) => $r['X'] instanceof \DateTimeInterface ? $r['X']->format('Y-m-d') : null) ? azdate($rs->max(fn ($r) => $r['X'] instanceof \DateTimeInterface ? $r['X']->format('Y-m-d') : null)) : '—')
                         .' · '.__('akt').': '.($day ? azdate($day) : __('hələ yoxdur')),
                     'rows' => $opRows, 'v' => $op, 'f' => $done ? round((float) $rs->sum(fn ($r) => (float) ($r['BT'] ?? 0)) - ($netFx ? $fxAmt : 0), 2) : null] : null,
-                'fcWhy' => $forecast ? $this->forecastWhy($deal->title ?: 'Trade '.$deal->code, $fcRows[$deal->id] ?? collect(), $rs, $done, $netFx ? $fxAmt : 0.0) : null,
-                'fxWhy' => ['kind' => 'fx', 'h' => ($deal->title ?: 'Trade '.$deal->code).' · '.__('Bank kurs fərqi necə yarandı'), 's' => __('bankın kursu ilə CBAR arasındakı fərq'), 'rows' => $fxRows, 'v' => -$fxAmt]];
+                'fcWhy' => $forecast ? $this->forecastWhy($deal->title ?: 'Sifariş '.$deal->code, $fcRows[$deal->id] ?? collect(), $rs, $done, $netFx ? $fxAmt : 0.0) : null,
+                'fxWhy' => ['kind' => 'fx', 'h' => ($deal->title ?: 'Sifariş '.$deal->code).' · '.__('Bank kurs fərqi necə yarandı'), 's' => __('bankın kursu ilə CBAR arasındakı fərq'), 'rows' => $fxRows, 'v' => -$fxAmt]];
             if (! $done) {
                 $open[] = $trade + ['project' => $deal->project?->name ?? __('Layihəsiz')];
 
@@ -258,7 +258,7 @@ class ProjectReport
             }
         }
         if (! $rows) {
-            $rows[] = ['t' => __('Bu Trade üçün valyuta alış-satışı yazılmayıb'), 'c' => null, 'v' => 0.0];
+            $rows[] = ['t' => __('Bu sifariş üçün valyuta alış-satışı yazılmayıb'), 'c' => null, 'v' => 0.0];
         }
 
         return [round($sum, 2), $rows];

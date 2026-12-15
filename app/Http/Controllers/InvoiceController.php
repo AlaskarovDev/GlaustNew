@@ -52,7 +52,7 @@ class InvoiceController extends Controller
         ], [], ['file' => __('Faktura faylı'), 'invoice_date' => __('Faktura tarixi')]);
 
         if (! $deal->purchase_contract_id || ! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə Trade-də «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
+            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə sifarişdə «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
         }
 
         $file = $request->file('file');
@@ -146,7 +146,7 @@ class InvoiceController extends Controller
 
         $existing = $deal->invoices()->where('type', 'supplier')->whereIn('number', array_map('strval', array_keys($parsed['invoices'])))->pluck('number')->all();
         if ($existing) {
-            return back()->withInput()->with('error', __('Bu proforma(lar) artıq bu Trade-də var: ').implode(', ', $existing).__('. Təkrar import edilmədi.'));
+            return back()->withInput()->with('error', __('Bu proforma(lar) artıq bu sifarişdə var: ').implode(', ', $existing).__('. Təkrar import edilmədi.'));
         }
         self::purgeDeleted($deal, array_keys($parsed['invoices']));   // a deleted invoice with the same number may be imported again
 
@@ -217,7 +217,7 @@ class InvoiceController extends Controller
     {
         $this->authorize('projects.create');
         if (! $deal->purchase_contract_id || ! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə Trade-də «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
+            return back()->with('error', __('Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə sifarişdə «Məhsulu satan tərəf» və onun müqaviləsini seçin.'));
         }
         $request->merge(['amount' => parse_number($request->input('amount'))]);
         $data = $request->validate([
@@ -680,7 +680,7 @@ class InvoiceController extends Controller
             };
         }
         $title = $invoice->typeLabel().' '.$invoice->number;
-        $filters = [($invoice->counterparty?->name ?? '').' · '.azdate($invoice->invoice_date).' · Trade '.$invoice->deal?->code];
+        $filters = [($invoice->counterparty?->name ?? '').' · '.azdate($invoice->invoice_date).' · Sifariş '.$invoice->deal?->code];
         $name = 'faktura-'.Str::slug($invoice->number).'-'.now()->format('Y-m-d');
 
         return $request->query('format') === 'pdf'

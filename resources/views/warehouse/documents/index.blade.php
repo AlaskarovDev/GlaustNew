@@ -16,7 +16,7 @@
             <x-empty icon="list" :title="__('Sənəd yoxdur')" :text="__('«Yeni sənəd» ilə mədaxil, açılış və ya başqa sənəd yaradın.')"/>
         @else
             <div class="overflow-x-auto"><table class="table-g table-stack text-[13px]">
-                <thead><tr><th>{{ __('Tarix') }}</th><th>{{ __('Sənəd') }}</th><th>{{ __('Anbar') }}</th><th>{{ __('Kontragent / Trade') }}</th><th class="!text-right">{{ __('Miqdar') }}</th><th class="!text-right">{{ __('Maya (AZN)') }}</th></tr></thead>
+                <thead><tr><th>{{ __('Tarix') }}</th><th>{{ __('Sənəd') }}</th><th>{{ __('Anbar') }}</th><th>{{ __('Kontragent / sifariş') }}</th><th class="!text-right">{{ __('Miqdar') }}</th><th class="!text-right">{{ __('Maya (AZN)') }}</th></tr></thead>
                 <tbody>
                 @foreach($docs as $d)
                     <tr @class(['opacity-50' => $d->isCancelled()])>
@@ -24,7 +24,7 @@
                         <td data-label="{{ __('Sənəd') }}"><a href="{{ route('warehouse.documents.show', $d) }}" class="font-mono font-medium text-ink hover:text-brand-ink">{{ $d->doc_no }}</a>
                             <div class="text-[11px] text-muted">{{ $d->typeLabel() }}@if($d->isCancelled()) · <span class="text-danger">{{ __('ləğv edilib') }}</span>@endif</div></td>
                         <td data-label="{{ __('Anbar') }}" class="text-xs">{{ $d->warehouse?->code }}@if($d->toWarehouse) → {{ $d->toWarehouse->code }}@endif</td>
-                        <td data-label="{{ __('Kontragent / Trade') }}" class="text-xs">{{ $d->counterparty?->name }}@if($d->deal)<div><a href="{{ route('deals.show', $d->deal) }}" class="text-brand-ink hover:underline">{{ $d->deal->code }}</a></div>@endif</td>
+                        <td data-label="{{ __('Kontragent / sifariş') }}" class="text-xs">{{ $d->counterparty?->name }}@if($d->deal)<div><a href="{{ route('deals.show', $d->deal) }}" class="text-brand-ink hover:underline">{{ $d->deal->code }}</a></div>@endif</td>
                         <td data-label="{{ __('Miqdar') }}" class="num">{{ num($d->total_qty, 3) }}</td>
                         <td data-label="{{ __('Maya (AZN)') }}" class="num font-semibold">{{ money($d->total_cost) }}</td>
                     </tr>

@@ -2,6 +2,8 @@
 
 This guide describes what the system does and where each thing is. UI labels are quoted exactly as they appear in the Azerbaijani interface, in «guillemets». When answering, name the path as: menu section → menu item → page → tab → section → button. If a feature is not described here, do not invent it; say you are not sure, or that it is not available (see «Not available» at the end).
 
+**Naming:** this guide says *Trade* for one buy-and-resell lot; the interface calls it «Sifariş» (plural «Sifarişlər»; codes like FAP/01 — the first letters of the seller, our company and the buyer, numbered per that trio). When answering in Azerbaijani, say «sifariş», never «Trade».
+
 ## 1. Basics
 
 ### 1.1 What the system is
@@ -221,8 +223,8 @@ The usual order of work:
 The project board «Layihə idarəetməsi» (section 4) follows these facts automatically.
 
 ### 3.1 Create a Trade
-- **Path:** «Layihələr» → open the project → button «Yeni Trade». If the project has no Trades, the «Trade-lər» tab shows «Trade yarat». Needs projects create.
-- **Form «Yeni Trade», card «Trade»:**
+- **Path:** «Layihələr» → open the project → button «Yeni sifariş». If the project has no Trades, the «Sifarişlər» tab shows «Sifariş yarat». Needs projects create.
+- **Form «Yeni sifariş», card «Sifariş»:**
   - «Kod»: automatic, editable, must be unique.
   - «Ad»: for example «Boya partiyası — oktyabr».
   - «Tarix».
@@ -488,7 +490,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Profit:** the date of the last logistics act is the «Akt tarixinə» stage of the profit calculation.
 
 ### 3.11 Tab «₼ Maliyyə icmalı»
-- **«Valyuta üzrə vəziyyət»:** per currency, «Ödəməliyik», «Trade üçün alınıb», «Xərclənib», «Əldə qalıb», and «Daha alınmalı» or «Artıq alınıb». It is linked to «Valyuta alış-satışı» when a Trade is chosen there.
+- **«Valyuta üzrə vəziyyət»:** per currency, «Ödəməliyik», «Sifariş üçün alınıb», «Xərclənib», «Əldə qalıb», and «Daha alınmalı» or «Artıq alınıb». It is linked to «Valyuta alış-satışı» when a Trade is chosen there.
 - Exchange-rate results of the Trade.
 - **«Maliyyə əməliyyatları»:** all incoming payments, seller and logistics payments, bank fees, expenses and currency exchanges by date («Daxil» / «Çıxış»).
 
@@ -515,7 +517,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Company picker** (if you have several companies): «Bütün şirkətlər» or one company. «Mənim üçün həmişə bütün şirkətləri göstər» (or «…bu şirkətdən göstər») saves your default.
 - **Counters and filters:**
   - Counters: «Açıq», «Gecikən», «Məndə».
-  - Search «Trade, alıcı, satıcı, layihə…».
+  - Search «Sifariş, alıcı, satıcı, layihə…».
   - «Məsul».
   - «Yalnız məndə olanlar», «Gecikənlər», «Bütün bitənlər». By default only finished cards from the last 30 days are shown.
   - «Tətbiq et», «Təmizlə».
@@ -523,7 +525,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Lövhə»: Kanban, one column per step, with the count and the WIP limit. The limit is a visual warning only.
   - «Təqvim»: step deadlines, Trade targets 🏁 and card items.
   - «Siyahı»: columns «Addım», «İndi görüləcək iş», «Kimdə», «Növbəti», «Vaxt».
-  - «Statistika»: KPIs such as «Açıq Trade-lər», «Gecikən addımlar», «48 saatda bitməli», «Vaxtında bitən addımlar»; charts; and the table «İşçilər üzrə KPI».
+  - «Statistika»: KPIs such as «Açıq sifarişlər», «Gecikən addımlar», «48 saatda bitməli», «Vaxtında bitən addımlar»; charts; and the table «İşçilər üzrə KPI».
 - **Default steps:** «Başlanğıc», «Qiymət və sənədlər», «Ödənişlər», «Daşınma və bağlanış», «Tamamlandı». Each has a duration in working days (Mon–Fri) and a checklist.
 - **Automatic movement:** cards move forward when the system sees the facts: invoice import, payments, act and so on. Checklist items marked ⚡ («sistem yoxlayır») tick themselves. They cannot be unticked or deleted by hand.
 - **Moving a card by hand:**
@@ -532,7 +534,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Users with settings update can tick «Tamamlanmamış məcburi işlərə baxmadan keçir».
   - A card moved by hand is locked 🔒 («Əl ilə yerləşdirilib — sistem bu addımdan özü keçirmir»). The system no longer moves it.
 - **In the card (click it):**
-  - Step stepper with times, «Son müddət», «Trade-in hədəfi», and «Trade-i aç».
+  - Step stepper with times, «Son müddət», «Sifarişin hədəfi», and «Sifarişi aç».
   - **Hand over, «Hazırda kimdədir»:** choose «Kimə ötürülsün…», optionally write «Qeyd (istəyə bağlı): nə edilməlidir», then click «Ötür». The person gets a reminder and an email.
   - **«Növbəti addımı edəcək»:** choose a person (default «Addımın öz icraçısı»), then click «Saxla».
   - **Checklist «… addımının işləri»:**
@@ -544,7 +546,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
     6. Click «Əlavə et».
     - Manual items can be ticked and deleted.
   - **«Kimdə nə qədər qaldı»:** time per person.
-  - **«Prioritet və tarixlər»:** «Prioritet», «Bu addımın son müddəti», «Trade-in bitmə hədəfi», then «Yadda saxla».
+  - **«Prioritet və tarixlər»:** «Prioritet», «Bu addımın son müddəti», «Sifarişin bitmə hədəfi», then «Yadda saxla».
   - **«Şərhlər və tarixçə»:** write in «Şərh yazın…», optionally choose people in «Bildiriş göndər», then click «Göndər».
 - **Reminders:** a deadline today or tomorrow, a late step, a hand-over or a comment creates a reminder and email for the assignee.
 - **Personal calendar (ICS):**
@@ -582,10 +584,10 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Header buttons:**
   - «Mənfəət»: needs reports view.
   - «Redaktə».
-  - «Yeni Trade».
+  - «Yeni sifariş».
   - Delete: if the project has Trades, you must type the project code. Its Trades are deleted with everything that belongs to them, and the bank movements are reversed. Tasks remain.
 - **Tabs:**
-  - «Trade-lər» (default).
+  - «Sifarişlər» (default).
   - «Maliyyə»: «Büdcə (AZN)», «Faktiki xərc», «Daxilolma», bank operations, logistics costs. Needs bank or logistics view.
   - «Tapşırıqlar»: task Kanban.
   - «Fayllar və tarixçə».
@@ -675,7 +677,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ### 8.2 «Satınalma» (needs purchasing permissions)
 - **«Satınalma sifarişləri»:**
-  - «Yeni sifariş»: «Satıcı», «Tarix», «Gözlənilən tarix», «Valyuta», «Anbar», «Trade», goods lines. Click «Sifarişi yaz».
+  - «Yeni sifariş»: «Satıcı», «Tarix», «Gözlənilən tarix», «Valyuta», «Anbar», «Sifariş», goods lines. Click «Sifarişi yaz».
   - On the order: «Malı qəbul et», «Sifarişi bağla» or «Yenidən aç», «Ləğv et» (only while open with no receipt).
 - **«Alış qəbulları»:**
   - «Yeni qəbul»: «Satıcı», «Qəbul tarixi», «Anbar», «Valyuta», «Satıcının faktura №», lines with «Çəki, kq». Click «Qəbul et və anbara yaz».
@@ -756,7 +758,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   3. Fill the amount and currency, and the counter currency.
   4. Choose «Silinəcək hesab» and «Mədaxil hesabı».
   5. Type «Bankın kursu».
-  6. Optionally choose «Layihə (istəyə bağlı)» and «Trade (istəyə bağlı)». With a Trade, the panel «Trade-in valyuta ehtiyacı» appears, and the CBAR difference goes to that Trade's profit.
+  6. Optionally choose «Layihə (istəyə bağlı)» and «Sifariş (istəyə bağlı)». With a Trade, the panel «Sifarişin valyuta ehtiyacı» appears, and the CBAR difference goes to that Trade's profit.
   7. Click «Əməliyyatı icra et».
 - Edit with «Redaktə et», or cancel with «Ləğv et» (both bank movements are removed).
 
@@ -842,7 +844,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   4. Click «N sətri import et». Only rows without errors are written.
   5. Download the «Xətalar faylı» for the failed rows.
 - **History:** «Import tarixçəsi».
-- **«Toplu Trade importu — ATF cədvəli»** (needs projects create and bank create): bulk Trades from the company's ATF workbook.
+- **«Toplu sifariş importu — ATF cədvəli»** (needs projects create and bank create): bulk Trades from the company's ATF workbook.
   1. Upload the file.
   2. Choose the project, the parties and contracts, and the RUB, AZN and EUR accounts.
   3. Click «Yoxla və davam et».

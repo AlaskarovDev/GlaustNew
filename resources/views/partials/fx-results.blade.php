@@ -34,13 +34,13 @@
         </div>
         <div class="overflow-x-auto">
             <table class="table-g table-stack text-sm">
-                <thead><tr><th class="w-28">{{ __('Tarix') }}</th><th class="w-40">{{ __('Əməliyyat') }}</th>@if($showTrade)<th>Trade</th>@endif<th>{{ __('Valyuta') }}</th><th>{{ __('Təsvir') }}</th><th class="!text-right">{{ __('Fərq (AZN)') }}</th></tr></thead>
+                <thead><tr><th class="w-28">{{ __('Tarix') }}</th><th class="w-40">{{ __('Əməliyyat') }}</th>@if($showTrade)<th>Sifariş</th>@endif<th>{{ __('Valyuta') }}</th><th>{{ __('Təsvir') }}</th><th class="!text-right">{{ __('Fərq (AZN)') }}</th></tr></thead>
                 <tbody>
                 @foreach($fx['rows'] as $r)
                     <tr>
                         <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($r['date']) }}</td>
                         <td data-label="{{ __('Əməliyyat') }}">{{ $r['kind'] }}</td>
-                        @if($showTrade)<td data-label="Trade" class="font-mono text-xs">{{ $r['trade'] ?? '—' }}</td>@endif
+                        @if($showTrade)<td data-label="Sifariş" class="font-mono text-xs">{{ $r['trade'] ?? '—' }}</td>@endif
                         <td data-label="{{ __('Valyuta') }}" class="font-mono font-semibold">{{ $r['cur'] }}</td>
                         <td data-label="{{ __('Təsvir') }}" class="text-ink-2">{{ $r['text'] }}</td>
                         <td data-label="{{ __('Fərq (AZN)') }}" @class(['num font-semibold', 'text-success' => $r['azn'] > 0, 'text-danger' => $r['azn'] < 0])>{{ ($r['azn'] < 0 ? '−' : '+').money(abs($r['azn'])) }}

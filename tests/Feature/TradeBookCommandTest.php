@@ -76,7 +76,7 @@ class TradeBookCommandTest extends TestCase
 
         $this->artisan('glaust:trade-book', ['company' => $id, 'payload' => $this->payload(), '--tag' => 'T25'])->expectsOutputToContain('artıq yazılıb')->assertFailed();
 
-        $this->artisan('glaust:trade-book', ['company' => $id, '--tag' => 'T25', '--undo' => true])->expectsOutputToContain('Geri alındı: 1 Trade')->assertSuccessful();
+        $this->artisan('glaust:trade-book', ['company' => $id, '--tag' => 'T25', '--undo' => true])->expectsOutputToContain('Geri alındı: 1 sifariş')->assertSuccessful();
         $this->inTenant($admin, function () {
             $this->assertSame(0, Deal::count());
             $this->assertSame(0, BankTransaction::count());
@@ -98,7 +98,7 @@ class TradeBookCommandTest extends TestCase
             ],
             'counterparties' => [['key' => 'b', 'name' => 'Alıcı LLC', 'type' => 'customer'], ['key' => 's', 'name' => 'Satıcı Ltd', 'type' => 'supplier'], ['key' => 'l', 'name' => 'Daşıyıcı', 'type' => 'logistics']],
             'project' => ['code' => 'T-1', 'name' => 'Test', 'currency' => 'USD'],
-            'trades' => [['key' => 't', 'title' => 'Açıq Trade', 'date' => $d, 'currency' => 'USD', 'sale_currency' => 'RUB', 'supplier' => 's', 'buyer' => 'b', 'open' => true,
+            'trades' => [['key' => 't', 'title' => 'Açıq sifariş', 'date' => $d, 'currency' => 'USD', 'sale_currency' => 'RUB', 'supplier' => 's', 'buyer' => 'b', 'open' => true,
                 'invoice' => ['number' => 'I-1', 'date' => $d, 'amount' => 1000], 'final' => ['date' => $d, 'amount' => null, 'currency' => 'RUB'],
                 'payments' => [['date' => $d, 'account' => 'usd', 'amount' => 1000, 'reference' => 'Swift']],
                 'logistics' => [['party' => 'l', 'number' => 'L-1', 'date' => $d, 'act_date' => null, 'currency' => 'RUB', 'amount' => 300, 'pay' => ['date' => $d, 'account' => 'rub', 'amount' => 300]]]]],

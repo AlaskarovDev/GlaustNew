@@ -11,7 +11,7 @@
         $avg = $d['tradeCount'] ? $d['profit'] / max(1, $d['tradeCount']) : null;
         $project = $projectId ? $projects->firstWhere('id', $projectId) : null;
         $deal = count($dealId) === 1 ? $dealList->firstWhere('id', $dealId[0]) : null;
-        $scope = $deal ? 'Trade '.$deal->code : (count($dealId) > 1 ? count($dealId).' Trade' : ($project ? $project->name : __('Bütün şirkət')));
+        $scope = $deal ? 'Sifariş '.$deal->code : (count($dealId) > 1 ? count($dealId).' Sifariş' : ($project ? $project->name : __('Bütün şirkət')));
 
         $today = today();
         $q = fn ($a, $b) => ['from' => $a->toDateString(), 'to' => $b->toDateString()];
@@ -84,7 +84,7 @@
                         <option value="">{{ __('Bütün layihələr') }}</option>
                         @foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach
                     </select></label>
-                <div class="col-span-2 lg:col-span-1"><span class="field-label">Trade</span>
+                <div class="col-span-2 lg:col-span-1"><span class="field-label">Sifariş</span>
                     <x-trade-picker :items="$dealList->map(fn ($x) => ['id' => $x->id, 'p' => $x->project_id, 'label' => $x->code.' · '.($x->supplier?->name ?? '—').' → '.($x->counterparty?->name ?? '—')])" :selected="$dealId"/></div>
                 <button class="btn btn-primary col-span-2 lg:col-span-1 justify-center"><x-icon name="filter" class="size-4"/> {{ __('Göstər') }}</button>
             </div>
@@ -128,7 +128,7 @@
         <div class="relative mt-6 grid grid-cols-3 gap-2 sm:gap-4 border-t border-white/15 pt-4">
             <div class="min-w-0"><div class="text-[11px] text-white/60">{{ __('Gəlir') }}</div><div class="font-mono text-sm sm:text-lg font-semibold tabular-nums truncate">{!! $amount($d['revenue']) !!}</div></div>
             <div class="min-w-0"><div class="text-[11px] text-white/60">{{ __('Xərclər') }}</div><div class="font-mono text-sm sm:text-lg font-semibold tabular-nums truncate">{!! $amount($d['expenses']) !!}</div></div>
-            <div><div class="text-[11px] text-white/60">{{ __('Bağlanmış Trade') }}</div><div class="font-mono text-sm sm:text-lg font-semibold tabular-nums">{{ $d['tradeCount'] }}</div></div>
+            <div><div class="text-[11px] text-white/60">{{ __('Bağlanmış sifariş') }}</div><div class="font-mono text-sm sm:text-lg font-semibold tabular-nums">{{ $d['tradeCount'] }}</div></div>
         </div>
     </section>
 
@@ -182,7 +182,7 @@
     {{-- the four numbers --}}
     <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-5 stagger [&>*]:min-w-0">
         @foreach([
-            [__('Gəlir'), $d['revenue'], $dRevenue, false, 'arrow-down-left', 'text-success', $d['otherIncome'] > 0 ? __('o cümlədən faiz gəlirləri').': '.money($d['otherIncome']) : __('Trade-lərin satışı')],
+            [__('Gəlir'), $d['revenue'], $dRevenue, false, 'arrow-down-left', 'text-success', $d['otherIncome'] > 0 ? __('o cümlədən faiz gəlirləri').': '.money($d['otherIncome']) : __('Sifarişlərin satışı')],
             [__('Xərclər'), $d['expenses'], $dExpenses, true, 'arrow-up-right', 'text-danger', __('alış, logistika, komissiya, kurs fərqi').($d['company'] ? ', '.__('cari xərclər') : '')],
         ] as $i => [$label, $value, $delta, $inverse, $ico, $tone, $hint])
             <div class="card p-4 sm:p-5" style="--i:{{ $i }}">
@@ -196,14 +196,14 @@
             </div>
         @endforeach
         <div class="card p-4 sm:p-5" style="--i:2">
-            <div class="flex items-center justify-between gap-2"><span class="text-xs text-muted">{{ __('Trade başına mənfəət') }}</span><span class="grid place-items-center size-8 rounded-xl bg-surface-2 text-brand"><x-icon name="target" class="size-4"/></span></div>
+            <div class="flex items-center justify-between gap-2"><span class="text-xs text-muted">{{ __('Sifariş başına mənfəət') }}</span><span class="grid place-items-center size-8 rounded-xl bg-surface-2 text-brand"><x-icon name="target" class="size-4"/></span></div>
             <div class="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">{!! $avg === null ? '—' : $amount($avg) !!}</div>
-            <div class="mt-1 text-[11px] text-faint">{{ $d['tradeCount'] }} {{ __('bağlanmış Trade') }}</div>
+            <div class="mt-1 text-[11px] text-faint">{{ $d['tradeCount'] }} {{ __('bağlanmış sifariş') }}</div>
         </div>
         <div class="card p-4 sm:p-5 bg-saffron-soft/40 border-saffron/30" style="--i:3">
-            <div class="flex items-center justify-between gap-2"><span class="text-xs text-muted">{{ __('Yolda olan Trade-lər') }}</span><span class="grid place-items-center size-8 rounded-xl bg-saffron-soft text-saffron"><x-icon name="truck" class="size-4"/></span></div>
+            <div class="flex items-center justify-between gap-2"><span class="text-xs text-muted">{{ __('Yolda olan sifarişlər') }}</span><span class="grid place-items-center size-8 rounded-xl bg-saffron-soft text-saffron"><x-icon name="truck" class="size-4"/></span></div>
             <div class="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">{!! $amount($d['open']['forecast']) !!}</div>
-            <div class="mt-1 text-[11px] text-faint leading-snug">{{ $d['open']['count'] }} {{ __('Trade aktı gözləyir — proqnoz mənfəət') }}</div>
+            <div class="mt-1 text-[11px] text-faint leading-snug">{{ $d['open']['count'] }} {{ __('Sifariş aktı gözləyir — proqnoz mənfəət') }}</div>
         </div>
     </div>
 
@@ -250,8 +250,8 @@
         {{-- the best Trades --}}
         <section class="card p-4 sm:p-5 lg:col-span-3 min-w-0" x-data="{ all: false }">
             <div class="flex items-baseline justify-between gap-2">
-                <h2 class="text-base font-semibold">{{ __('Ən gəlirli Trade-lər') }}</h2>
-                <span class="text-xs text-muted">{{ $d['tradeCount'] }} {{ __('Trade') }}</span>
+                <h2 class="text-base font-semibold">{{ __('Ən gəlirli sifarişlər') }}</h2>
+                <span class="text-xs text-muted">{{ $d['tradeCount'] }} {{ __('Sifariş') }}</span>
             </div>
             @if($d['trades'])
                 <ol class="mt-3 space-y-1">
@@ -279,7 +279,7 @@
                     <button type="button" class="btn btn-ghost btn-sm w-full mt-2" @click="all = !all" x-text="all ? @js(__('Daha az göstər')) : @js(__('Hamısını göstər').' ('.count($d['trades']).')')"></button>
                 @endif
             @else
-                <x-empty icon="layers" :title="__('Bu dövrdə bağlanmış Trade yoxdur')" :text="__('Trade aktı olanda (mal təhvil veriləndə) burada görünür.')"/>
+                <x-empty icon="layers" :title="__('Bu dövrdə bağlanmış sifariş yoxdur')" :text="__('Sifariş aktı olanda (mal təhvil veriləndə) burada görünür.')"/>
             @endif
         </section>
     </div>
@@ -295,7 +295,7 @@
                         <div class="text-[11px] font-mono text-faint">{{ $p['code'] }}</div>
                         <div class="font-medium truncate">{{ $p['name'] }}</div>
                         <div class="mt-3 font-mono text-xl font-semibold tabular-nums">{{ money($p['profit']) }}</div>
-                        <div class="text-[12px] text-muted">{{ __('gəlir') }} {{ money($p['revenue']) }} · {{ $p['count'] }} Trade · {{ number_format($pm, 1, ',', ' ') }}%</div>
+                        <div class="text-[12px] text-muted">{{ __('gəlir') }} {{ money($p['revenue']) }} · {{ $p['count'] }} sifariş · {{ number_format($pm, 1, ',', ' ') }}%</div>
                     </div>
                 @endforeach
             </div>
@@ -321,8 +321,8 @@
     @endif
 
     <p class="text-[11px] text-muted leading-relaxed px-1">
-        {{ __('Trade aktının (malın təhvil verildiyi) tarixinə görə hesablanır. Gəlir — satış ödəniş gününün CBAR kursu ilə; xərclər — satıcıya alış, logistika, bank komissiyaları və bankın kursu ilə CBAR arasındakı fərq; Trade-in mənfəəti Yekun hesabatdakı «Gəlir — kurs fərqləri ilə»dir.') }}
-        @if($d['company']) {{ __('Bütün şirkət üzrə baxanda şirkətin cari xərcləri (əmək haqqı, DSMF, xidmətlər, ölkədaxili bank komissiyası) çıxılır və faiz gəlirləri əlavə olunur; mənfəət vergisi və əsas vəsait alışı xərc sayılmır.') }}@else {{ __('Layihə və ya Trade seçiləndə yalnız Trade-lərin nəticəsi göstərilir — şirkətin cari xərcləri daxil deyil.') }}@endif
-        @if($d['incomplete']) <span class="text-saffron">{{ __(':v1 Trade-in məlumatı natamamdır (ödəniş və ya kurs yoxdur) və hesaba daxil edilmədi.', ['v1' => $d['incomplete']]) }}</span>@endif
+        {{ __('Sifariş aktının (malın təhvil verildiyi) tarixinə görə hesablanır. Gəlir — satış ödəniş gününün CBAR kursu ilə; xərclər — satıcıya alış, logistika, bank komissiyaları və bankın kursu ilə CBAR arasındakı fərq; sifarişin mənfəəti Yekun hesabatdakı «Gəlir — kurs fərqləri ilə»dir.') }}
+        @if($d['company']) {{ __('Bütün şirkət üzrə baxanda şirkətin cari xərcləri (əmək haqqı, DSMF, xidmətlər, ölkədaxili bank komissiyası) çıxılır və faiz gəlirləri əlavə olunur; mənfəət vergisi və əsas vəsait alışı xərc sayılmır.') }}@else {{ __('Layihə və ya sifariş seçiləndə yalnız sifarişlərin nəticəsi göstərilir — şirkətin cari xərcləri daxil deyil.') }}@endif
+        @if($d['incomplete']) <span class="text-saffron">{{ __(':v1 sifarişin məlumatı natamamdır (ödəniş və ya kurs yoxdur) və hesaba daxil edilmədi.', ['v1' => $d['incomplete']]) }}</span>@endif
     </p>
 </x-layouts.app>

@@ -105,7 +105,7 @@
             </select>
         </label>
         <div class="min-w-[260px]">
-            <span class="field-label">Trade</span>
+            <span class="field-label">Sifariş</span>
             <x-trade-picker :items="$deals->map(fn ($d) => ['id' => $d->id, 'p' => $d->project_id, 'label' => $d->code.($d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 50) : '')])" :selected="$dealId"/>
         </div>
         <label class="min-w-[230px]">

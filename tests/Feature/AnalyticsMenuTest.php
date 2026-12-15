@@ -26,7 +26,7 @@ class AnalyticsMenuTest extends TestCase
         $this->get(route('analytics.show', 'profit'))->assertOk()->assertDontSee('aktivləşəcək')->assertSee('HESABAT DÖVRÜNDƏ MƏNFƏƏT (ZƏRƏR)');   // live, empty company
         $this->get(route('analytics.show', 'balance'))->assertOk()->assertDontSee('aktivləşəcək')->assertSee('AKTİVLƏR');
         $this->get(route('analytics.show', 'fx'))->assertOk()->assertDontSee('aktivləşəcək')->assertSee('Məzənnə fərqi yoxdur');
-        $this->get(route('analytics.show', 'projects'))->assertOk()->assertDontSee('aktivləşəcək')->assertSee('Bu dövrdə aktı olan Trade yoxdur.');
+        $this->get(route('analytics.show', 'projects'))->assertOk()->assertDontSee('aktivləşəcək')->assertSee('Bu dövrdə aktı olan sifariş yoxdur.');
         // one period for every report: chosen on one, the others follow it in their own form
         $this->get(route('analytics.show', ['profit', 'from' => '2025-03', 'to' => '2025-05']))->assertOk()->assertSee('bütün hesabatlara tətbiq olunur');
         $this->assertSame(['from' => '2025-03', 'to' => '2025-05'], session('analytics.period'));

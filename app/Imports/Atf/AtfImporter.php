@@ -111,7 +111,7 @@ class AtfImporter
                 'supplier_id' => $s['supplier_id'], 'purchase_contract_id' => $s['purchase_contract_id'] ?? null,
                 'counterparty_id' => $s['buyer_id'], 'sale_contract_id' => $s['sale_contract_id'] ?? null,
             ]);
-            $steps[] = __('Trade :v1', ['v1' => $deal->code]);
+            $steps[] = __('Sifariş :v1', ['v1' => $deal->code]);
 
             // 2. the seller invoice as an amount, our invoice to the buyer as its final figure
             $inv = $this->manual->create($deal, ['number' => $row['seller_no'], 'invoice_date' => $row['seller_date'], 'currency' => 'EUR', 'amount' => (float) $row['seller_amount']], $userId);
@@ -130,7 +130,7 @@ class AtfImporter
                 $this->ledger->record($rubAcc, [
                     'direction' => 'in', 'transaction_date' => $row['money_in_date'], 'amount' => round((float) $row['buyer_amount'], 2),
                     'counterparty_id' => $s['buyer_id'], 'contract_id' => $s['sale_contract_id'] ?? null, 'project_id' => $deal->project_id, 'deal_id' => $deal->id,
-                    'purpose' => 'Trade '.$deal->code.' üzrə alıcının ödənişi'.($row['buyer_no'] ? ' ('.$row['buyer_no'].')' : ''),
+                    'purpose' => 'Sifariş '.$deal->code.' üzrə alıcının ödənişi'.($row['buyer_no'] ? ' ('.$row['buyer_no'].')' : ''),
                 ]);
                 $steps[] = __('Mədaxil');
             }

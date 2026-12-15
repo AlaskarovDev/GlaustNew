@@ -108,10 +108,10 @@
                     <div class="grid sm:grid-cols-2 gap-4">
                         <x-combobox name="project_id" :label="__('Layihə (istəyə bağlı)')" :url="route('ajax.lookup', 'projects')" :placeholder="__('Layihə seçin')"
                                     :value="$val('project_id')" :display="$val('project_id') ? \App\Models\Project::find($val('project_id'))?->name : null"/>
-                        <x-combobox name="deal_id" :label="__('Trade (istəyə bağlı)')" :url="route('ajax.lookup', 'deals')" :placeholder="__('Trade seçin')"
+                        <x-combobox name="deal_id" :label="__('Sifariş (istəyə bağlı)')" :url="route('ajax.lookup', 'deals')" :placeholder="__('Sifariş seçin')"
                                     depends="project_id" depends-param="project_id" :value="$val('deal_id')"
                                     :display="$val('deal_id') ? \App\Models\Deal::find($val('deal_id'))?->code : null"
-                                    :hint="__('Trade seçsəniz layihə avtomatik dolur; bu mübadilənin CBAR fərqi həmin Trade-in mənfəətinə düşür.')"/>
+                                    :hint="__('Sifariş seçsəniz layihə avtomatik dolur; bu mübadilənin CBAR fərqi həmin sifarişin mənfəətinə düşür.')"/>
                     </div>
                 </div>
 
@@ -163,16 +163,16 @@
                             after(r) { const have = Math.max(0, r.available) + this.change(r); return { need: Math.max(0, r.due - Math.max(0, have)), extra: r.acquired + Math.max(0, this.change(r)) > 0 ? Math.max(0, have - r.due) : 0 }; },
                             f: (v) => glaustFmt.fmt(v, 2),
                          }" x-init="loadFx(@js((string) $val('deal_id', ''))); window.addEventListener('combobox-change', (e) => { if (e.detail.name === 'deal_id') loadFx(e.detail.item?.id); })">
-                        <template x-if="fxLoading"><p class="text-xs text-muted">{{ __('Trade-in öhdəlikləri yüklənir…') }}</p></template>
+                        <template x-if="fxLoading"><p class="text-xs text-muted">{{ __('Sifarişin öhdəlikləri yüklənir…') }}</p></template>
                         <template x-if="fx && !fxLoading">
                             <div class="space-y-2">
-                                <div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wider text-muted">{{ __('Trade-in valyuta ehtiyacı') }}</span>
+                                <div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wider text-muted">{{ __('Sifarişin valyuta ehtiyacı') }}</span>
                                     <a :href="fxUrl" class="text-xs text-brand-ink hover:underline" x-text="fxDeal"></a></div>
-                                <template x-if="!fx.length"><p class="text-xs text-muted">{{ __('Bu Trade-in xarici valyutada ödəməli olduğu yoxdur.') }}</p></template>
+                                <template x-if="!fx.length"><p class="text-xs text-muted">{{ __('Bu sifarişin xarici valyutada ödəməli olduğu yoxdur.') }}</p></template>
                                 <template x-for="r in fx" :key="r.currency">
                                     <div class="rounded-lg bg-surface-2/70 px-3 py-2 space-y-0.5" translate="no">
                                         <div class="flex justify-between gap-2"><span class="font-mono font-semibold" x-text="r.currency"></span><span class="text-xs text-muted">{{ __('ödəməliyik') }} <b class="font-mono text-danger" x-text="f(r.due)"></b></span></div>
-                                        <div class="flex justify-between gap-2 text-xs text-muted" x-show="r.acquired > 0"><span>{{ __('Trade üçün alınıb') }}</span><span class="font-mono" x-text="f(r.acquired) + ' · ' + {{ \Illuminate\Support\Js::from(__('əldə')) }} + ' ' + f(Math.max(0, r.available))"></span></div>
+                                        <div class="flex justify-between gap-2 text-xs text-muted" x-show="r.acquired > 0"><span>{{ __('Sifariş üçün alınıb') }}</span><span class="font-mono" x-text="f(r.acquired) + ' · ' + {{ \Illuminate\Support\Js::from(__('əldə')) }} + ' ' + f(Math.max(0, r.available))"></span></div>
                                         <div class="flex justify-between gap-2 text-xs" x-show="change(r) !== 0"><span class="text-muted">{{ __('Bu əməliyyatla') }}</span><span class="font-mono" :class="change(r) > 0 ? 'text-success' : 'text-danger'" x-text="(change(r) > 0 ? '+' : '−') + f(Math.abs(change(r)))"></span></div>
                                         <div class="flex justify-between gap-2 font-medium" x-show="after(r).need > 0"><span class="text-saffron">{{ __('Daha lazım olacaq') }}</span><span class="font-mono text-saffron" x-text="f(after(r).need) + ' ' + r.currency"></span></div>
                                         <div class="flex justify-between gap-2 font-medium" x-show="after(r).extra > 0"><span class="text-brand-ink">{{ __('Artıq alınmış olacaq') }}</span><span class="font-mono text-brand-ink" x-text="f(after(r).extra) + ' ' + r.currency"></span></div>
@@ -181,7 +181,7 @@
                                 </template>
                             </div>
                         </template>
-                        <template x-if="!fx && !fxLoading"><p class="text-[11px] text-faint">{{ __('Trade seçsəniz, onun valyuta ehtiyacı burada görünəcək.') }}</p></template>
+                        <template x-if="!fx && !fxLoading"><p class="text-[11px] text-faint">{{ __('Sifariş seçsəniz, onun valyuta ehtiyacı burada görünəcək.') }}</p></template>
                     </div>
                 </div>
             </div>
@@ -192,8 +192,8 @@
         <div class="card border-saffron/40 bg-saffron-soft/50 p-4 mb-6 flex flex-wrap items-center gap-3" role="alert">
             <x-icon name="alert" class="size-5 text-saffron shrink-0"/>
             <div class="min-w-0 flex-1 text-sm">
-                <div class="font-semibold">{{ __('Silinmiş Trade-lərdən qalan :v1 valyuta əməliyyatı', ['v1' => $orphans]) }}</div>
-                <div class="text-muted">{{ __('Bunlar ATF importu ilə yaradılıb, Trade-ləri isə silinib. Silsəniz, bank hesablarındakı hər iki hərəkət də silinəcək.') }}</div>
+                <div class="font-semibold">{{ __('Silinmiş sifarişlərdən qalan :v1 valyuta əməliyyatı', ['v1' => $orphans]) }}</div>
+                <div class="text-muted">{{ __('Bunlar ATF importu ilə yaradılıb, sifarişləri isə silinib. Silsəniz, bank hesablarındakı hər iki hərəkət də silinəcək.') }}</div>
             </div>
             <x-delete-form :action="route('bank.exchanges.orphans')" :label="__('Hamısını sil')" button="btn btn-danger btn-sm"
                            :message="__(':v1 valyuta əməliyyatı və bank hərəkətləri silinəcək.', ['v1' => $orphans])"/>
@@ -213,7 +213,7 @@
                         <tr>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($x->exchange_date) }}@if($x->reference)<div class="text-faint">{{ $x->reference }}</div>@endif</td>
                             <td data-label="{{ __('Əməliyyat') }}"><span class="badge {{ $x->direction === 'buy' ? 'badge-teal' : 'badge-amber' }}">{{ __(\App\Models\CurrencyExchange::DIRECTIONS[$x->direction]) }}</span>
-                                @if($x->deal)<div class="text-[11px] mt-1"><a href="{{ route('deals.show', $x->deal) }}" class="text-brand-ink hover:underline">Trade {{ $x->deal->code }}</a></div>
+                                @if($x->deal)<div class="text-[11px] mt-1"><a href="{{ route('deals.show', $x->deal) }}" class="text-brand-ink hover:underline">Sifariş {{ $x->deal->code }}</a></div>
                                 @elseif($x->project)<div class="text-[11px] mt-1"><a href="{{ route('projects.show', $x->project) }}" class="text-brand-ink hover:underline">{{ $x->project->name }}</a></div>@endif</td>
                             <td data-label="{{ __('Məbləğ') }}" class="num font-medium">{{ money($x->amount, $x->currency) }}</td>
                             <td data-label="{{ __('CBAR kursu') }}" class="num text-xs">{{ rate_fmt($x->cbar_cross) }}<div class="text-faint">{{ $x->currency }}/{{ $x->counter_currency }}</div></td>

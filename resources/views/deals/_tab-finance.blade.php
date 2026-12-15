@@ -9,7 +9,7 @@
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
         <div>
             <h2 class="text-base font-semibold">{{ __('Valyuta üzrə vəziyyət') }}</h2>
-            <p class="text-xs text-muted">{{ __('Trade-in ödəməli olduğu, onun üçün alınan və xərclənən valyuta — nə qədər daha lazımdır, nə qədər artıq alınıb') }}</p>
+            <p class="text-xs text-muted">{{ __('Sifarişin ödəməli olduğu, onun üçün alınan və xərclənən valyuta — nə qədər daha lazımdır, nə qədər artıq alınıb') }}</p>
         </div>
         @can('bank.create')
             <a href="{{ route('bank.exchanges.index') }}" class="btn btn-secondary btn-sm"><x-icon name="transfer" class="size-4"/> {{ __('Valyuta alış-satışı') }}</a>
@@ -19,7 +19,7 @@
         <div class="overflow-x-auto">
             <table class="table-g table-stack">
                 <thead><tr>
-                    <th>{{ __('Valyuta') }}</th><th class="!text-right">{{ __('Ödəməliyik') }}</th><th class="!text-right">{{ __('Trade üçün alınıb') }}</th>
+                    <th>{{ __('Valyuta') }}</th><th class="!text-right">{{ __('Ödəməliyik') }}</th><th class="!text-right">{{ __('Sifariş üçün alınıb') }}</th>
                     <th class="!text-right">{{ __('Xərclənib') }}</th><th class="!text-right">{{ __('Əldə qalıb') }}</th><th class="!text-right">{{ __('Daha alınmalı') }}</th><th class="!text-right">{{ __('Artıq alınıb') }}</th>
                 </tr></thead>
                 <tbody>
@@ -27,7 +27,7 @@
                     <tr>
                         <td data-label="{{ __('Valyuta') }}" class="font-mono font-semibold">{{ $r['currency'] }}</td>
                         <td data-label="{{ __('Ödəməliyik') }}" class="num text-danger">{{ $m($r['due'], $r['currency']) }}</td>
-                        <td data-label="{{ __('Trade üçün alınıb') }}" class="num">{{ $m($r['acquired'], $r['currency']) }}@if($r['given'] > 0)<div class="text-[11px] text-faint">{{ __('satılıb') }}: {{ money($r['given'], $r['currency']) }}</div>@endif</td>
+                        <td data-label="{{ __('Sifariş üçün alınıb') }}" class="num">{{ $m($r['acquired'], $r['currency']) }}@if($r['given'] > 0)<div class="text-[11px] text-faint">{{ __('satılıb') }}: {{ money($r['given'], $r['currency']) }}</div>@endif</td>
                         <td data-label="{{ __('Xərclənib') }}" class="num">{{ $m($r['spent'], $r['currency']) }}</td>
                         <td data-label="{{ __('Əldə qalıb') }}" class="num">{{ $r['acquired'] > 0 ? $m(max(0, $r['available']), $r['currency']) : '—' }}</td>
                         <td data-label="{{ __('Daha alınmalı') }}" @class(['num font-semibold', 'text-saffron' => $r['to_buy'] > 0])>{{ $m($r['to_buy'], $r['currency']) }}</td>
@@ -40,14 +40,14 @@
         @foreach($fx as $r)
             @if($r['surplus'] > 0)
                 <p class="px-5 py-2 border-t border-line text-sm text-brand-ink flex items-center gap-2"><x-icon name="info" class="size-4"/>
-                    {{ __(':amount bu Trade üçün artıq alınıb — ödənişlərdən artıq qalıb.', ['amount' => money($r['surplus'], $r['currency'])]) }}</p>
+                    {{ __(':amount bu sifariş üçün artıq alınıb — ödənişlərdən artıq qalıb.', ['amount' => money($r['surplus'], $r['currency'])]) }}</p>
             @elseif($r['to_buy'] > 0 && $r['acquired'] > 0)
                 <p class="px-5 py-2 border-t border-line text-sm text-saffron flex items-center gap-2"><x-icon name="clock" class="size-4"/>
                     {{ __(':bought alınıb, :need da lazım olacaq.', ['bought' => money($r['acquired'], $r['currency']), 'need' => money($r['to_buy'], $r['currency'])]) }}</p>
             @endif
         @endforeach
     @else
-        <p class="px-5 py-5 text-sm text-muted">{{ __('Bu Trade üzrə hələ xarici valyutada öhdəlik və ya hərəkət yoxdur.') }}</p>
+        <p class="px-5 py-5 text-sm text-muted">{{ __('Bu sifariş üzrə hələ xarici valyutada öhdəlik və ya hərəkət yoxdur.') }}</p>
     @endif
 </section>
 

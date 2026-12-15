@@ -335,9 +335,9 @@ class CashflowReport
             [$key, $label, $url] = $party($s->deal?->supplier) ?? ['out-seller', __('Satıcılar'), null];
             $trade = $s->deal ? ['u' => route('deals.show', $s->deal)] : [];
             $this->add($this->out, $key, $label, 'party', $s->payment_date, (float) $s->amount * (float) $s->cbar_rate, 1, $url,
-                ['t' => __('Satıcıya ödəniş').($s->deal ? ' · Trade '.$s->deal->code : ''), 'c' => 'D × Y = '.self::calc($s->amount, $s->currency, $s->cbar_rate)] + $trade);
+                ['t' => __('Satıcıya ödəniş').($s->deal ? ' · Sifariş '.$s->deal->code : ''), 'c' => 'D × Y = '.self::calc($s->amount, $s->currency, $s->cbar_rate)] + $trade);
             $this->add($this->out, 'fx', __(self::FX), 'fx', $s->payment_date, (float) $s->difference_azn, 9, null,
-                ['t' => __('Satıcıya ödəniş — bankın çarpaz kursu ilə CBAR fərqi').($s->deal ? ' · Trade '.$s->deal->code : ''),
+                ['t' => __('Satıcıya ödəniş — bankın çarpaz kursu ilə CBAR fərqi').($s->deal ? ' · Sifariş '.$s->deal->code : ''),
                     'c' => '('.num((float) $s->account_amount).' '.__('bankla').' − '.num((float) $s->account_amount_cbar).' CBAR) '.$s->account_currency
                         .($s->account_currency === 'AZN' ? '' : ' × '.rate_fmt((float) $s->cbar_account_rate))] + $trade);
         }
@@ -347,7 +347,7 @@ class CashflowReport
             [$key, $label, $url] = $party($l->act?->counterparty) ?? ['out-logistics', __('Logistika'), null];
             $azn = ($tx = $logTx[$l->transaction_id] ?? null) ? (float) $tx->cbar_amount_azn : (float) $l->amount * (float) $l->cbar_rate;
             $this->add($this->out, $key, $label, 'party', $l->payment_date, $azn, 1, $url,
-                ['t' => __('Logistikaya ödəniş').($l->act?->act_number ? ' · '.__('Akt').' '.$l->act->act_number : '').($l->act?->deal ? ' · Trade '.$l->act->deal->code : ''),
+                ['t' => __('Logistikaya ödəniş').($l->act?->act_number ? ' · '.__('Akt').' '.$l->act->act_number : '').($l->act?->deal ? ' · Sifariş '.$l->act->deal->code : ''),
                     'c' => $tx ? self::calc($tx->amount, $tx->currency, $tx->cbar_rate) : self::calc($l->amount, $l->currency, $l->cbar_rate)]
                     + ($l->act?->deal ? ['u' => route('deals.show', $l->act->deal)] : []));
         }

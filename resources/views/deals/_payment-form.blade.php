@@ -57,7 +57,7 @@
                 </x-field>
                 <div class="grid grid-cols-2 gap-4">
                     <x-field :label="__('İstinad / ödəniş tapşırığı №')" name="reference"><input name="reference" value="{{ $mine ? old('reference') : '' }}" class="input font-mono"></x-field>
-                    <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $mine ? old('purpose') : '' }}" placeholder="{{ __('Trade :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
+                    <x-field :label="__('Təyinat')" name="purpose"><input name="purpose" value="{{ $mine ? old('purpose') : '' }}" placeholder="{{ __('Sifariş :v1 üzrə ödəniş', ['v1' => $deal->code]) }}" class="input"></x-field>
                 </div>
             </div>
 

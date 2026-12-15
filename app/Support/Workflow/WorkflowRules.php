@@ -17,7 +17,7 @@ class WorkflowRules
         'contracts' => 'Alış və satış müqavilələri seçilib',
         'purchase_contract' => 'Alış müqaviləsi seçilib',
         'sale_contract' => 'Satış müqaviləsi seçilib',
-        'responsible' => 'Trade-in məsulu təyin edilib',
+        'responsible' => 'Sifarişin məsulu təyin edilib',
         'seller_invoice' => 'Satıcının fakturası import olunub',
         'logistics' => 'Logistika xərci daxil edilib',
         'commission' => 'Komissiya tətbiq olunub',

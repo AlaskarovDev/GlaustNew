@@ -13,7 +13,7 @@
             <x-field :label="__('Valyuta')" name="currency" required><select name="currency" class="input">@foreach(config('glaust.currencies') as $c)<option value="{{ $c }}" @selected($h('currency', 'EUR') === $c)>{{ $c }}</option>@endforeach</select></x-field>
             <x-input name="supplier_invoice_no" :label="__('Satıcının faktura №')" maxlength="64"/>
             <x-input name="supplier_invoice_date" type="date" :label="__('Faktura tarixi')"/>
-            <x-field label="Trade" name="deal_id"><select name="deal_id" class="input"><option value="">—</option>@foreach($deals as $d)<option value="{{ $d->id }}" @selected((string) $h('deal_id') === (string) $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 40) : '' }}</option>@endforeach</select></x-field>
+            <x-field label="Sifariş" name="deal_id"><select name="deal_id" class="input"><option value="">—</option>@foreach($deals as $d)<option value="{{ $d->id }}" @selected((string) $h('deal_id') === (string) $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 40) : '' }}</option>@endforeach</select></x-field>
             <x-input name="note" :label="__('Qeyd')"/>
         </section>
         @include('purchasing._lines', ['weight' => true])

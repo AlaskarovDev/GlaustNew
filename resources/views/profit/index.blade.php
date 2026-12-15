@@ -1,12 +1,12 @@
 <x-layouts.app :title="__('Mənfəətin hesablanması')" wide>
     <x-page-header :title="__('Mənfəətin hesablanması')" icon="target"
-                   :subtitle="__('Hər layihə və Trade üzrə mənfəət — proqnozdan akt tarixinə, kurs fərqlərindən yekuna qədər, avtomatik')"/>
+                   :subtitle="__('Hər layihə və sifariş üzrə mənfəət — proqnozdan akt tarixinə, kurs fərqlərindən yekuna qədər, avtomatik')"/>
 
     @php $tradeCount = $projects->sum(fn ($p) => count($p['deals'])); @endphp
-    @include('profit._hero', ['t' => $totals, 'meta' => $projects->count().' '.__('layihə').' · '.$tradeCount.' Trade · '.$totals['rows'].' '.__('satıcı fakturası')])
+    @include('profit._hero', ['t' => $totals, 'meta' => $projects->count().' '.__('layihə').' · '.$tradeCount.' Sifariş · '.$totals['rows'].' '.__('satıcı fakturası')])
 
     @if($projects->isEmpty())
-        <div class="card"><x-empty icon="target" :title="__('Hələ hesablanacaq Trade yoxdur')" :text="__('Layihədə Trade yaradıb satıcının fakturasını import edəndən sonra mənfəət burada avtomatik hesablanır.')"/></div>
+        <div class="card"><x-empty icon="target" :title="__('Hələ hesablanacaq sifariş yoxdur')" :text="__('Layihədə sifariş yaradıb satıcının fakturasını import edəndən sonra mənfəət burada avtomatik hesablanır.')"/></div>
     @else
         <h2 class="text-sm font-semibold text-ink-2 mb-3">{{ __('Layihələr') }} <span class="font-mono text-muted font-normal">{{ $projects->count() }}</span></h2>
         <div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 stagger">
@@ -17,7 +17,7 @@
                         <span class="grid place-items-center size-10 rounded-xl bg-brand-soft text-brand-ink shrink-0"><x-icon name="folder" class="size-5"/></span>
                         <div class="min-w-0 flex-1">
                             <div class="font-semibold truncate">{{ $p['project']->name }}</div>
-                            <div class="text-xs text-muted"><span class="font-mono">{{ $p['project']->code }}</span> · {{ count($p['deals']) }} Trade · {{ $t['rows'] }} {{ __('faktura') }}</div>
+                            <div class="text-xs text-muted"><span class="font-mono">{{ $p['project']->code }}</span> · {{ count($p['deals']) }} sifariş · {{ $t['rows'] }} {{ __('faktura') }}</div>
                         </div>
                         <x-icon name="chevron-right" class="size-5 text-faint shrink-0"/>
                     </div>

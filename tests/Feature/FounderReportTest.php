@@ -65,8 +65,8 @@ class FounderReportTest extends TestCase
 
         $this->actingAs($admin);
         $this->get(route('analytics.show', ['founders', 'from' => '2025-01-01', 'to' => '2025-01-31']))->assertOk()
-            ->assertSee('Təsisçi hesabatı')->assertSee('Xalis mənfəət')->assertSee('Tam xalis mənfəət')->assertSee('Vergiləri detallı göstər')->assertSee('Ən gəlirli Trade-lər')->assertSee($deal->code)->assertSee('Şirkətin cari xərcləri');
-        $this->get(route('analytics.show', ['founders', 'from' => '2030-01-01', 'to' => '2030-01-31']))->assertOk()->assertSee('Bu dövrdə bağlanmış Trade yoxdur');
+            ->assertSee('Təsisçi hesabatı')->assertSee('Xalis mənfəət')->assertSee('Tam xalis mənfəət')->assertSee('Vergiləri detallı göstər')->assertSee('Ən gəlirli sifarişlər')->assertSee($deal->code)->assertSee('Şirkətin cari xərcləri');
+        $this->get(route('analytics.show', ['founders', 'from' => '2030-01-01', 'to' => '2030-01-31']))->assertOk()->assertSee('Bu dövrdə bağlanmış sifariş yoxdur');
         $this->get(route('analytics.show', ['founders', 'from' => 'bad', 'project_id' => $deal->project_id]))->assertOk();
     }
 }

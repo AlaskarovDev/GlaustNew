@@ -56,7 +56,7 @@
             @if(in_array($type, ['receipt', 'issue'], true))
                 <x-field :label="$type === 'receipt' ? __('Satıcı') : __('Alıcı')" name="counterparty_id">
                     <select name="counterparty_id" class="input"><option value="">—</option>@foreach($counterparties as $c)<option value="{{ $c->id }}" @selected((string) $h('counterparty_id') === (string) $c->id)>{{ $c->name }}</option>@endforeach</select></x-field>
-                <x-field label="Trade" name="deal_id">
+                <x-field label="Sifariş" name="deal_id">
                     <select name="deal_id" class="input"><option value="">—</option>@foreach($deals as $d)<option value="{{ $d->id }}" @selected((string) $h('deal_id') === (string) $d->id)>{{ $d->code }}{{ $d->title ? ' · '.\Illuminate\Support\Str::limit($d->title, 40) : '' }}</option>@endforeach</select></x-field>
             @endif
             @if($type === 'write_off')

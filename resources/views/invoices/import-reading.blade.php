@@ -1,12 +1,12 @@
 {{-- The seller's invoice PDF while Claude reads it (the page reloads itself), or why it could not. --}}
 <x-layouts.app :title="__('Faktura importu')">
-    <x-page-header :title="__('Satıcının fakturası — AI oxuyur')" :back="route('deals.show', $deal)" :subtitle="$import['name'].' · Trade '.$deal->code"/>
+    <x-page-header :title="__('Satıcının fakturası — AI oxuyur')" :back="route('deals.show', $deal)" :subtitle="$import['name'].' · Sifariş '.$deal->code"/>
     <section class="card max-w-2xl p-8 text-center">
         @if($import['status'] === 'failed')
             <span class="mx-auto grid place-items-center size-14 rounded-2xl bg-danger-soft text-danger"><x-icon name="alert" class="size-7"/></span>
             <h2 class="mt-4 text-lg font-semibold">{{ __('Faktura oxunmadı') }}</h2>
             <p class="mt-2 text-sm text-danger">{{ $import['error'] ?? __('Gözlənilməz xəta — yenidən cəhd edin.') }}</p>
-            <a href="{{ route('deals.show', $deal) }}" class="btn btn-primary mt-6"><x-icon name="arrow-left" class="size-4"/> {{ __('Trade-ə qayıt və yenidən yüklə') }}</a>
+            <a href="{{ route('deals.show', $deal) }}" class="btn btn-primary mt-6"><x-icon name="arrow-left" class="size-4"/> {{ __('Sifarişə qayıt və yenidən yüklə') }}</a>
         @else
             <div x-data x-init="setTimeout(() => location.reload(), 3000)"></div>
             <span class="mx-auto grid place-items-center size-14 rounded-2xl bg-brand-soft text-brand"><x-icon name="sparkles" class="size-7 animate-pulse"/></span>

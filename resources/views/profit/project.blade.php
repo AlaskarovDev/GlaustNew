@@ -9,7 +9,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    @include('profit._hero', ['t' => $totals, 'meta' => count($deals).' Trade · '.$totals['rows'].' '.__('satıcı fakturası')])
+    @include('profit._hero', ['t' => $totals, 'meta' => count($deals).' Sifariş · '.$totals['rows'].' '.__('satıcı fakturası')])
 
     <div class="space-y-5">
         @forelse($deals as $d)
@@ -18,7 +18,7 @@
                 <header class="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4 border-b border-line">
                     <span class="grid place-items-center size-10 rounded-xl bg-surface-2 text-ink-2 shrink-0"><x-icon name="transfer" class="size-5"/></span>
                     <div class="min-w-0 flex-1">
-                        <a href="{{ route('profit.deal', $deal) }}" class="font-semibold hover:text-brand-ink">Trade {{ $deal->code }} <span class="font-normal text-ink-2">· {{ $deal->title }}</span></a>
+                        <a href="{{ route('profit.deal', $deal) }}" class="font-semibold hover:text-brand-ink">Sifariş {{ $deal->code }} <span class="font-normal text-ink-2">· {{ $deal->title }}</span></a>
                         <div class="text-xs text-muted truncate">@if($deal->supplier || $deal->counterparty){{ $deal->supplier?->name ?? '—' }} <span class="text-faint">→</span> {{ $deal->counterparty?->name ?? '—' }} · @endif{{ azdate($deal->deal_date) }}</div>
                     </div>
                     <div class="w-40 hidden sm:block">@include('profit._bar', ['t' => $dt, 'r' => null])</div>
@@ -72,11 +72,11 @@
                         </table>
                     </div>
                 @else
-                    <p class="px-5 py-5 text-sm text-muted">{{ __('Bu Trade-də hələ satıcı fakturası yoxdur.') }}</p>
+                    <p class="px-5 py-5 text-sm text-muted">{{ __('Bu sifarişdə hələ satıcı fakturası yoxdur.') }}</p>
                 @endif
             </section>
         @empty
-            <div class="card"><x-empty icon="folder" :title="__('Layihədə Trade yoxdur')" :text="__('Trade əlavə edib satıcı fakturasını import edin.')"/></div>
+            <div class="card"><x-empty icon="folder" :title="__('Layihədə sifariş yoxdur')" :text="__('Sifariş əlavə edib satıcı fakturasını import edin.')"/></div>
         @endforelse
     </div>
 

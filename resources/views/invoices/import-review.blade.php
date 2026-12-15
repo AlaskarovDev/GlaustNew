@@ -8,7 +8,7 @@
 @endphp
 <x-layouts.app :title="__('Faktura importu — yoxlama')" wide>
     <x-page-header :title="__('Satıcının fakturası — yoxlayın və təsdiq edin')" :back="route('deals.show', $deal)"
-                   :subtitle="$import['name'].' · '.(! empty($analysis['ai']) ? __('AI oxudu').(! empty($analysis['seller']) ? ' · '.$analysis['seller'] : '') : '').($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Trade '.$deal->code"/>
+                   :subtitle="$import['name'].' · '.(! empty($analysis['ai']) ? __('AI oxudu').(! empty($analysis['seller']) ? ' · '.$analysis['seller'] : '') : '').($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Sifariş '.$deal->code"/>
 
     <form method="POST" action="{{ route('invoices.import.confirm', [$deal, $token]) }}" class="space-y-6" x-data="{
             raw: @js($analysis['raw']),

@@ -103,7 +103,7 @@ class BookCommandTest extends TestCase
             $l = fn ($code, $m) => $pl['lines'][$code]['values'][$m];
             $this->assertSame([0.0, round(9898036.68 * 0.017526, 2)], [$l('217.2', '2025-01'), $l('217.2', '2025-02')], 'the sale moves with its act');
             $this->assertSame(529.45, $l('227.10', '2025-01'));
-            $this->assertSame(1000.0, $l('232.1', '2025-01'), 'an expense on 232.1, the Trade has gone to February');
+            $this->assertSame(1000.0, $l('232.1', '2025-01'), 'an expense on 232.1, the sifariş has gone to February');
             $this->assertSame(816.0, $l('221.1.2', '2025-01'), 'the accrual, not the 728 paid');
             // an expense on the last day of the period counts (the day is stored with its time)
             $jan = (new ProfitLossReport)->build('2025-01', '2025-01');

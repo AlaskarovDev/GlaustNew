@@ -140,7 +140,7 @@ class AtfImportController extends Controller
         }
         if ($inv = AtfImporter::existing($job['setup']['project_id'], (string) $row['seller_no'])) {
             if (! AtfImporter::lacksLogistics($inv, $row)) {
-                return response()->json(['ok' => true, 'skipped' => true, 'message' => __('Artıq var — Trade :v1', ['v1' => $inv->deal?->code]), 'url' => $inv->deal ? route('deals.show', $inv->deal) : null]);
+                return response()->json(['ok' => true, 'skipped' => true, 'message' => __('Artıq var — sifariş :v1', ['v1' => $inv->deal?->code]), 'url' => $inv->deal ? route('deals.show', $inv->deal) : null]);
             }
             try {
                 $steps = $importer->complete($inv, $row, $job['setup']);
@@ -149,7 +149,7 @@ class AtfImportController extends Controller
             }
 
             return response()->json(['ok' => true, 'updated' => true, 'code' => $inv->deal->code, 'url' => route('deals.show', $inv->deal), 'steps' => $steps,
-                'message' => __('Yeniləndi — Trade :v1: logistika əlavə olundu', ['v1' => $inv->deal->code])]);
+                'message' => __('Yeniləndi — sifariş :v1: logistika əlavə olundu', ['v1' => $inv->deal->code])]);
         }
         @set_time_limit(120);
         try {

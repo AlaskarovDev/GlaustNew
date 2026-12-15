@@ -239,7 +239,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - «Məsul şəxs».
   - «Qeydlər».
 - Click «Yarat». Next step: import the seller's invoice.
-- **Important:** the seller's invoice can only be imported after the Trade has a seller («Məhsulu satan tərəf») **and** a purchase contract. Otherwise the error is «Satıcının fakturası alış müqaviləsinə bağlanır: əvvəlcə Trade-də «Məhsulu satan tərəf» və onun müqaviləsini seçin.» Fix it with «Redaktə» on the Trade page.
+- **Important:** the seller's invoice (import or «Fakturasız məbləğ») only needs the Trade's seller («Məhsulu satan tərəf»); a purchase contract is optional. Without a seller the error is «Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.»
 - A contract cannot be changed on a Trade while invoices are tied to it. The message is «Bu müqaviləyə bağlı fakturalar var — əvvəlcə fakturaları silin.»
 
 ### 3.2 The Trade page

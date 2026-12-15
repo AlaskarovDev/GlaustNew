@@ -64,7 +64,10 @@ class Deal extends Model
     protected static function booted(): void
     {
         static::creating(function (Deal $deal) {
-            $deal->created_by ??= auth()->id();
+            // getAttributes(): strict mode forbids reading an attribute that was never set
+            if (($deal->getAttributes()['created_by'] ?? null) === null) {
+                $deal->setAttribute('created_by', auth()->id());
+            }
         });
     }
 

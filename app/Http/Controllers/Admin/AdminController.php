@@ -33,7 +33,7 @@ class AdminController extends Controller
                 'users' => User::whereNotNull('company_id')->count(),
                 'mrr' => $companies->where('subscription_status', 'active')->sum(fn ($c) => (float) $c->plan?->monthly_price),
             ],
-            'recent' => Company::with('plan')->withCount('users')->latest()->limit(8)->get(),
+            'recent' => Company::with('plan')->withCount('members as users_count')->latest()->limit(8)->get(),
             'expiring' => Company::where('subscription_status', 'trial')->whereBetween('trial_ends_at', [today()->toDateString(), today()->addDays(7)->toDateString().' 23:59:59'])->orderBy('trial_ends_at')->get(),
             'failedLogins' => LoginLog::whereIn('event', ['failed', 'locked'])->where('created_at', '>=', now()->subDay())->count(),
             'failedMails' => MailLog::where('status', 'failed')->where('created_at', '>=', now()->subDay())->count(),
@@ -43,7 +43,7 @@ class AdminController extends Controller
     public function companies(Request $request): View
     {
         $q = trim((string) $request->query('q'));
-        $companies = Company::with('plan')->withCount('users')
+        $companies = Company::with('plan')->withCount('members as users_count')
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('voen', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")))
             ->when($request->filled('status'), fn ($w) => $w->where('subscription_status', $request->query('status')))
             ->latest()->paginate(30)->withQueryString();

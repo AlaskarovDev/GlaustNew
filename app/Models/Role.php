@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
@@ -18,9 +18,10 @@ class Role extends Model
         return ['permissions' => 'array', 'is_admin' => 'boolean', 'is_system' => 'boolean'];
     }
 
-    public function users(): HasMany
+    /** Everyone with this role in its company — by membership, also those working in another company right now. */
+    public function users(): BelongsToMany
     {
-        return $this->hasMany(User::class);
+        return $this->belongsToMany(User::class, 'company_user', 'role_id', 'user_id');
     }
 
     /** "projects.view" matches "projects.view", "projects.*" or "*". */

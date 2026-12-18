@@ -105,4 +105,20 @@ class AdminCompanyUsersTest extends TestCase
         $this->artisan('glaust:setup-company', ['name' => 'Glaust Handel', '--admin-email' => 'admin@basqa.az', '--admin-password' => 'Glaust2026@'])->assertFailed();
         $this->assertNotSame(Company::where('name', 'Glaust Handel')->value('id'), $other->fresh()->company_id);
     }
+
+    public function test_members_are_counted_also_while_they_work_in_another_company(): void
+    {
+        $a = $this->makeCompany('Bir MMC', 'bir@test.az');
+        $b = $this->makeCompany('Iki MMC', 'iki@test.az');
+        $role = $this->inTenant($b, fn () => Role::create(['name' => 'Anbardar', 'permissions' => []]));
+        $a->setAccessIn($b->company_id, $role->id);   // a user of both, in «Bir» right now
+
+        $this->actingAs($this->superAdmin());
+        foreach (['admin.dashboard' => 'recent', 'admin.companies.index' => 'companies'] as $route => $key) {
+            $counts = collect($this->get(route($route))->assertOk()->viewData($key)->all())->pluck('users_count', 'name');
+            $this->assertSame([1, 2], [$counts['Bir MMC'], $counts['Iki MMC']]);
+        }
+        $this->actingAs($b)->delete(route('settings.roles.destroy', $role))->assertSessionHas('error');
+        $this->assertNotNull(Role::withoutGlobalScopes()->find($role->id), 'a role held by someone is not deleted');
+    }
 }

@@ -66,7 +66,7 @@ class CellExplainer
             case 'unit_price_ccl_eur':
                 $title = 'L — Unit Price CCL '.$cur;
                 $i = $it->logisticsExact();
-                $k = $it->commissionValue();
+                $k = $it->commissionExact();
                 $m = $it->override('total_ccl_eur') ?? ($i === null || $k === null ? null : $h + $i + $k);
                 $formula = $m === null || $e <= 0 ? null : $m / $e;
                 $lines[] = 'L = (H + I + K) / E = ('.$n2($h).' + '.$n4($i).' + '.$n4($k).') / '.$n4($e).' = '.$n4($formula);
@@ -74,7 +74,7 @@ class CellExplainer
             case 'total_ccl_eur':
                 $title = 'M — Total Price CCL '.$cur;
                 $i = $it->logisticsExact();
-                $k = $it->commissionValue();
+                $k = $it->commissionExact();
                 if (($l = $it->override('unit_price_ccl_eur')) !== null) {
                     $formula = $l * $e;
                     $lines[] = 'M = L × E = '.$n4($l).' × '.$n4($e).' = '.$n2($formula).' ('.__('L əl ilə yazılıb').')';

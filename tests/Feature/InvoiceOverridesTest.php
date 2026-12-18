@@ -96,4 +96,16 @@ class InvoiceOverridesTest extends TestCase
         $page->assertSee('name="ovr['.$item->id.'][unit_price_rur]" value="', false);
         $this->assertDoesNotMatchRegularExpression('/name="ovr\['.$item->id.'\]\[unit_price_rur\]" value=""/', $page->getContent(), 'the current figure is written in, not a placeholder');
     }
+
+    /** L uses K unrounded like the sheet: 179,10 × 2,5% = 4,4775 (shown 4,48), so L = 19,30 as in Excel, not 19,31. */
+    public function test_ccl_uses_the_commission_unrounded(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->inTenant($admin, fn () => $inv->items()->where('line_no', 1)->update(['quantity' => 10, 'total' => 179.10, 'unit_price' => 17.91]));
+        $this->post(route('invoices.commission', $inv), ['commission_rate' => '2,5'])->assertSessionHasNoErrors();
+        $it = $this->inTenant($admin, fn () => \App\Models\Invoice::find($inv->id)->items()->where('line_no', 1)->first());
+        $this->assertSame(4.48, (float) $it->commission);
+        $this->assertEqualsWithDelta(4.4775, $it->commissionExact(), 1e-9);
+        $this->assertEqualsWithDelta(179.10 + $it->logisticsExact() + 4.4775, $it->totalCcl(), 1e-9);
+    }
 }

@@ -52,6 +52,23 @@ class InvoiceItem extends Model
         return $this->override('fee') ?? ($this->commission === null ? null : (float) $this->commission);
     }
 
+    /**
+     * K unrounded, as the sheet's =H*rate keeps it: the stored `commission` is rounded to cents (so the column adds up);
+     * computing L / M / RUR with it moves them by a cent (179,10 × 2,5% = 4,4775, not 4,48).
+     */
+    public function commissionExact(): ?float
+    {
+        if (($typed = $this->override('fee')) !== null) {
+            return $typed;
+        }
+        if ($this->commission === null) {
+            return null;
+        }
+        $rate = $this->invoice?->commission_rate;
+
+        return $rate === null ? (float) $this->commission : (float) $this->total * (float) $rate / 100;
+    }
+
     /** I as shown: the typed figure or the stored share. */
     public function logisticsValue(): ?float
     {
@@ -95,7 +112,7 @@ class InvoiceItem extends Model
     public function totalCcl(): ?float
     {
         $i = $this->logisticsExact();
-        $k = $this->commissionValue();
+        $k = $this->commissionExact();
         if ($i === null || $k === null) {
             return null;
         }

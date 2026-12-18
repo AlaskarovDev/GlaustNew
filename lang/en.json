@@ -3654,5 +3654,7 @@
     "indi onlayn": "online now",
     "Üzv": "Member",
     "İlk üçlük": "Top three",
-    "İndi onlayn": "Online now"
+    "İndi onlayn": "Online now",
+    "Sətirlər hazırkı hesablamadan fərqlənir — sənədi açıb «yenilə» düyməsini basın.": "The lines differ from the current calculation: open the document and press «refresh».",
+    "yenilənməlidir": "needs refresh"
 }

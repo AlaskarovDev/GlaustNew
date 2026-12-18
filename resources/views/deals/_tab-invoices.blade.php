@@ -162,9 +162,10 @@
                     <thead><tr><th>{{ __('Proforma') }}</th><th class="!text-right">{{ __('İlk məbləğ') }}</th><th class="!text-right">{{ __('Cari məbləğ') }}</th><th class="!text-right">{{ __('Dəyişiklik') }}</th><th>Commercial Invoice</th><th class="!text-right">{{ __('Məbləğ') }}</th><th class="!text-right">{{ __('Fərq (CI − proforma)') }}</th></tr></thead>
                     <tbody>
                     @foreach($pairs as $row)
-                        @php $pf = $row['proforma']; $ci = $row['commercial']; $cur = $pf->grandTotal(); $change = round($cur - $row['first'], 2); $gap = $ci ? round($ci->grandTotal() - $cur, 2) : null; @endphp
+                        @php $pf = $row['proforma']; $ci = $row['commercial']; $stale = array_filter([$pf, $ci], fn ($d) => $d && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($d)); $cur = $pf->grandTotal(); $change = round($cur - $row['first'], 2); $gap = $ci ? round($ci->grandTotal() - $cur, 2) : null; @endphp
                         <tr>
-                            <td data-label="{{ __('Proforma') }}"><a href="{{ route('sales-documents.show', $pf) }}" class="font-mono font-medium hover:text-brand-ink">{{ $pf->number }}</a></td>
+                            <td data-label="{{ __('Proforma') }}"><a href="{{ route('sales-documents.show', $pf) }}" class="font-mono font-medium hover:text-brand-ink">{{ $pf->number }}</a>
+                                @foreach($stale as $sd)<a href="{{ route('sales-documents.show', $sd) }}" class="badge badge-amber ml-1" title="{{ __('Sətirlər hazırkı hesablamadan fərqlənir — sənədi açıb «yenilə» düyməsini basın.') }}"><x-icon name="refresh" class="size-3"/> {{ $sd->kind === 'commercial' ? 'CI' : __('Proforma') }}: {{ __('yenilənməlidir') }}</a>@endforeach</td>
                             <td data-label="{{ __('İlk məbləğ') }}" class="num">{{ money($row['first'], $pf->currency) }}</td>
                             <td data-label="{{ __('Cari məbləğ') }}" class="num font-medium">{{ money($cur, $pf->currency) }}</td>
                             <td data-label="{{ __('Dəyişiklik') }}" @class(['num', 'text-success' => $change > 0, 'text-danger' => $change < 0])>{{ $change ? ($change > 0 ? '+' : '−').money(abs($change), $pf->currency) : '—' }}</td>

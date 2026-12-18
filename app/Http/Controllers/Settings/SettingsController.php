@@ -164,7 +164,11 @@ class SettingsController extends Controller
     {
         $company = tenant();
 
+        $from = \App\Support\Packing\PackingAi::source($company)[1] ?? null;
+
         return view('settings.ai', ['company' => $company, 'hasKey' => (bool) $company->setting('ai.anthropic_key'),
+            'badKey' => $company->setting('ai.anthropic_key') && ! \App\Support\Packing\PackingAi::readable($company),
+            'groupKey' => $from && $from->id !== $company->id ? $from->name : null,
             'serverKey' => (bool) config('services.anthropic.key'), 'model' => \App\Support\Packing\PackingAi::MODEL]);
     }
 

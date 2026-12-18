@@ -9,7 +9,7 @@
                 <p class="text-sm text-muted mt-1">{{ __('Packing List-də «AI ilə düzəlt»: istehsalçının fayllarını (PDF, şəkil, Excel) bizim formaya Claude çevirir. Bunun üçün Anthropic hesabınızın API açarı lazımdır.') }}</p>
             </div>
             <x-input name="anthropic_key" type="password" :label="__('API açarı')" autocomplete="new-password" placeholder="sk-ant-…"
-                     :hint="$hasKey ? __('Açar saxlanılıb (şifrələnmiş, bir daha göstərilmir). Dəyişmək istəmirsinizsə boş saxlayın.') : ($serverKey ? __('Şirkətin öz açarı yoxdur — serverin ümumi açarı istifadə olunur.') : __('Açar hələ daxil edilməyib.'))"/>
+                     :hint="$badKey ? __('Saxlanılmış açar oxunmur (server açarı dəyişib) — açarı yenidən daxil edin.') : ($hasKey ? __('Açar saxlanılıb (şifrələnmiş, bir daha göstərilmir). Dəyişmək istəmirsinizsə boş saxlayın.') : ($groupKey ? __('Şirkətin öz açarı yoxdur — qrupdakı «:v1» şirkətinin açarı istifadə olunur.', ['v1' => $groupKey]) : ($serverKey ? __('Şirkətin öz açarı yoxdur — serverin ümumi açarı istifadə olunur.') : __('Açar hələ daxil edilməyib.'))))"/>
             <div class="flex items-center gap-2 justify-end">
                 @if($hasKey)
                     <button name="remove" value="1" class="btn btn-ghost text-danger" @cannot('settings.update') disabled @endcannot>{{ __('Açarı sil') }}</button>

@@ -3666,5 +3666,7 @@
     "Bu istifadəçi kimi daxil olunsun?": "Sign in as this user?",
     "Bu istifadəçi kimi daxil ol": "Sign in as this user",
     "Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.": "You are signed in as <b>:v1</b> — everything you do is recorded in their name.",
-    "Öz hesabıma qayıt": "Back to my account"
+    "Öz hesabıma qayıt": "Back to my account",
+    "Saxlanılmış açar oxunmur (server açarı dəyişib) — açarı yenidən daxil edin.": "The stored key cannot be read (the server key changed) — enter the key again.",
+    "Şirkətin öz açarı yoxdur — qrupdakı «:v1» şirkətinin açarı istifadə olunur.": "The company has no key of its own — the key of «:v1» in its group is used."
 }

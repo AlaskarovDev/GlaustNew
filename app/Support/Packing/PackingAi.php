@@ -29,19 +29,44 @@ class PackingAi
 
     private const MAX_TEXT = 400_000;   // characters of spreadsheet text sent in all
 
-    /** The company's key (stored encrypted in its settings), else the server's ANTHROPIC_API_KEY. */
+    /**
+     * The company's key (stored encrypted in its settings), else the key of another company of its group (one owner's companies:
+     * a key entered in one works in all of them), else the server's ANTHROPIC_API_KEY.
+     */
     public static function key(?Company $company = null): ?string
     {
-        $enc = ($company ?? tenant())?->setting('ai.anthropic_key');
-        if ($enc) {
-            try {
-                return Crypt::decryptString($enc);
-            } catch (\Throwable) {
-                // a key encrypted with another APP_KEY: as if none
+        return self::source($company)[0] ?? (config('services.anthropic.key') ?: null);
+    }
+
+    /** [key, the company it is stored in] — its own first, then the group's; null when none is stored or readable. */
+    public static function source(?Company $company = null): ?array
+    {
+        $company ??= tenant();
+        if (! $company) {
+            return null;
+        }
+        $companies = collect([$company])->merge(\App\Support\Tenancy\CompanyGroup::of($company)->where('id', '!=', $company->id));
+        foreach ($companies as $c) {
+            if ($key = self::readable($c)) {
+                return [$key, $c];
             }
         }
 
-        return config('services.anthropic.key') ?: null;
+        return null;
+    }
+
+    /** The company's own stored key, if it decrypts (one encrypted with another APP_KEY does not). */
+    public static function readable(Company $company): ?string
+    {
+        $enc = $company->setting('ai.anthropic_key');
+        if (! $enc) {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($enc) ?: null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public static function configured(?Company $company = null): bool

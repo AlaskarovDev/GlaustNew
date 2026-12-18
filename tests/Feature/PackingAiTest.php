@@ -141,4 +141,23 @@ class PackingAiTest extends TestCase
 
         $this->post(route('packing-ai.start', $pl), ['files' => [UploadedFile::fake()->create('virus.exe', 10)]])->assertOk()->assertJson(['ok' => false]);
     }
+
+    public function test_a_key_entered_in_one_company_of_the_group_works_in_all(): void
+    {
+        $a = $this->makeCompany('Birinci MMC', 'a@test.az');
+        $b = $this->makeCompany('Ikinci MMC', 'b@test.az');
+        \App\Support\Tenancy\CompanyGroup::link($a->company, $b->company);
+        $this->assertFalse($this->inTenant($b, fn () => PackingAi::configured()));
+
+        $a->company->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-group_1'));
+        $a->company->save();
+        $this->assertSame('sk-ant-group_1', $this->inTenant($b, fn () => PackingAi::key()));
+        $this->actingAs($b)->get(route('settings.ai'))->assertOk()->assertSee('qrupdakı');
+
+        // a key that no longer decrypts (another APP_KEY): said so, not silently «no key»
+        $b->company->putSetting('ai.anthropic_key', 'not-encrypted');
+        $b->company->save();
+        $this->get(route('settings.ai'))->assertOk()->assertSee('açarı yenidən daxil edin');
+        $this->assertSame('sk-ant-group_1', $this->inTenant($b, fn () => PackingAi::key()), 'the group key still serves');
+    }
 }

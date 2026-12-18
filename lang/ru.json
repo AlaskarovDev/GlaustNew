@@ -3666,5 +3666,7 @@
     "Bu istifadəçi kimi daxil olunsun?": "Войти под этим пользователем?",
     "Bu istifadəçi kimi daxil ol": "Войти как этот пользователь",
     "Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.": "Вы вошли как <b>:v1</b> — всё, что вы делаете, записывается от его имени.",
-    "Öz hesabıma qayıt": "Вернуться в свой аккаунт"
+    "Öz hesabıma qayıt": "Вернуться в свой аккаунт",
+    "Saxlanılmış açar oxunmur (server açarı dəyişib) — açarı yenidən daxil edin.": "Сохранённый ключ не читается (сменился ключ сервера) — введите ключ заново.",
+    "Şirkətin öz açarı yoxdur — qrupdakı «:v1» şirkətinin açarı istifadə olunur.": "У компании нет своего ключа — используется ключ компании «:v1» из группы."
 }

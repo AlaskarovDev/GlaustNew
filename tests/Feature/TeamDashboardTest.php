@@ -6,10 +6,13 @@ use App\Models\Counterparty;
 use App\Models\Deal;
 use App\Models\Project;
 use App\Models\Task;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class TeamDashboardTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_team_dashboard_shows_who_did_what_on_which_project(): void
     {
         $admin = $this->makeCompany();

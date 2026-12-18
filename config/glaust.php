@@ -141,14 +141,14 @@ return [
 
     // Hesabatlar menu. The rules of each report are still to be agreed; until then a page shows what it will cover.
     'analytics' => [
-        'founders' => ['Təsisçi hesabatı', 'crown', 'Gəlir, xərc və xalis mənfəət — layihə, Trade və dövr üzrə, bir baxışda.',
-            ['Gəlir, xərclər, xalis mənfəət və marja', 'Aylar üzrə dinamika və xərclərin strukturu', 'Ən gəlirli Trade-lər və layihələr']],
+        'founders' => ['Təsisçi hesabatı', 'crown', 'Gəlir, xərc və xalis mənfəət — layihə, sifariş və dövr üzrə, bir baxışda.',
+            ['Gəlir, xərclər, xalis mənfəət və marja', 'Aylar üzrə dinamika və xərclərin strukturu', 'Ən gəlirli sifarişlər və layihələr']],
         'cashflow' => ['Cashflow', 'trending-up', 'Pul axını: hesablar üzrə daxilolma və məxaric, dövrün əvvəlinə və sonuna qalıq.',
             ['Bank hesabları üzrə mədaxil / məxaric', 'Valyutalar üzrə və AZN ekvivalentində', 'Dövr və hesab filtri, gözlənilən ödənişlər']],
         'purchases' => ['Alış hesabatları', 'package', 'Satıcılardan alışlar: fakturalar, ödənişlər, qalıq borclar.',
             ['Satıcı fakturaları (faktura valyutasında)', 'Satıcılara ödənişlər, bank komissiyaları', 'Satıcı üzrə qalıq borc və təhvil öhdəliyi']],
-        'projects' => ['Layihə hesabatları', 'folder', 'Layihə və Trade üzrə gəlir, xərc və nəticə.',
-            ['Trade-lər: alış, logistika, komissiya, satış', 'Alıcıdan daxilolma, satıcıya ödəniş', 'Layihə üzrə marja']],
+        'projects' => ['Layihə hesabatları', 'folder', 'Layihə və sifariş üzrə gəlir, xərc və nəticə.',
+            ['Sifarişlər: alış, logistika, komissiya, satış', 'Alıcıdan daxilolma, satıcıya ödəniş', 'Layihə üzrə marja']],
         'fx' => ['Kurs fərqləri', 'transfer', 'CBAR və bank kursları arasındakı fərqlər — bütün əməliyyatlar üzrə.',
             ['Valyuta alış-satışı', 'Satıcıya ödənişlər və alıcıdan daxilolmalar', 'Valyutalar və dövr üzrə itki / qazanc (AZN)']],
         'profit' => ['Mənfəət və zərər', 'chart', 'Gəlirlər, xərclər və nəticə.',
@@ -158,7 +158,7 @@ return [
         'expenses' => ['Xərclər hesabatı', 'receipt', 'Xərclər kateqoriya, dövr, layihə və ödəniş üsulu üzrə.',
             ['Kateqoriyalar üzrə cəm və pay', 'Ödənilmiş / ödənilməmiş', 'Nağd / bank köçürməsi']],
         'summary' => ['Yekun hesabat', 'layers', 'Şirkətin ümumi vəziyyəti bir səhifədə.',
-            ['Pul qalıqları və öhdəliklər', 'Dövrün mənfəəti və kurs fərqləri', 'Açıq Trade-lər və layihələr']],
+            ['Pul qalıqları və öhdəliklər', 'Dövrün mənfəəti və kurs fərqləri', 'Açıq sifarişlər və layihələr']],
     ],
 
     // The bank's fee on an outgoing payment to a seller, per payment currency: percent of the

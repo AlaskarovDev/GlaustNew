@@ -53,6 +53,7 @@ class Navigation
                         [['label' => __('Mənfəətin hesablanması'), 'route' => 'profit.index', 'params' => [], 'icon' => 'target', 'active' => 'profit.*'],
                          ['label' => __('Digər hesabatlar'), 'route' => 'reports.index', 'params' => [], 'icon' => 'list', 'active' => 'reports.*']],
                     )],
+                ['label' => __('Komanda göstəriciləri'), 'route' => 'team.index', 'active' => 'team.*', 'icon' => 'users', 'can' => 'reports.view'],
                 ['label' => __('Importlar'), 'route' => 'imports.index', 'active' => 'imports.*', 'icon' => 'upload', 'can' => ['crm.import', 'projects.import', 'bank.import', 'logistics.import']],
             ]],
             ['label' => __('Sistem'), 'items' => [

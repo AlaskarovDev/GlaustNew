@@ -358,6 +358,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     /* Reports */
     Route::middleware('can:reports.view')->group(function () {
+        Route::get('/team', [\App\Http\Controllers\TeamController::class, 'index'])->name('team.index');
         Route::get('/analytics/{report}', [AnalyticsController::class, 'show'])->whereIn('report', array_keys(config('glaust.analytics')))->name('analytics.show');
         Route::get('/profit', [\App\Http\Controllers\ProfitController::class, 'index'])->name('profit.index');
         Route::get('/profit/projects/{project}', [\App\Http\Controllers\ProfitController::class, 'project'])->name('profit.project');

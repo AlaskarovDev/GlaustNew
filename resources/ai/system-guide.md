@@ -286,7 +286,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   4. The review screen «Satıcının fakturası — yoxlayın və təsdiq edin» opens. Nothing is saved yet.
      - **«Faylı analiz etdim — bu sütunları götürdüm»:** for each field it shows which column was taken, «götürüldü» or «tapılmadı». You can choose another column, or «— yoxdur, əl ilə —».
      - Fields: «Proforma №», «№», «Product Code», «Description»*, «HS Code», «Quantity»*, «UOM», «Unit Price»*, «Total»*. If either Total or Unit Price exists, the other is calculated from Quantity.
-     - «Proforma nömrəsi (sətirdə yoxdursa)»: type the number if the file has none.
+     - «Proforma nömrəsi (sətirdə yoxdursa)»: type the number if the file has none. It is written on every line that has no number of its own. Changing «Quantity» or «Unit Price» on a line recalculates its «Total» (which can still be typed).
      - «Faktura tarixi» and «Valyuta». The currency shows «Fayldan götürüldü», or «Faylda valyuta tapılmadı — yoxlayın».
      - **«Məhsul sətirləri»:** an editable table. Red cells are empty or invalid and must be filled. Total and heading rows are removed automatically. Use «Sətir əlavə et» and «Sətri sil». Changing a column mapping above re-reads the rows from the file and loses manual edits.
   5. Click «Uyğundur — təsdiq et və yarat», or «Ləğv et».

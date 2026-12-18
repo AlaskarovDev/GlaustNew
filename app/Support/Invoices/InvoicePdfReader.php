@@ -90,6 +90,7 @@ TXT;
     {
         $fields = array_keys(AnyInvoiceSheet::FIELDS);
         $numeric = ['quantity', 'unit_price', 'total'];
+        $number = mb_substr(trim((string) ($d['number'] ?? '')), 0, 60);
         $raw = [];
         foreach (array_values($d['lines'] ?? []) as $i => $l) {
             $cells = [];
@@ -103,6 +104,8 @@ TXT;
                 $cells[] = mb_substr($v, 0, $f === 'description' ? 255 : 64);
             }
             if (implode('', $cells) !== '') {
+                $at = array_search('proforma', $fields, true);
+                $cells[$at] = $cells[$at] !== '' ? $cells[$at] : $number;   // the document's number goes on every line without its own
                 $raw[] = ['r' => $i + 1, 'c' => $cells];
             }
             if (count($raw) >= 1000) {
@@ -123,7 +126,7 @@ TXT;
 
         return [
             'sheet' => null, 'header_row' => null, 'headers' => $headers, 'raw' => $raw, 'map' => $map,
-            'number' => mb_substr(trim((string) ($d['number'] ?? '')), 0, 60) ?: null,
+            'number' => $number ?: null,
             'currency' => in_array($currency, config('glaust.currencies'), true) ? $currency : null,
             'ai' => true, 'invoice_date' => $date,
             'seller' => mb_substr(trim((string) ($d['seller'] ?? '')), 0, 190), 'notes' => mb_substr(trim((string) ($d['notes'] ?? '')), 0, 500),

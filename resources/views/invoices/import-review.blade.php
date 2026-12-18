@@ -17,9 +17,13 @@
             rows: @js(array_values($initialRows)),
             fields: @js(collect($fields)->map(fn ($f) => ['label' => $f[0], 'required' => $f[1]])),
             codes: ['proforma', 'product_code', 'hs_code', 'line_no'],
+            number: @js((string) old('number', $analysis['number'])),
             edited: false,
             busy: false,
-            num(v) { if (v === null || v === undefined) return null; const s = String(v).replace(/[\s ]/g, '').replace(',', '.'); if (s === '') return null; const n = parseFloat(s); return isNaN(n) ? null : n; },
+            init() { this.fillNumber(''); },
+            {{-- the number above goes to the lines that have none of their own (or still carry the previous one) --}}
+            fillNumber(before) { for (const r of this.rows) { const p = String(r.proforma ?? '').trim(); if (p === '' || p === before) r.proforma = this.number.trim(); } },
+            num(v) { if (v === null || v === undefined) return null; let s = String(v).replace(/[\s ]/g, ''); s = s.includes(',') && s.lastIndexOf('.') > s.lastIndexOf(',') ? s.replaceAll(',', '') : (s.includes('.') && s.includes(',') ? s.replaceAll('.', '') : s).replace(',', '.'); if (s === '') return null; const n = parseFloat(s); return isNaN(n) ? null : n; },
             text(v) { if (v === null || v === undefined) return ''; if (typeof v === 'number' && Number.isInteger(v)) return String(v); return String(v).trim(); },
             build() {
                 const out = [];
@@ -33,11 +37,13 @@
                     out.push(line);
                 }
                 this.rows = out;
+                this.fillNumber('');
                 this.edited = false;
             },
             setColumn(f, v) { if (v === '') delete this.map[f]; else this.map[f] = parseInt(v); this.build(); },
             empty(r, f) { return String(r[f] ?? '').trim() === ''; },
             derivedTotal(r) { const q = this.num(r.quantity), p = this.num(r.unit_price); return q !== null && p !== null ? Math.round(q * p * 100) / 100 : null; },
+            recalc(r) { const d = this.derivedTotal(r); if (d !== null) r.total = d.toFixed(2); },
             mismatch(r) { const t = this.num(r.total), d = this.derivedTotal(r); return t !== null && d !== null && Math.abs(t - d) > Math.max(0.05, Math.abs(t) * 0.005); },
             problem(r) {
                 if (this.empty(r, 'description')) return true;
@@ -46,7 +52,7 @@
                 return this.mismatch(r);
             },
             sum() { return Math.round(this.rows.reduce((s, r) => s + (this.num(r.total) ?? this.derivedTotal(r) ?? 0), 0) * 100) / 100; },
-            add() { this.rows.push({ row: 0, proforma: '', line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.edited = true; },
+            add() { this.rows.push({ row: 0, proforma: this.number.trim(), line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.edited = true; },
             remove(i) { this.rows.splice(i, 1); this.edited = true; },
             fmt: (v) => glaustFmt.fmt(v, 2),
          }" @submit="busy = true">
@@ -100,7 +106,7 @@
         <section class="card p-5">
             <div class="grid sm:grid-cols-3 gap-4">
                 <x-field :label="__('Proforma nömrəsi (sətirdə yoxdursa)')" name="number">
-                    <input name="number" value="{{ old('number', $analysis['number']) }}" class="input font-mono" placeholder="{{ __('məs: 10040') }}">
+                    <input name="number" :value="number" @input="const before = number.trim(); number = $event.target.value; fillNumber(before)" class="input font-mono" placeholder="{{ __('məs: 10040') }}">
                     @unless($analysis['number'])<p class="text-[11px] text-saffron mt-1">{{ __('Faylda nömrə tapılmadı — yazın (və ya cədvəldə «Proforma №» sütununu doldurun).') }}</p>@endunless
                 </x-field>
                 <x-field :label="__('Faktura tarixi')" name="invoice_date" required>
@@ -148,7 +154,7 @@
                             @foreach($fields as $key => [$label, $required])
                                 @php $isNum = in_array($key, ['quantity', 'unit_price', 'total'], true); @endphp
                                 <td class="!p-1">
-                                    <input :name="`rows[${i}][{{ $key }}]`" x-model="r.{{ $key }}" @input="edited = true"
+                                    <input :name="`rows[${i}][{{ $key }}]`" x-model="r.{{ $key }}" @input="edited = true{{ in_array($key, ['quantity', 'unit_price'], true) ? '; recalc(r)' : '' }}"
                                            @class(['input !h-8 text-sm', 'font-mono text-right w-28' => $isNum, 'min-w-[260px]' => $key === 'description', 'font-mono w-28' => in_array($key, ['proforma', 'product_code', 'hs_code'], true), 'w-14' => $key === 'line_no', 'w-20' => $key === 'uom'])
                                            @if($required) :class="(empty(r, '{{ $key }}'){{ $key === 'unit_price' ? " && empty(r, 'total')" : '' }}{{ $key === 'total' ? " && empty(r, 'unit_price') || mismatch(r)" : '' }}) && '!border-danger !bg-danger-soft/50'" @endif
                                            @if($key === 'total') :placeholder="derivedTotal(r) !== null ? fmt(derivedTotal(r)) : ''" @endif>

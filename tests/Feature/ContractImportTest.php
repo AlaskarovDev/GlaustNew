@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contract;
+use App\Models\Counterparty;
+use App\Models\User;
+use App\Support\Contracts\ContractReader;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** A contract read from its file by AI: the form filled in, the other side into the CRM, the file kept with the contract. */
+class ContractImportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(bool $key = true): User
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        $admin = $this->makeCompany();
+        if ($key) {
+            $admin->company->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-test'));
+            $admin->company->save();
+        }
+        $this->actingAs($admin);
+
+        return $admin;
+    }
+
+    private function file(string $name = 'Contract 7.pdf', string $body = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'ctr');
+        file_put_contents($path, $body);
+
+        return new UploadedFile($path, $name, null, null, true);
+    }
+
+    private function answer(array $over = [], array $party = []): array
+    {
+        return array_replace([
+            'our_side' => 'found', 'our_party' => 'Test LLC', 'kind' => 'purchase',
+            'party' => array_replace(['crm_id' => '', 'name' => 'Sample Inks Co., Ltd', 'director_name' => 'Li Example', 'voen' => 'TAX 123-456', 'country' => 'Çin', 'city' => 'Jinan',
+                'address' => 'Example road 1', 'phone' => '+86 100', 'email' => 'sales@example.com', 'website' => '', 'bank_name' => 'Example Bank', 'iban' => '1234567890',
+                'swift' => 'EXMPCNBJ', 'notes' => ''], $party),
+            'number' => 'SMP/01', 'contract_date' => '2026-03-02', 'start_date' => '2026-03-02', 'end_date' => '2028-12-31', 'auto_renew' => 'yes',
+            'subject' => 'Mürəkkəblərin alışı', 'amount' => '', 'currency' => 'USD', 'payment_terms' => '45 gün ərzində', 'payments' => [], 'signed' => 'both', 'amendment_to' => '',
+            'service' => array_fill_keys(['route_from', 'route_to', 'transport_mode', 'tariff', 'tariff_currency', 'tariff_unit', 'transit_days', 'payment_days', 'payment_basis'], ''),
+            'notes' => 'Çatdırılma: CIF Poti', 'check' => '',
+        ], $over);
+    }
+
+    private function claude(array $answer, int $status = 200): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['api.anthropic.com/*' => $status === 200
+            ? Http::response(['model' => 'claude-opus-5-5', 'stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode($answer)]], 'usage' => ['input_tokens' => 10, 'output_tokens' => 5]])
+            : Http::response(['error' => ['message' => 'bad key']], $status)]);
+        $this->fakeCbar();
+    }
+
+    private function upload(?UploadedFile $file = null): string
+    {
+        return $this->post(route('contracts.import'), ['file' => $file ?? $this->file()])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error')->headers->get('Location');
+    }
+
+    private function form(string $url, array $over = []): array
+    {
+        return array_replace(['import_token' => basename($url), 'number' => 'SMP/01', 'contract_date' => '2026-03-02', 'kind' => 'purchase', 'subject' => '', 'amount' => '0',
+            'currency' => 'USD', 'start_date' => '2026-03-02', 'end_date' => '2028-12-31', 'status' => 'signed'], $over);
+    }
+
+    public function test_the_other_side_goes_into_the_crm_with_the_contract(): void
+    {
+        $admin = $this->admin();
+        $this->claude($this->answer());
+        $this->get(route('contracts.create'))->assertOk()->assertSee(route('contracts.import'));
+        $url = $this->upload();
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'anthropic')
+            && collect($r->data()['messages'][0]['content'])->contains(fn ($b) => ($b['type'] ?? '') === 'document'));
+
+        $this->get($url)->assertOk()->assertSee('value="SMP/01"', false)->assertSee('value="2026-03-02"', false)->assertSee('Sample Inks Co., Ltd')->assertSee('name="party_new"', false);
+        $this->assertSame([0, 0], $this->inTenant($admin, fn () => [Contract::count(), Counterparty::count()]), 'nothing is saved before the person confirms');
+
+        $party = ['name' => 'Sample Inks Co., Ltd', 'country' => 'Çin', 'voen' => 'TAX123-456', 'director_name' => 'Li Example', 'swift' => 'EXMPCNBJ', 'notes' => 'Hesab: 1234567890'];
+        // a mistake in the contract: no half-made CRM record stays behind
+        $this->from($url)->post(route('contracts.store'), $this->form($url, ['party_new' => '1', 'party' => $party, 'currency' => 'XXX']))->assertRedirect($url)->assertSessionHasErrors('currency');
+        $this->assertSame(0, $this->inTenant($admin, fn () => Counterparty::count()));
+
+        $this->post(route('contracts.store'), $this->form($url, ['party_new' => '1', 'party' => $party]))->assertSessionHasNoErrors();
+        [$c, $cp] = $this->inTenant($admin, fn () => [Contract::with('attachments')->firstOrFail(), Counterparty::firstOrFail()]);
+        $this->assertSame(['supplier', 'TAX123-456', 'Li Example', 'Çin', $cp->id], [$cp->type, $cp->voen, $cp->director_name, $cp->country, $c->counterparty_id]);
+        $this->assertSame('Contract 7.pdf', $c->attachments->first()?->original_name);
+        Storage::disk('local')->assertExists($c->attachments->first()->path);
+        $this->get($url)->assertNotFound();   // used once
+        $this->post(route('contracts.store'), $this->form($url, ['number' => 'SMP/02', 'counterparty_id' => $cp->id]))->assertSessionHas('error');
+    }
+
+    public function test_a_known_company_is_found_and_only_its_empty_fields_are_filled(): void
+    {
+        $admin = $this->admin();
+        $cp = $this->inTenant($admin, fn () => Counterparty::create(['type' => 'supplier', 'entity_type' => 'legal', 'name' => 'SAMPLE INKS', 'country' => 'Çin', 'phone' => '+86 999']));
+        $this->claude($this->answer(['signed' => 'one', 'our_side' => 'not_found', 'our_party' => 'Other Firm'], ['crm_id' => (string) $cp->id]));
+        $url = $this->upload();
+        $this->get($url)->assertOk()->assertSee(__('CRM-də tapıldı:'))->assertSee('Other Firm')->assertSee('name="party_fill"', false);
+        $this->post(route('contracts.store'), $this->form($url, ['counterparty_id' => $cp->id, 'party_fill' => '1']))->assertSessionHasNoErrors();
+        $cp = $this->inTenant($admin, fn () => Counterparty::sole());
+        $this->assertSame(['SAMPLE INKS', '+86 999', 'TAX123-456', 'Jinan'], [$cp->name, $cp->phone, $cp->voen, $cp->city]);
+    }
+
+    public function test_a_word_file_is_sent_as_text(): void
+    {
+        $this->admin();
+        $path = tempnam(sys_get_temp_dir(), 'dcx');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        $zip->addFromString('word/document.xml', '<w:document><w:body><w:p><w:r><w:t>Contract SMP/01 between Test LLC and Sample Inks, delivery CIF Poti</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Buyer &amp; payer</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Seller</w:t><w:delText>old</w:delText></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>');
+        $zip->close();
+        $this->claude($this->answer());
+        $url = $this->upload(new UploadedFile($path, 'Contract.docx', null, null, true));
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'anthropic') && collect($r->data()['messages'][0]['content'])
+            ->contains(fn ($b) => str_contains($b['text'] ?? '', 'CIF Poti') && str_contains($b['text'], 'Buyer & payer') && ! str_contains($b['text'], 'old')));
+        $this->get($url)->assertOk()->assertSee('SMP/01');
+    }
+
+    public function test_failures_are_explained_and_permissions_hold(): void
+    {
+        $admin = $this->admin(false);
+        $this->post(route('contracts.import'), ['file' => $this->file()])->assertSessionHas('error', fn ($m) => str_contains($m, 'Claude API'));
+        $admin->company->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-test'));
+        $admin->company->save();
+        $this->post(route('contracts.import'), ['file' => $this->file('Contract.pdf', '<html></html>')])->assertSessionHasErrors('file');
+        $this->post(route('contracts.import'), ['file' => $this->file('Contract.doc')])->assertSessionHasErrors('file');
+
+        $this->claude([], 401);
+        $url = $this->upload();
+        $this->get($url)->assertOk()->assertSee(__('Müqavilə oxunmadı'))->assertSee(__('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'));
+
+        $this->actingAs($this->makeUser($admin->company, 'manager', 'm@test.az'))->get($url)->assertNotFound();   // another user's upload
+        $this->actingAs($this->makeUser($admin->company, 'accountant', 'a@test.az'))->post(route('contracts.import'), ['file' => $this->file()])->assertForbidden();
+    }
+
+    public function test_values_the_form_would_refuse_are_moved_or_dropped(): void
+    {
+        $d = ContractReader::clean($this->answer(['amount' => '1000.00', 'contract_date' => '2026-02-31', 'currency' => 'usd',
+            'payments' => [['due_date' => '2026-05-01', 'amount' => '1500.00', 'note' => '']]], ['crm_id' => '77', 'swift' => 'BAD', 'email' => 'x']), [5]);
+        $this->assertSame([null, 'USD', 1000.0, [], null], [$d['contract']['contract_date'], $d['contract']['currency'], $d['contract']['amount'], $d['payments'], $d['crm_id']]);
+        $this->assertSame(['', '', ''], [$d['party']['iban'], $d['party']['swift'], $d['party']['email']]);
+        $this->assertStringContainsString('1234567890', $d['party']['notes']);
+    }
+}

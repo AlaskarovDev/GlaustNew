@@ -270,6 +270,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     /* Contracts */
     Route::middleware('can:contracts.view')->group(function () {
         Route::get('/contracts/export', [ContractController::class, 'export'])->middleware('can:contracts.export')->name('contracts.export');
+        // a contract read from its file by AI (before /contracts/{contract})
+        Route::post('/contracts/import', [\App\Http\Controllers\ContractImportController::class, 'store'])->middleware(['can:contracts.create', 'throttle:20,1'])->name('contracts.import');
+        Route::get('/contracts/import/{token}', [\App\Http\Controllers\ContractImportController::class, 'review'])->middleware('can:contracts.create')->name('contracts.import.review');
         Route::resource('contracts', ContractController::class);
         Route::get('/contracts/{contract}/pdf', [ContractController::class, 'pdf'])->name('contracts.pdf');
         Route::post('/contracts/{contract}/payments/{payment}/toggle', [ContractController::class, 'togglePayment'])->middleware('can:contracts.update')->name('contracts.payments.toggle');

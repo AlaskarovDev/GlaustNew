@@ -3,6 +3,9 @@
     $title = $editing ? __('Müqavilə ').$contract->number : ($contract->parent_id ? __('Əlavə razılaşma') : __('Yeni müqavilə'));
     $users = \App\Models\User::forTenant()->where('is_active', true)->orderBy('name')->pluck('name', 'id');
     $paymentRows = old('payments', $payments);
+    $import ??= null;   // read from a file by AI (contracts.import.review)
+    $partyNew = $import && (old('import_token') ? (bool) old('party_new') : ! $import['match']);
+    $aiUpload = ! $editing && ! $import && ! $contract->parent_id;
 @endphp
 <x-layouts.app :title="$title">
     <x-page-header :title="$title" :back="$editing ? route('contracts.show', $contract) : route('contracts.index')"
@@ -14,21 +17,92 @@
         </div>
     @endif
 
+    @if($aiUpload)
+        <form method="POST" action="{{ route('contracts.import') }}" enctype="multipart/form-data" class="card p-5 mb-6 border-brand/30 bg-brand-soft/40"
+              x-data="{ name: '', busy: false }" @submit="busy = true">
+            @csrf
+            @if($contract->project_id)<input type="hidden" name="project_id" value="{{ $contract->project_id }}">@endif
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="grid place-items-center size-10 rounded-xl bg-surface text-brand"><x-icon name="sparkles" class="size-5"/></span>
+                <div class="min-w-0 flex-1 basis-64">
+                    <h2 class="text-sm font-semibold">{{ __('Müqaviləni fayldan oxu (AI)') }}</h2>
+                    <p class="text-xs text-muted">{{ __('PDF, Word (.docx) və ya skan yükləyin: AI formanı özü dolduracaq, qarşı tərəf CRM-də yoxdursa, əlavə ediləcək. Yadda saxlamazdan əvvəl yoxlayırsınız.') }}</p>
+                </div>
+                <label class="flex items-center gap-2 h-10 px-3 rounded-[10px] border border-dashed border-line-strong bg-surface cursor-pointer hover:border-brand min-w-0 flex-1 basis-56">
+                    <x-icon name="file-pdf" class="size-5 text-danger shrink-0"/>
+                    <span class="text-sm truncate" :class="!name && 'text-faint'" x-text="name || {{ \Illuminate\Support\Js::from(__('Müqavilə faylını seçin')) }}"></span>
+                    <input type="file" name="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.webp" class="sr-only" required @change="name = $event.target.files[0]?.name || ''">
+                </label>
+                <button class="btn btn-primary" :disabled="busy || !name"><x-icon name="upload" class="size-4"/> <span x-text="busy ? {{ \Illuminate\Support\Js::from(__('Yüklənir…')) }} : {{ \Illuminate\Support\Js::from(__('Yüklə və oxu')) }}"></span></button>
+            </div>
+            @error('file')<p class="field-error">{{ $message }}</p>@enderror
+        </form>
+    @endif
+
+    @if($import)
+        <div class="card p-5 mb-6 border-brand/30 bg-brand-soft/40 text-sm space-y-2">
+            <div class="flex items-center gap-2 font-semibold"><x-icon name="sparkles" class="size-5 text-brand"/> {{ __('AI faylı oxudu — yoxlayın və «Yarat» basın') }} <span class="font-normal text-muted truncate">{{ $import['name'] }}</span></div>
+            <ul class="space-y-1 text-ink-2">
+                @if($import['existing'])<li class="text-danger">• {{ __('Bu nömrə ilə müqavilə artıq var.') }} <a class="underline" href="{{ route('contracts.show', $import['existing']) }}">{{ $import['existing']->number }}</a></li>@endif
+                @if(! $import['our_side'])<li class="text-danger">• {{ __('Müqavilədə «:c» tapılmadı (tərəf: «:p»). Düzgün şirkəti seçdiyinizi yoxlayın.', ['c' => $company->name, 'p' => $import['our_party'] ?: '—']) }}</li>@endif
+                @if($import['no_date'])<li>• {{ __('Müqavilənin tarixi tapılmadı — özünüz yazın.') }}</li>@endif
+                @if($import['no_currency'])<li>• {{ __('Valyuta tapılmadı — özünüz seçin.') }}</li>@endif
+                @if($import['no_amount'])<li>• {{ __('Müqavilədə ümumi məbləğ göstərilməyib (hər çatdırılma ayrı faktura ilə) — məbləğ 0 qoyulub.') }}</li>@endif
+                @if($import['signed'] === 'one')<li>• {{ __('Müqaviləni yalnız bir tərəf imzalayıb — status «Layihə» qoyulub.') }}</li>
+                @elseif($import['signed'] === 'none')<li>• {{ __('Müqavilədə imza yoxdur — status «Layihə» qoyulub.') }}</li>@endif
+                @if($import['check'])<li class="whitespace-pre-line">• {{ $import['check'] }}</li>@endif
+            </ul>
+        </div>
+    @endif
+
     <form method="POST" action="{{ $editing ? route('contracts.update', $contract) : route('contracts.store') }}"
-          x-data="{ kind: @js(old('kind', $contract->kind)), cpType: @js($contract->counterparty?->type), busy: false }"
+          x-data="{ kind: @js(old('kind', $contract->kind)), cpType: @js($contract->counterparty?->type), partyNew: @js((bool) $partyNew), busy: false }"
           @combobox-change.window="if ($event.detail.name === 'counterparty_id') { cpType = $event.detail.item?.type; if (cpType === 'customer') kind = 'sale'; if (cpType === 'supplier') kind = 'purchase'; if (cpType === 'logistics') kind = 'service'; }"
           @submit="busy = true" class="grid xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
         @csrf
         @if($editing) @method('PUT') @endif
         @if($contract->parent_id)<input type="hidden" name="parent_id" value="{{ $contract->parent_id }}">@endif
 
+        @if($import)<input type="hidden" name="import_token" value="{{ $import['token'] }}">@endif
+
         <div class="space-y-6 min-w-0">
             <section class="card p-6">
                 <h2 class="text-base font-semibold mb-5">{{ __('Tərəflər') }}</h2>
+                @if($import)
+                    <fieldset x-show="partyNew" :disabled="!partyNew" @if(! $partyNew) x-cloak @endif class="mb-5 rounded-xl border border-line bg-surface-2 p-4">
+                        <input type="hidden" name="party_new" value="1">
+                        <div class="flex flex-wrap items-center gap-2 mb-3">
+                            <x-icon name="user-plus" class="size-5 text-brand"/>
+                            <span class="text-sm font-semibold">{{ __('Yeni kontragent — müqavilə ilə birlikdə CRM-ə əlavə olunacaq') }}</span>
+                            <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="partyNew = false">{{ __('CRM-dən seç') }}</button>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            @foreach(['name' => __('Ad'), 'director_name' => __('Direktor'), 'voen' => __('VÖEN / vergi nömrəsi'), 'country' => __('Ölkə'), 'city' => __('Şəhər'), 'address' => __('Ünvan'), 'phone' => __('Telefon'), 'email' => 'Email', 'website' => __('Vebsayt'), 'bank_name' => __('Bank'), 'iban' => 'IBAN', 'swift' => 'SWIFT'] as $f => $label)
+                                <x-input name="party[{{ $f }}]" :label="$label" :value="$import['party'][$f]" :required="in_array($f, ['name', 'country'], true)"/>
+                            @endforeach
+                            <x-input name="party[notes]" type="textarea" :label="__('Digər rekvizitlər')" :value="$import['party']['notes']" rows="3" wrapper="sm:col-span-2"/>
+                        </div>
+                    </fieldset>
+                    <div x-show="!partyNew" @if($partyNew) x-cloak @endif class="mb-4 rounded-xl border border-line bg-surface-2 p-4 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if($import['match'])<x-icon name="check-circle" class="size-5 text-success"/> {{ __('CRM-də tapıldı:') }} <b>{{ $import['match']->name }}</b> <span class="text-muted">({{ __('müqavilədə:') }} {{ $import['party']['name'] }})</span>@endif
+                            <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="partyNew = true">{{ __('Yeni kontragent kimi əlavə et') }}</button>
+                        </div>
+                        @if($import['missing'] && auth()->user()->can('crm.update'))
+                            <label class="mt-3 flex items-start gap-2 cursor-pointer">
+                                <input type="hidden" name="party_fill" value="0">
+                                <input type="checkbox" name="party_fill" value="1" class="checkbox mt-0.5" @checked(old('party_fill', '1') === '1')>
+                                <span>{{ __('CRM-də boş olan sahələri müqavilədən doldur:') }} <span class="text-muted">{{ collect($import['missing'])->map(fn ($v) => \Illuminate\Support\Str::limit($v, 60))->implode(' · ') }}</span></span>
+                            </label>
+                        @endif
+                    </div>
+                @endif
                 <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2" @if($import) x-show="!partyNew" @if($partyNew) x-cloak @endif @endif>
                     <x-combobox name="counterparty_id" :label="__('Kontragent')" :url="route('ajax.lookup', 'counterparties')" required
                                 :value="$contract->counterparty_id" :display="$contract->counterparty?->name" :placeholder="__('Müştəri və ya təchizatçı seçin')"
                                 wrapper="sm:col-span-2" :hint="__('Siyahıda yoxdursa, «CRM-ə sürətli əlavə et» ilə formdan çıxmadan əlavə edin.')"/>
+                    </div>
 
                     <fieldset class="sm:col-span-2">
                         <legend class="field-label">{{ __('Müqavilənin növü') }} <span class="text-danger">*</span></legend>
@@ -42,7 +116,7 @@
                                 </label>
                             @endforeach
                         </div>
-                        <p x-show="(kind === 'sale' && ['supplier', 'logistics'].includes(cpType)) || (kind === 'purchase' && ['customer', 'logistics'].includes(cpType)) || (kind === 'service' && cpType && cpType !== 'logistics') || (kind !== 'service' && cpType === 'logistics')" x-cloak class="field-error">
+                        <p x-show="!partyNew && ((kind === 'sale' && ['supplier', 'logistics'].includes(cpType)) || (kind === 'purchase' && ['customer', 'logistics'].includes(cpType)) || (kind === 'service' && cpType && cpType !== 'logistics') || (kind !== 'service' && cpType === 'logistics'))" x-cloak class="field-error">
                             <x-icon name="alert" class="size-3.5"/> {{ __('Seçilmiş kontragentin növü bu müqavilə növünə uyğun deyil.') }}
                         </p>
                         @error('kind')<p class="field-error"><x-icon name="alert" class="size-3.5"/> {{ $message }}</p>@enderror

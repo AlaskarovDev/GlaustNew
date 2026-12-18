@@ -10,6 +10,7 @@ use App\Rules\TenantExists;
 use App\Services\Cbar\CurrencyRates;
 use App\Services\Cbar\RateUnavailable;
 use App\Services\NumberGenerator;
+use App\Support\Contracts\ContractImport;
 use App\Support\Export\PdfExporter;
 use App\Tables\ContractTable;
 use Illuminate\Http\RedirectResponse;
@@ -74,14 +75,27 @@ class ContractController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $this->authorize('contracts.create');
-        $contract = DB::transaction(function () use ($request) {
+        // read from a file (contracts.import): the other side goes into the CRM with it, the file stays with the contract
+        $import = $request->filled('import_token') ? ContractImport::find($request->input('import_token'), $request->user()->id) : null;
+        if ($request->filled('import_token') && ! $import) {
+            return redirect()->route('contracts.create')->with('error', __('Bu fayl artıq istifadə olunub və ya köhnəlib — müqaviləni yenidən yükləyin.'));
+        }
+        $contract = DB::transaction(function () use ($request, $import) {
+            if ($import && $request->boolean('party_new')) {
+                $request->merge(['counterparty_id' => ContractImport::createParty($request)->id]);
+            }
             [$data, $payments] = $this->validated($request);
             $contract = Contract::create($data);
             $this->syncPayments($contract, $payments);
             $this->fillProjectSlot($contract);
+            if ($import && ! $request->boolean('party_new') && $request->boolean('party_fill') && $request->user()->can('crm.update')
+                && $import->match()?->id === $contract->counterparty_id) {
+                $import->fill($contract->counterparty);
+            }
 
             return $contract;
         });
+        $import?->attachTo($contract);
 
         return redirect()->route('contracts.show', $contract)->with('success', __('Müqavilə :v1 yaradıldı.', ['v1' => $contract->number]));
     }

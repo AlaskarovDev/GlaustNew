@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ContractImport
 {
-    private const MIME = ['pdf' => 'application/pdf', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    public const MIME = ['pdf' => 'application/pdf', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp'];
 
     private function __construct(public string $token, public array $data) {}
@@ -65,7 +65,11 @@ class ContractImport
     /** The other side in the CRM: by its tax number, else its account, else as Claude recognised it in the list, else by the exact name. */
     public function match(): ?Counterparty
     {
-        $a = $this->data['analysis'];
+        return self::matchParty($this->data['analysis']);
+    }
+
+    public static function matchParty(array $a): ?Counterparty
+    {
         $p = $a['party'];
 
         return ($p['voen'] !== '' ? Counterparty::where('voen', $p['voen'])->first() : null)
@@ -77,7 +81,12 @@ class ContractImport
     /** What the contract knows and the CRM does not yet: the empty fields only. */
     public function missing(Counterparty $cp): array
     {
-        $new = array_filter($this->data['analysis']['party'], fn ($v, $f) => $v !== '' && ! in_array($f, ['name', 'country'], true) && blank($cp->{$f}), ARRAY_FILTER_USE_BOTH);
+        return self::blanks($cp, $this->data['analysis']['party']);
+    }
+
+    private static function blanks(Counterparty $cp, array $party): array
+    {
+        $new = array_filter($party, fn ($v, $f) => $v !== '' && ! in_array($f, ['name', 'country'], true) && blank($cp->{$f}), ARRAY_FILTER_USE_BOTH);
         // a bank is taken whole or not at all: never one bank's name beside another's account
         if (filled($cp->iban) || filled($cp->swift) || filled($cp->bank_name)) {
             unset($new['iban'], $new['swift'], $new['bank_name']);
@@ -91,7 +100,12 @@ class ContractImport
 
     public function fill(Counterparty $cp): void
     {
-        if ($new = $this->missing($cp)) {
+        self::fillParty($cp, $this->data['analysis']['party']);
+    }
+
+    public static function fillParty(Counterparty $cp, array $party): void
+    {
+        if ($new = self::blanks($cp, $party)) {
             $cp->update($new);
             if (isset($new['director_name'])) {
                 Signatories::syncCounterparty($cp);

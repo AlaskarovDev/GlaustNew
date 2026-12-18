@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ReadDealContract;
+use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\Contract;
 use App\Models\Counterparty;
@@ -10,8 +12,11 @@ use App\Models\Project;
 use App\Models\User;
 use App\Rules\TenantExists;
 use App\Services\NumberGenerator;
+use App\Support\Contracts\ContractImport;
+use App\Support\Contracts\ContractReader;
 use App\Support\ContractSides;
 use App\Support\Deals\DealCode;
+use App\Support\Packing\PackingAi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +28,9 @@ use Illuminate\View\View;
 /** Trade: a buy-and-resell lot of a project, with both contracts and its invoices. */
 class DealController extends Controller
 {
+    /** @var array<string, Attachment> side => the contract file just saved on a side without a contract */
+    private array $unread = [];
+
     public function create(Request $request, Project $project, NumberGenerator $numbers): View
     {
         $this->authorize('projects.create');
@@ -77,6 +85,7 @@ class DealController extends Controller
 
             return $deal;
         });
+        $this->readContractFiles($request, $deal);
 
         return redirect()->route('deals.show', $deal)->with('success', __('Sifariş :v1 yaradıldı. İndi təchizatçı fakturasını Excel-dən import edin.', ['v1' => $deal->code]));
     }
@@ -105,7 +114,7 @@ class DealController extends Controller
     public function edit(Deal $deal): View
     {
         $this->authorize('projects.update');
-        $deal->load('project', 'counterparty', 'supplier', 'saleContract', 'purchaseContract');
+        $deal->load('project', 'counterparty', 'supplier', 'saleContract.attachments', 'purchaseContract.attachments');
 
         return view('deals.form', ['deal' => $deal, 'project' => $deal->project]);
     }
@@ -121,9 +130,11 @@ class DealController extends Controller
                     throw ValidationException::withMessages([$field => __('Bu müqaviləyə bağlı fakturalar var — əvvəlcə fakturaları silin.')]);
                 }
             }
+            $this->removeContractFiles($request, $deal);   // those of the contracts it had when the form was opened
             $deal->update($data);
             $this->storeContractFiles($request, $deal);
         });
+        $this->readContractFiles($request, $deal);
 
         return redirect()->route('deals.show', $deal)->with('success', __('Sifariş yeniləndi.'));
     }
@@ -152,15 +163,19 @@ class DealController extends Controller
             'status' => ['required', Rule::in(Deal::STATUSES)],
             'responsible_id' => ['nullable', 'integer', TenantExists::plain('users')],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'sale_contract_file' => ['nullable', 'file', 'mimes:pdf', 'max:'.config('glaust.upload.max_kb')],
-            'purchase_contract_file' => ['nullable', 'file', 'mimes:pdf', 'max:'.config('glaust.upload.max_kb')],
-        ], ContractSides::rules()), ['code.unique' => __('Bu kodla sifariş artıq var.')], ContractSides::attributes() + [
+            'sale_contract_file' => ['nullable', 'file', 'extensions:'.implode(',', ContractReader::EXTENSIONS), 'max:'.config('glaust.upload.max_kb')],
+            'purchase_contract_file' => ['nullable', 'file', 'extensions:'.implode(',', ContractReader::EXTENSIONS), 'max:'.config('glaust.upload.max_kb')],
+        ], ContractSides::rules()), ['code.unique' => __('Bu kodla sifariş artıq var.'), 'extensions' => __('PDF, Word (.docx) və ya şəkil (PNG, JPG) seçin.')], ContractSides::attributes() + [
             'code' => __('Kod'), 'title' => 'Ad', 'deal_date' => __('Tarix'), 'currency' => __('Alış valyutası'), 'sale_currency' => __('Satış valyutası'), 'sale_contract_file' => __('Satış müqaviləsinin PDF-i'), 'purchase_contract_file' => __('Alış müqaviləsinin PDF-i'),
         ]);
 
-        foreach (['sale' => 'sale_contract', 'purchase' => 'purchase_contract'] as $side => $prefix) {
-            if ($request->hasFile($prefix.'_file') && empty($data[$prefix.'_id'])) {
-                throw ValidationException::withMessages([$prefix.'_file' => __('PDF yükləmək üçün əvvəlcə müqaviləni seçin.')]);
+        foreach (['sale_contract' => 'counterparty_id', 'purchase_contract' => 'supplier_id'] as $prefix => $party) {
+            $file = $request->file($prefix.'_file');
+            if ($file && empty($data[$prefix.'_id']) && empty($data[$party])) {
+                throw ValidationException::withMessages([$prefix.'_file' => __('Müqavilə faylı üçün əvvəlcə bu tərəfi seçin.')]);
+            }
+            if ($file && ! ContractReader::genuine($file->getRealPath(), strtolower($file->getClientOriginalExtension()))) {
+                throw ValidationException::withMessages([$prefix.'_file' => __('Fayl zədəlidir və ya adındakı formatda deyil.')]);
             }
         }
         unset($data['sale_contract_file'], $data['purchase_contract_file']);
@@ -169,20 +184,45 @@ class DealController extends Controller
         return ContractSides::check($data);
     }
 
-    /** Signed contract scans (PDF) are kept on the contract itself, where everyone finds them. */
+    /** Wrong files crossed out on the form: of the Trade's two contracts only. */
+    private function removeContractFiles(Request $request, Deal $deal): void
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('remove_files')));
+        $contracts = array_filter([$deal->sale_contract_id, $deal->purchase_contract_id]);
+        if ($ids && $contracts) {
+            $this->authorize('contracts.update');
+            Attachment::where('attachable_type', 'contract')->whereIn('attachable_id', $contracts)->whereIn('id', $ids)->get()->each->delete();
+        }
+    }
+
+    /** A file on a side without a contract waits among the Trade's files: AI reads it and links (or makes) its contract. */
+    private function readContractFiles(Request $request, Deal $deal): void
+    {
+        foreach ($this->unread as $side => $file) {
+            if (PackingAi::configured() && $request->user()->can('contracts.create')) {
+                ReadDealContract::start($deal, $file, $side, $request->user()->id);
+            }
+        }
+    }
+
+    /** Contract files are kept on the contract itself, where everyone finds them. */
     private function storeContractFiles(Request $request, Deal $deal): void
     {
         foreach (['sale_contract' => $deal->sale_contract_id, 'purchase_contract' => $deal->purchase_contract_id] as $field => $contractId) {
             $file = $request->file($field.'_file');
-            if (! $file || ! $contractId) {
+            if (! $file) {
                 continue;
             }
-            $contract = Contract::findOrFail($contractId);
-            $path = $file->storeAs('attachments/'.tenant()->id.'/'.now()->format('Y/m'), Str::uuid().'.pdf', 'local');
-            $contract->attachments()->create([
+            $owner = $contractId ? Contract::findOrFail($contractId) : $deal;
+            $ext = strtolower($file->getClientOriginalExtension());
+            $path = $file->storeAs('attachments/'.tenant()->id.'/'.now()->format('Y/m'), Str::uuid().'.'.$ext, 'local');
+            $saved = $owner->attachments()->create([
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'path' => $path,
-                'mime' => 'application/pdf', 'size' => $file->getSize(), 'uploaded_by' => auth()->id(),
+                'mime' => ContractImport::MIME[$ext], 'size' => $file->getSize(), 'uploaded_by' => auth()->id(),
             ]);
+            if (! $contractId) {
+                $this->unread[$field === 'sale_contract' ? 'sale' : 'purchase'] = $saved;
+            }
         }
     }
 

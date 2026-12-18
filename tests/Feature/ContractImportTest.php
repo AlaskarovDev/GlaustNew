@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Contract;
 use App\Models\Counterparty;
+use App\Models\Deal;
+use App\Models\Project;
 use App\Models\User;
 use App\Support\Contracts\ContractReader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,5 +155,62 @@ class ContractImportTest extends TestCase
         $this->assertSame([null, 'USD', 1000.0, [], null], [$d['contract']['contract_date'], $d['contract']['currency'], $d['contract']['amount'], $d['payments'], $d['crm_id']]);
         $this->assertSame(['', '', ''], [$d['party']['iban'], $d['party']['swift'], $d['party']['email']]);
         $this->assertStringContainsString('1234567890', $d['party']['notes']);
+    }
+
+    private function order(User $admin): array
+    {
+        return $this->inTenant($admin, function () {
+            $cp = fn ($type, $name) => Counterparty::create(['type' => $type, 'entity_type' => 'legal', 'name' => $name, 'country' => 'Çin']);
+            [$buyer, $seller] = [$cp('customer', 'Buyer Example'), $cp('supplier', 'Sample Inks Co., Ltd')];
+
+            return [$buyer, $seller, Project::create(['code' => 'PRJ-1', 'name' => 'L', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR'])];
+        });
+    }
+
+    private function trade(array $over): array
+    {
+        return array_replace(['title' => 'Partiya', 'deal_date' => today()->toDateString(), 'currency' => 'USD', 'status' => 'draft'], $over);
+    }
+
+    public function test_a_contract_file_on_an_order_becomes_its_contract(): void
+    {
+        $admin = $this->admin();
+        [$buyer, $seller, $project] = $this->order($admin);
+        $this->claude($this->answer());
+        $post = fn (array $over) => $this->post(route('deals.store', $project), $this->trade($over));
+
+        $post(['purchase_contract_file' => $this->file()])->assertSessionHasErrors('purchase_contract_file');   // no seller chosen
+        $post(['code' => 'A-1', 'supplier_id' => $seller->id, 'purchase_contract_file' => $this->file()])->assertSessionHasNoErrors();
+        [$deal, $c] = $this->inTenant($admin, fn () => [Deal::firstOrFail(), Contract::with('attachments')->sole()]);
+        $this->assertSame([$c->id, 'SMP/01', $seller->id, 'purchase', 'signed'], [$deal->purchase_contract_id, $c->number, $c->counterparty_id, $c->kind, $c->status]);
+        $this->assertSame('Contract 7.pdf', $c->attachments->sole()->original_name);
+        $this->assertSame('TAX123-456', $this->inTenant($admin, fn () => $seller->fresh()->voen));
+
+        // the same contract on the next order is linked, not made again
+        $post(['code' => 'A-2', 'supplier_id' => $seller->id, 'purchase_contract_file' => $this->file('Again.pdf')])->assertSessionHasNoErrors();
+        $this->assertSame([1, 2], $this->inTenant($admin, fn () => [Contract::count(), Deal::where('purchase_contract_id', $c->id)->count()]));
+
+        // a wrong file is removed on the form, the contract can be unlinked
+        $wrong = $c->attachments->sole();
+        $edit = fn (array $over) => $this->put(route('deals.update', $deal), $this->trade($over + ['code' => 'A-1', 'supplier_id' => $seller->id]));
+        $this->get(route('deals.edit', $deal))->assertOk()->assertSee('Contract 7.pdf')->assertSee('Faylı sil');
+        $edit(['purchase_contract_id' => $c->id, 'remove_files' => [$wrong->id]])->assertSessionHasNoErrors();
+        $this->assertSame(['Again.pdf'], $this->inTenant($admin, fn () => $c->attachments()->pluck('original_name')->all()));
+        Storage::disk('local')->assertMissing($wrong->path);
+        $edit(['purchase_contract_id' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($this->inTenant($admin, fn () => $deal->fresh()->purchase_contract_id));
+    }
+
+    public function test_a_file_that_does_not_fit_the_order_stays_with_it(): void
+    {
+        $admin = $this->admin();
+        [$buyer, $seller, $project] = $this->order($admin);
+        $this->claude($this->answer());   // the seller's contract, uploaded on the buyer's side
+        $this->post(route('deals.store', $project), $this->trade(['code' => 'A-1', 'counterparty_id' => $buyer->id, 'sale_contract_file' => $this->file()]))->assertSessionHasNoErrors();
+        $deal = $this->inTenant($admin, fn () => Deal::with('attachments')->firstOrFail());
+        $this->assertNull($deal->sale_contract_id);
+        $this->assertSame('Contract 7.pdf', $deal->attachments->sole()->original_name);
+        $this->assertSame(0, $this->inTenant($admin, fn () => Contract::count()));
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('sifarişdə isə «Buyer Example» seçilib');
     }
 }

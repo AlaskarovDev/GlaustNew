@@ -74,8 +74,9 @@ class ProjectContractsTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertNull($this->inTenant($admin, fn () => \App\Models\Deal::firstOrFail()->sale_contract_id));
 
-        // the form says the buyer's contract is optional and offers to create one
-        $this->get(route('projects.create'))->assertOk()->assertSee('Satış müqaviləsi (istəyə bağlı)')->assertSee('Yeni müqavilə yarat');
+        // the form does not offer a list of contracts: the file is added on the Trade
+        $this->get(route('projects.create'))->assertOk()->assertSee('Müqavilə faylı sifarişdə əlavə olunur.')->assertDontSee('Mövcud müqaviləni seçin');
+        $this->get(route('deals.create', $project))->assertOk()->assertSee('Müqavilə faylı əlavə et')->assertSee('name="sale_contract_file"', false)->assertDontSee('Mövcud müqaviləni seçin');
     }
 
     public function test_contract_must_match_side_kind_and_party(): void

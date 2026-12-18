@@ -96,7 +96,7 @@ class DealInvoiceTest extends TestCase
             'title' => 'Oktyabr partiyası', 'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'active',
             'counterparty_id' => $d['buyer']->id, 'sale_contract_id' => $d['sale']->id,
             'purchase_contract_id' => $d['purchase']->id, // seller comes from the contract
-            'purchase_contract_file' => UploadedFile::fake()->create('alis-imzali.pdf', 120, 'application/pdf'),
+            'purchase_contract_file' => UploadedFile::fake()->createWithContent('alis-imzali.pdf', "%PDF-1.4\n%%EOF\n"),
         ])->assertSessionHasNoErrors();
 
         $deal = $this->inTenant($admin, fn () => Deal::firstOrFail());

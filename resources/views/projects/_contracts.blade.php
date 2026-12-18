@@ -74,9 +74,6 @@
                                 <x-icon name="signature" class="size-6 text-faint mx-auto"/>
                                 <p class="mt-2 text-sm text-muted">{{ $s['kindLabel'] }} {{ __('bağlanmayıb') }}</p>
                                 <div class="mt-4 flex flex-wrap justify-center gap-2">
-                                    @can('projects.update')
-                                        <a href="{{ route('projects.edit', $project) }}#{{ $s['key'] }}" class="btn btn-secondary btn-sm"><x-icon name="link" class="size-4"/> {{ __('Mövcudunu seç') }}</a>
-                                    @endcan
                                     @can('contracts.create')
                                         <a href="{{ route('contracts.create', array_filter(['project_id' => $project->id, 'kind' => $s['key'], 'counterparty_id' => $s['party']?->id])) }}" class="btn btn-primary btn-sm"><x-icon name="plus" class="size-4"/> {{ __('Yeni müqavilə') }}</a>
                                     @endcan

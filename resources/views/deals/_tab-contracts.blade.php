@@ -19,15 +19,20 @@
                         <div class="mt-4 space-y-1.5">
                             <div class="text-xs font-medium text-muted">{{ __('Müqavilə sənədləri') }}</div>
                             @forelse($c->attachments as $f)
-                                <a href="{{ route('attachments.download', $f) }}" class="flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger"/> {{ $f->original_name }} <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
+                                    @can('contracts.update')
+                                        <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
+                                    @endcan
+                                </div>
                             @empty
-                                <p class="text-xs text-faint">{{ __('İmzalı PDF yüklənməyib — «Redaktə» ilə əlavə edin.') }}</p>
+                                <p class="text-xs text-faint">{{ __('Müqavilə faylı yoxdur — «Redaktə» ilə əlavə edin.') }}</p>
                             @endforelse
                             <a href="{{ route('contracts.pdf', $c) }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink hover:underline"><x-icon name="printer" class="size-3.5"/> {{ __('Müqavilə kartı (PDF)') }}</a>
                         </div>
                     </div>
                 @else
-                    <div class="px-5 py-6 text-sm text-muted">{{ __('Seçilməyib.') }} @can('projects.update')<a href="{{ route('deals.edit', $deal) }}" class="text-brand-ink hover:underline">{{ __('Müqavilə seçin') }}</a>@endcan</div>
+                    <div class="px-5 py-6 text-sm text-muted">{{ __('Müqavilə yoxdur.') }} @can('projects.update')<a href="{{ route('deals.edit', $deal) }}" class="text-brand-ink hover:underline">{{ __('Müqavilə faylı əlavə et') }}</a>@endcan</div>
                 @endif
             </section>
         @endforeach

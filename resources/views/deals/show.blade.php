@@ -30,6 +30,19 @@
         @if($deal->responsible)<span class="badge badge-slate">{{ $deal->responsible->name }}</span>@endif
     </div>
 
+    {{-- a contract file uploaded on the form, while AI reads it or when it could not be linked --}}
+    @foreach(\App\Jobs\ReadDealContract::status($deal) as $side => $st)
+        <div @class(['card p-4 mb-6 text-sm flex flex-wrap items-center gap-2', 'border-danger/30 bg-danger-soft/50' => $st['state'] === 'failed', 'border-brand/30 bg-brand-soft/40' => $st['state'] !== 'failed'])>
+            <x-icon name="sparkles" class="size-5 shrink-0"/> <b>{{ $side === 'sale' ? __('Satış müqaviləsi') : __('Alış müqaviləsi') }}:</b>
+            @if($st['state'] === 'failed')
+                <span>{{ $st['message'] }} {{ __('Fayl sifarişin «Fayllar» bölməsində qalıb.') }}</span>
+            @else
+                <span>{{ __('AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.') }}</span>
+                <a href="{{ request()->fullUrl() }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Yenilə') }}</a>
+            @endif
+        </div>
+    @endforeach
+
     {{-- Flow: seller -> us -> buyer --}}
     <ol class="grid md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3 mb-6" aria-label="{{ __('Sifariş axını') }}">
         <li class="card p-4">

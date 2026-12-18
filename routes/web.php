@@ -54,6 +54,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::post('/logout', [Auth\LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+/* back from «Bu istifadəçi kimi daxil ol» — outside the tenant group: the user's company may be closed */
+Route::post('/impersonation/stop', [Settings\ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonation.stop');
 
 /* Layihə idarəetməsi: a user's calendar feed for Google Calendar / Outlook / iPhone — by its secret link, no session */
 Route::get('/calendar/{token}.ics', \App\Http\Controllers\Workflow\CalendarFeedController::class)->where('token', '[A-Za-z0-9]{40,64}')
@@ -416,6 +418,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
             Route::post('/users/{user}/invite', [Settings\UserController::class, 'resendInvite'])->middleware('can:users.update')->name('users.invite');
             Route::post('/users/{user}/logout', [Settings\UserController::class, 'forceLogout'])->middleware('can:users.update')->name('users.logout');
             Route::post('/users/{user}/unlock', [Settings\UserController::class, 'unlock'])->middleware('can:users.update')->name('users.unlock');
+            Route::post('/users/{user}/impersonate', [Settings\ImpersonationController::class, 'start'])->middleware('throttle:20,1')->name('users.impersonate');
             Route::resource('roles', Settings\RoleController::class)->except(['show']);
             Route::get('/permissions', [Settings\PermissionController::class, 'index'])->name('permissions.index');
             Route::put('/permissions/roles', [Settings\PermissionController::class, 'updateRoles'])->middleware('can:users.update')->name('permissions.roles');

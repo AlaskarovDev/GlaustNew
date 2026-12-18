@@ -433,6 +433,14 @@
         </div>
     </header>
 
+    @if(session()->has('impersonator_id'))
+        <div role="status" class="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-sm bg-saffron-soft text-ink border-b border-line">
+            <x-icon name="eye" class="size-4"/>
+            <span>{!! __('Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.', ['v1' => e(auth()->user()->name)]) !!}</span>
+            <form method="POST" action="{{ route('impersonation.stop') }}">@csrf
+                <button class="btn btn-sm btn-secondary !h-7"><x-icon name="arrow-left" class="size-3.5"/> {{ __('Öz hesabıma qayıt') }}</button></form>
+        </div>
+    @endif
     <main id="main" class="page-enter px-4 sm:px-6 lg:px-8 py-6 lg:py-8 {{ $wide ? '' : 'max-w-[1500px]' }} mx-auto min-w-0">
         {{ $slot }}
     </main>

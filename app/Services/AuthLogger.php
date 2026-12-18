@@ -41,6 +41,12 @@ class AuthLogger
         $this->write($user, $event, ['session_id' => $sessionId]);
     }
 
+    /** «… kimi daxil ol» started / ended: written for the one behind it, with the email of the user they act as. */
+    public function impersonation(User $by, User $as, string $event): void
+    {
+        $this->write($by, $event, ['email' => $as->email, 'session_id' => session()->getId(), 'company_id' => $as->company_id ?? $by->company_id]);
+    }
+
     public function passwordChanged(User $user, string $event = 'password_changed'): void
     {
         $this->write($user, $event);

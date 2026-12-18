@@ -3656,5 +3656,15 @@
     "İlk üçlük": "Первая тройка",
     "İndi onlayn": "Сейчас онлайн",
     "Sətirlər hazırkı hesablamadan fərqlənir — sənədi açıb «yenilə» düyməsini basın.": "Строки отличаются от текущего расчёта — откройте документ и нажмите «обновить».",
-    "yenilənməlidir": "нужно обновить"
+    "yenilənməlidir": "нужно обновить",
+    "Bu istifadəçi kimi daxil olmaq olmaz.": "Войти под этим пользователем нельзя.",
+    ":v1 kimi daxil oldunuz.": "Вы вошли как :v1.",
+    "Öz hesabınıza qayıtdınız.": "Вы вернулись в свой аккаунт.",
+    "İstifadəçi kimi giriş": "Вход под пользователем",
+    "Öz hesabına qayıdış": "Возврат в свой аккаунт",
+    "Sistemi :v1 necə görürsə, elə görəcəksiniz — onun şirkəti, rolu və icazələri ilə. Etdiyiniz hər şey onun adından yazılacaq. Yuxarıdakı zolaqdan öz hesabınıza qayıdırsınız.": "Вы увидите систему так, как её видит :v1, — с его компанией, ролью и правами. Всё, что вы сделаете, будет записано от его имени. Вернуться в свой аккаунт можно из полосы вверху.",
+    "Bu istifadəçi kimi daxil olunsun?": "Войти под этим пользователем?",
+    "Bu istifadəçi kimi daxil ol": "Войти как этот пользователь",
+    "Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.": "Вы вошли как <b>:v1</b> — всё, что вы делаете, записывается от его имени.",
+    "Öz hesabıma qayıt": "Вернуться в свой аккаунт"
 }

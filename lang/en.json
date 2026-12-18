@@ -3656,5 +3656,15 @@
     "İlk üçlük": "Top three",
     "İndi onlayn": "Online now",
     "Sətirlər hazırkı hesablamadan fərqlənir — sənədi açıb «yenilə» düyməsini basın.": "The lines differ from the current calculation: open the document and press «refresh».",
-    "yenilənməlidir": "needs refresh"
+    "yenilənməlidir": "needs refresh",
+    "Bu istifadəçi kimi daxil olmaq olmaz.": "You cannot sign in as this user.",
+    ":v1 kimi daxil oldunuz.": "You are signed in as :v1.",
+    "Öz hesabınıza qayıtdınız.": "You are back in your own account.",
+    "İstifadəçi kimi giriş": "Signed in as a user",
+    "Öz hesabına qayıdış": "Back to own account",
+    "Sistemi :v1 necə görürsə, elə görəcəksiniz — onun şirkəti, rolu və icazələri ilə. Etdiyiniz hər şey onun adından yazılacaq. Yuxarıdakı zolaqdan öz hesabınıza qayıdırsınız.": "You will see the system the way :v1 does — their company, role and permissions. Everything you do is recorded in their name. The bar at the top takes you back to your own account.",
+    "Bu istifadəçi kimi daxil olunsun?": "Sign in as this user?",
+    "Bu istifadəçi kimi daxil ol": "Sign in as this user",
+    "Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.": "You are signed in as <b>:v1</b> — everything you do is recorded in their name.",
+    "Öz hesabıma qayıt": "Back to my account"
 }

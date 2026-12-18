@@ -23,6 +23,7 @@ class LogController extends Controller
         'login' => 'Giriş', 'logout' => 'Çıxış', 'failed' => 'Uğursuz cəhd', 'locked' => 'Hesab bağlandı',
         'password_changed' => 'Şifrə dəyişdi', 'password_reset' => 'Şifrə bərpa edildi', 'session_expired' => 'Sessiya bitdi',
         'forced_logout' => 'Məcburi çıxış', 'two_factor_failed' => '2FA kodu səhv',
+        'impersonate' => 'İstifadəçi kimi giriş', 'impersonate_end' => 'Öz hesabına qayıdış',
     ];
 
     public function logins(Request $request): View|Response

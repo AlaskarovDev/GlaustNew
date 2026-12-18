@@ -24,6 +24,7 @@ class LogController extends Controller
         'password_changed' => 'Şifrə dəyişdi', 'password_reset' => 'Şifrə bərpa edildi', 'session_expired' => 'Sessiya bitdi',
         'forced_logout' => 'Məcburi çıxış', 'two_factor_failed' => '2FA kodu səhv',
         'impersonate' => 'İstifadəçi kimi giriş', 'impersonate_end' => 'Öz hesabına qayıdış',
+        'owner_granted' => 'Platforma sahibi edildi', 'owner_revoked' => 'Platforma sahibliyi götürüldü',
     ];
 
     public function logins(Request $request): View|Response

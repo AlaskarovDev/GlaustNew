@@ -3706,5 +3706,9 @@
     "müqavilədə:": "в договоре:",
     "Yeni kontragent kimi əlavə et": "Добавить как нового контрагента",
     "CRM-də boş olan sahələri müqavilədən doldur:": "Заполнить пустые поля CRM из договора:",
-    "Direktor": "Директор"
+    "Direktor": "Директор",
+    "Platforma sahibi": "Владелец платформы",
+    "Bütün şirkətləri idarə edir və istənilən istifadəçinin adından daxil ola bilir. Yalnız öz hesabınıza verin.": "Управляет всеми компаниями и может войти под любым пользователем. Давайте только своему аккаунту.",
+    "Platforma sahibi edildi": "Назначен владельцем платформы",
+    "Platforma sahibliyi götürüldü": "Права владельца платформы сняты"
 }

@@ -29,7 +29,7 @@
                                 <div class="flex flex-wrap items-center gap-3 px-5 py-3">
                                     <x-avatar :user="$u" size="sm"/>
                                     <div class="min-w-0 flex-1">
-                                        <div class="font-medium">{{ $u->name }} @unless($u->is_active)<span class="badge badge-slate ml-1">{{ __('Deaktiv') }}</span>@endunless</div>
+                                        <div class="font-medium">{{ $u->name }} @unless($u->is_active)<span class="badge badge-slate ml-1">{{ __('Deaktiv') }}</span>@endunless @if($u->is_super_admin)<span class="badge badge-teal ml-1">{{ __('Platforma sahibi') }}</span>@endif</div>
                                         <div class="text-xs text-muted">{{ $u->email }} · {{ $u->role?->name }}{{ $u->position ? ' · '.$u->position : '' }}{{ $u->phone ? ' · '.$u->phone : '' }}</div>
                                     </div>
                                     <span class="text-xs text-faint font-mono">{{ $u->last_login_at ? azdate($u->last_login_at, true) : __('giriş olmayıb') }}</span>
@@ -45,6 +45,10 @@
                                     <x-input name="position" fresh :id="'u'.$u->id.'-position'" :label="__('Vəzifə')" :value="$mine ? old('position') : $u->position"/>
                                     <x-select name="role_id" fresh :id="'u'.$u->id.'-role_id'" :label="__('Rol')" :options="$roles->pluck('name', 'id')->all()" :value="$mine ? old('role_id') : $u->role_id" required/>
                                     <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" class="checkbox" @checked($mine ? old('is_active') : $u->is_active)> {{ __('Aktiv (daxil ola bilər)') }}</label>
+                                    @if($u->id !== auth()->id())
+                                        <label class="flex items-start gap-2 text-sm sm:col-span-2"><input type="hidden" name="is_super_admin" value="0"><input type="checkbox" name="is_super_admin" value="1" class="checkbox mt-0.5" @checked($mine ? old('is_super_admin') : $u->is_super_admin)>
+                                            <span>{{ __('Platforma sahibi') }}<span class="block text-xs text-muted">{{ __('Bütün şirkətləri idarə edir və istənilən istifadəçinin adından daxil ola bilir. Yalnız öz hesabınıza verin.') }}</span></span></label>
+                                    @endif
                                     <div class="sm:col-span-2"><button class="btn btn-primary"><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button></div>
                                 </form>
                             </li>

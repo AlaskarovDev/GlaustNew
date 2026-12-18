@@ -3706,5 +3706,9 @@
     "müqavilədə:": "in the contract:",
     "Yeni kontragent kimi əlavə et": "Add as a new counterparty",
     "CRM-də boş olan sahələri müqavilədən doldur:": "Fill the empty CRM fields from the contract:",
-    "Direktor": "Director"
+    "Direktor": "Director",
+    "Platforma sahibi": "Platform owner",
+    "Bütün şirkətləri idarə edir və istənilən istifadəçinin adından daxil ola bilir. Yalnız öz hesabınıza verin.": "Manages all companies and can sign in as any user. Give it only to your own account.",
+    "Platforma sahibi edildi": "Made platform owner",
+    "Platforma sahibliyi götürüldü": "Platform ownership removed"
 }

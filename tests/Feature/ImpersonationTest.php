@@ -49,4 +49,23 @@ class ImpersonationTest extends TestCase
         $this->actingAs($root)->post(route('impersonation.stop'))->assertForbidden();   // not impersonating: nothing to go back to
         $this->assertAuthenticatedAs($root);
     }
+
+    public function test_the_owner_makes_another_account_an_owner_on_the_platform_page(): void
+    {
+        $admin = $this->makeCompany();
+        $root = $this->makeUser($admin->company, 'admin', 'root@test.az');
+        $root->forceFill(['is_super_admin' => true])->save();
+        $url = fn (User $u) => route('admin.companies.users.update', [$admin->company, $u]);
+        $form = fn (User $u, string $owner) => ['name' => $u->name, 'email' => $u->email, 'role_id' => $u->role_id, 'is_active' => '1', 'is_super_admin' => $owner];
+
+        $this->actingAs($admin)->put($url($admin), $form($admin, '1'))->assertNotFound();   // nobody gives it to themselves
+        $this->assertFalse($admin->fresh()->is_super_admin);
+
+        $this->actingAs($root)->get(route('admin.companies.show', $admin->company))->assertOk()->assertSee('name="is_super_admin"', false);
+        $this->put($url($admin), $form($admin, '1'))->assertSessionHasNoErrors();
+        $this->assertTrue($admin->fresh()->is_super_admin);
+        $this->assertSame(1, LoginLog::withoutGlobalScopes()->where('event', 'owner_granted')->where('email', $admin->email)->count());
+        $this->put($url($root), $form($root, '0'))->assertSessionHasNoErrors();
+        $this->assertTrue($root->fresh()->is_super_admin, 'an owner cannot drop their own ownership');
+    }
 }

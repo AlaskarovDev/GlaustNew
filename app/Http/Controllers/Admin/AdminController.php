@@ -96,7 +96,7 @@ class AdminController extends Controller
         return back()->with('success', __(':v1 əlavə edildi (:v2).', ['v1' => $user->name, 'v2' => $user->email]));
     }
 
-    public function updateUser(Request $request, Company $company, User $user): RedirectResponse
+    public function updateUser(Request $request, Company $company, User $user, \App\Services\AuthLogger $log): RedirectResponse
     {
         abort_unless($user->membershipIn($company->id) !== null, 404);
         $data = $this->validatedUser($request, $company, $user);
@@ -106,6 +106,11 @@ class AdminController extends Controller
         }
         $user->save();
         $user->setAccessIn($company->id, (int) $data['role_id']);
+        // platform owner: given or taken here only; never from oneself, so that one always remains
+        if ($request->has('is_super_admin') && $user->id !== $request->user()->id && $request->boolean('is_super_admin') !== (bool) $user->is_super_admin) {
+            $user->forceFill(['is_super_admin' => $request->boolean('is_super_admin')])->save();
+            $log->impersonation($request->user(), $user, $user->is_super_admin ? 'owner_granted' : 'owner_revoked');
+        }
 
         return back()->with('success', __(':v1 yeniləndi.', ['v1' => $user->name]).(! empty($data['password']) ? __(' Yeni şifrə təyin edildi.') : ''));
     }

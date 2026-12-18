@@ -187,7 +187,7 @@ class ProjectController extends Controller
             'members.*' => ['integer', TenantExists::plain('users')],
         ], ['code.unique' => __('Bu kodla layihə artıq var.')], [
             'code' => __('Layihə kodu'), 'manager_id' => __('Menecer'), 'members.*' => __('Komanda üzvü'),
-            'counterparty_id' => __('Məhsulu alan tərəf'), 'supplier_id' => __('Məhsulu satan tərəf'),
+            'counterparty_id' => __('Alıcı tərəf'), 'supplier_id' => __('Satıcı tərəf'),
             'sale_contract_id' => __('Alan tərəflə müqavilə'), 'purchase_contract_id' => __('Satan tərəflə müqavilə'),
         ]);
 

@@ -3,10 +3,10 @@
             <div class="grid xl:grid-cols-2 gap-6">
                 @foreach([
                     ['party' => 'counterparty_id', 'contract' => 'sale_contract_id', 'kind' => 'sale', 'role' => 'customer', 'icon' => 'arrow-up-right', 'tone' => 'bg-brand-soft text-brand', 'bar' => 'before:bg-brand',
-                     'title' => __('Məhsulu alan tərəf'), 'sub' => __('Alıcı — məhsulu ona satırıq (satış müqaviləsi)'), 'partyLabel' => __('Alıcı'), 'contractLabel' => __('Satış müqaviləsi (istəyə bağlı)'),
+                     'title' => __('Alıcı tərəf'), 'sub' => __('Ona satırıq (satış müqaviləsi)'), 'partyLabel' => __('Alıcı'), 'contractLabel' => __('Satış müqaviləsi (istəyə bağlı)'),
                      'partyValue' => $holder->counterparty, 'contractValue' => $holder->saleContract],
                     ['party' => 'supplier_id', 'contract' => 'purchase_contract_id', 'kind' => 'purchase', 'role' => 'supplier', 'icon' => 'arrow-down-left', 'tone' => 'bg-saffron-soft text-saffron', 'bar' => 'before:bg-saffron',
-                     'title' => __('Məhsulu satan tərəf'), 'sub' => __('Satıcı — məhsulu ondan alırıq (alış müqaviləsi)'), 'partyLabel' => __('Satıcı'), 'contractLabel' => __('Alış müqaviləsi'),
+                     'title' => __('Satıcı tərəf'), 'sub' => __('Ondan alırıq (alış müqaviləsi)'), 'partyLabel' => __('Satıcı'), 'contractLabel' => __('Alış müqaviləsi'),
                      'partyValue' => $holder->supplier, 'contractValue' => $holder->purchaseContract],
                 ] as $side)
                     <section id="{{ $side['kind'] }}" class="scroll-mt-24 card p-6 relative before:absolute before:inset-x-0 before:top-0 before:h-1 before:rounded-t-[inherit] {{ $side['bar'] }}">

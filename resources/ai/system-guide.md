@@ -231,15 +231,15 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - «Alış hansı valyuta ilə olacaq»: the seller's invoice and the seller payments are in this currency.
   - «Satış hansı valyuta ilə olacaq»: the buyer's proforma, Commercial Invoice and payment are in this currency. Default RUB.
 - **Sides block:**
-  - «Satıcı — məhsulu ondan alırıq (alış müqaviləsi)»: pick the seller from CRM («CRM-dən seçin»), then the contract («Mövcud müqaviləni seçin»), or click «Yeni müqavilə yarat». A signed PDF can be attached.
-  - «Alıcı — məhsulu ona satırıq (satış müqaviləsi)»: the same for the buyer.
+  - «Ondan alırıq (alış müqaviləsi)»: pick the seller from CRM («CRM-dən seçin»), then the contract («Mövcud müqaviləni seçin»), or click «Yeni müqavilə yarat». A signed PDF can be attached.
+  - «Ona satırıq (satış müqaviləsi)»: the same for the buyer.
   - Only the chosen party's contracts of the right kind are listed.
 - **Right column:**
   - «Status»: «Hazırlanır», «İcrada», «Fakturalanıb», «Tamamlanıb», «Ləğv».
   - «Məsul şəxs».
   - «Qeydlər».
 - Click «Yarat». Next step: import the seller's invoice.
-- **Important:** the seller's invoice (import or «Fakturasız məbləğ») only needs the Trade's seller («Məhsulu satan tərəf»); a purchase contract is optional. Without a seller the error is «Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.»
+- **Important:** the seller's invoice (import or «Fakturasız məbləğ») only needs the Trade's seller («Satıcı tərəf»); a purchase contract is optional. Without a seller the error is «Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Satıcı tərəf») seçin.»
 - A contract cannot be changed on a Trade while invoices are tied to it. The message is «Bu müqaviləyə bağlı fakturalar var — əvvəlcə fakturaları silin.»
 
 ### 3.2 The Trade page

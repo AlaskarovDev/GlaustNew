@@ -90,7 +90,7 @@ class DealInvoiceTest extends TestCase
         $this->actingAs($admin);
 
         $this->get(route('deals.create', $d['project']))->assertOk()
-            ->assertSee('Məhsulu alan tərəf')->assertSee('Məhsulu satan tərəf')->assertSee('S-1 · Boya')->assertSee('P-1 · Boya');
+            ->assertSee('Alıcı tərəf')->assertSee('Satıcı tərəf')->assertSee('S-1 · Boya')->assertSee('P-1 · Boya');
 
         $this->post(route('deals.store', $d['project']), [
             'title' => 'Oktyabr partiyası', 'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'active',

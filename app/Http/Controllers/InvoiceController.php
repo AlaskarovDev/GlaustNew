@@ -53,7 +53,7 @@ class InvoiceController extends Controller
 
         // The seller is needed (the invoice is theirs); the purchase contract is optional.
         if (! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.'));
+            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Satıcı tərəf») seçin.'));
         }
 
         $file = $request->file('file');
@@ -219,7 +219,7 @@ class InvoiceController extends Controller
         $this->authorize('projects.create');
         // The seller is needed (the invoice is theirs); the purchase contract is optional.
         if (! $deal->supplier_id) {
-            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Məhsulu satan tərəf») seçin.'));
+            return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Satıcı tərəf») seçin.'));
         }
         $request->merge(['amount' => parse_number($request->input('amount'))]);
         $data = $request->validate([

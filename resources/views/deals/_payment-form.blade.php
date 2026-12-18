@@ -31,7 +31,7 @@
                 <div>
                     <span class="field-label">{{ $out ? __('Kimə') : __('Kimdən') }}</span>
                     <div class="input flex items-center gap-2 bg-surface-2 text-ink" aria-readonly="true"><x-icon name="building" class="size-4 text-muted shrink-0"/><span class="truncate">{{ $party ?? ($out ? __('Satıcı seçilməyib') : __('Alıcı seçilməyib')) }}</span></div>
-                    <p class="text-[11px] text-muted mt-1">{{ $out ? __('Məhsulu satan tərəf') : __('Məhsul alan tərəf') }} — avtomatik</p>
+                    <p class="text-[11px] text-muted mt-1">{{ $out ? __('Satıcı tərəf') : __('Alıcı tərəf') }} — avtomatik</p>
                 </div>
                 <x-field :label="__('Tarix')" name="transaction_date" required>
                     <input type="date" name="transaction_date" x-model="date" max="{{ today()->toDateString() }}" class="input @error('transaction_date') is-invalid @enderror" required>

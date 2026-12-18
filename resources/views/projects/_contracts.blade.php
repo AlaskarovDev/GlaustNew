@@ -2,9 +2,9 @@
 @php
     $margin = $project->contractMargin();
     $sides = [
-        ['key' => 'sale', 'title' => __('Məhsulu alan tərəf'), 'party' => $project->counterparty, 'contract' => $project->saleContract,
+        ['key' => 'sale', 'title' => __('Alıcı tərəf'), 'party' => $project->counterparty, 'contract' => $project->saleContract,
          'icon' => 'arrow-up-right', 'tone' => 'bg-brand-soft text-brand', 'bar' => 'bg-brand', 'kindLabel' => __('Satış müqaviləsi'), 'flow' => __('Daxil olub')],
-        ['key' => 'purchase', 'title' => __('Məhsulu satan tərəf'), 'party' => $project->supplier, 'contract' => $project->purchaseContract,
+        ['key' => 'purchase', 'title' => __('Satıcı tərəf'), 'party' => $project->supplier, 'contract' => $project->purchaseContract,
          'icon' => 'arrow-down-left', 'tone' => 'bg-saffron-soft text-saffron', 'bar' => 'bg-saffron', 'kindLabel' => __('Alış müqaviləsi'), 'flow' => __('Ödənilib')],
     ];
 @endphp

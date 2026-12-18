@@ -27,13 +27,13 @@ class Project extends Model
         return $this->belongsTo(Counterparty::class)->withTrashed();
     }
 
-    /** Buyer side ("məhsulu alan tərəf"): counterparty_id + its sale contract. */
+    /** Buyer side ("alıcı tərəf"): counterparty_id + its sale contract. */
     public function saleContract(): BelongsTo
     {
         return $this->belongsTo(Contract::class, 'sale_contract_id')->withTrashed();
     }
 
-    /** Supplier side ("məhsulu satan tərəf": the seller we buy from). */
+    /** Supplier side ("satıcı tərəf": the seller we buy from). */
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Counterparty::class, 'supplier_id')->withTrashed();

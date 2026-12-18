@@ -89,7 +89,7 @@
                     <div>
                         <span class="field-label">{{ __('Kimə') }}</span>
                         <div class="input flex items-center gap-2 bg-surface-2 text-ink" aria-readonly="true"><x-icon name="building" class="size-4 text-muted shrink-0"/><span class="truncate">{{ $deal->supplier?->name ?? __('Satıcı seçilməyib') }}</span></div>
-                        <p class="text-[11px] text-muted mt-1">{{ __('Məhsulu satan tərəf — avtomatik') }}</p>
+                        <p class="text-[11px] text-muted mt-1">{{ __('Satıcı tərəf — avtomatik') }}</p>
                     </div>
                     <x-field :label="__('Köçürmə tarixi')" name="payment_date" required><input type="date" name="payment_date" x-model="date" max="{{ today()->toDateString() }}" class="input @error('payment_date') is-invalid @enderror" required></x-field>
                     <x-field :label="__('Ödəniş valyutası')" name="currency" required>

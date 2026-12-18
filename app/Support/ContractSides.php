@@ -26,7 +26,7 @@ class ContractSides
     public static function attributes(): array
     {
         return [
-            'counterparty_id' => __('Məhsulu alan tərəf'), 'supplier_id' => __('Məhsulu satan tərəf'),
+            'counterparty_id' => __('Alıcı tərəf'), 'supplier_id' => __('Satıcı tərəf'),
             'sale_contract_id' => __('Alan tərəflə müqavilə'), 'purchase_contract_id' => __('Satan tərəflə müqavilə'),
         ];
     }
@@ -36,10 +36,10 @@ class ContractSides
     {
         $sides = [
             ['party' => 'counterparty_id', 'contract' => 'sale_contract_id', 'kind' => 'sale', 'role' => 'isCustomer',
-                'roleError' => __('Məhsulu alan tərəf CRM-də müştəri olmalıdır.'),
+                'roleError' => __('Alıcı tərəf CRM-də müştəri olmalıdır.'),
                 'kindError' => __('Bu bölməyə yalnız satış müqaviləsi (müştəri ilə) seçilə bilər.')],
             ['party' => 'supplier_id', 'contract' => 'purchase_contract_id', 'kind' => 'purchase', 'role' => 'isSupplier',
-                'roleError' => __('Məhsulu satan tərəf CRM-də təchizatçı (satıcı) olmalıdır.'),
+                'roleError' => __('Satıcı tərəf CRM-də təchizatçı (satıcı) olmalıdır.'),
                 'kindError' => __('Bu bölməyə yalnız alış müqaviləsi (satıcı ilə) seçilə bilər.')],
         ];
 

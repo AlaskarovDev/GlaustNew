@@ -32,6 +32,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: bash deploy/upload.test.sh
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm ci && npm run build
       - run: cp .env.example .env && php artisan key:generate
@@ -101,9 +102,18 @@ jobs:
           } | sed 's/^ *//' > server.env
           grep -c . server.env
 
-      # FTP-Deploy-Action keeps a sync state on the server and uploads only changed files
-      # (2-3 per deploy). lftp and curl could not talk to this host from GitHub runners.
-      - name: Upload over FTP
+      - name: Upload over HTTPS
+        id: https
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: bash deploy/upload.sh "${SITE_URL}"
+
+      # Only when HTTPS failed: the host often does not answer GitHub's runners on port 21 (ETIMEDOUT).
+      # FTP-Deploy-Action keeps a sync state on the server and uploads only changed files (2-3 per deploy).
+      - name: Upload over FTP (fallback)
+        if: steps.https.outcome != 'success'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_HOST }}

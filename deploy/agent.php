@@ -3,8 +3,8 @@
 /*
  * Glaust MS deploy agent — uploaded to public_html/_deploy.php by CI on every deploy.
  *
- * Shared hosting has no SSH in the pipeline and FTP is slow per file, so CI uploads two
- * zips (app + vendor) and calls this script, which unpacks into _app_staging, runs the
+ * Shared hosting has no SSH in the pipeline, so CI sends two zips (app + vendor) and the next version of
+ * this script here over HTTPS (deploy/upload.sh; FTP when that fails) and calls this script, which unpacks into _app_staging, runs the
  * migrations in-process, then swaps _app_staging <-> _app (previous kept as _app_prev
  * for rollback). Answers are always HTTP 200 + JSON {ok: bool}: the hosting CDN strips
  * the body of 4xx/5xx responses, which would hide the reason of a failure.
@@ -171,6 +171,27 @@ function publishPublic(array $paths, string $root): void
     @unlink($root.'/default.php'); // hosting placeholder page
 }
 
+/** Where an uploaded file goes; only the names a deploy consists of. */
+function uploadTarget(string $name, array $paths, string $root): string
+{
+    if ($name === '_deploy.php') {
+        return $root.'/_deploy.php';
+    }
+    if (! preg_match('/^(app-[a-f0-9]{7,40}|vendor-[a-f0-9]{8,40})\.zip$/D', $name)) {
+        throw new RuntimeException('bad file name');
+    }
+
+    return $paths['releases'].'/'.$name;
+}
+
+/** The largest piece one request may carry here (4 MB at most, with room for the other fields). */
+function uploadPiece(): int
+{
+    $limits = array_filter([ini_parse_quantity((string) ini_get('upload_max_filesize')), ini_parse_quantity((string) ini_get('post_max_size')) - 65536], fn ($n) => $n > 0);
+
+    return (int) min([4 * 1048576, ...array_values($limits)]);
+}
+
 /* ---------- actions ---------- */
 
 $action = $_POST['action'] ?? 'probe';
@@ -191,6 +212,54 @@ try {
             'has_env' => is_file($paths['shared'].'/.env'),
             'releases' => is_dir($paths['releases']) ? array_values(array_diff(scandir($paths['releases']), ['.', '..', '.htaccess'])) : [],
         ]);
+    }
+
+    if ($action === 'stat') {
+        $file = uploadTarget((string) ($_POST['name'] ?? ''), $paths, $root);
+        clearstatcache();
+        reply(true, ['sha256' => is_file($file) ? hash_file('sha256', $file) : null, 'piece' => uploadPiece()]);
+    }
+
+    // One piece of a file. It grows as <name>.part and takes its place only when whole and its SHA-256 matches.
+    if ($action === 'upload') {
+        $name = (string) ($_POST['name'] ?? '');
+        $file = uploadTarget($name, $paths, $root);
+        $offset = (int) ($_POST['offset'] ?? -1);
+        $size = (int) ($_POST['size'] ?? 0);
+        $sha = (string) ($_POST['sha256'] ?? '');
+        $piece = $_FILES['piece'] ?? null;
+        if (! $piece || $piece['error'] !== UPLOAD_ERR_OK || $offset < 0 || ! preg_match('/^[a-f0-9]{64}$/D', $sha) || $size < 1 || $offset + $piece['size'] > $size) {
+            reply(false, ['error' => 'bad piece']);
+        }
+        if (is_file($file) && hash_file('sha256', $file) === $sha) {
+            reply(true, ['done' => true]);   // sent again because the last answer was lost
+        }
+        deny($paths['releases']);
+        $part = $paths['releases'].'/'.$name.'.part';
+        clearstatcache();
+        if ($offset > (is_file($part) ? filesize($part) : 0)) {
+            reply(false, ['error' => 'a piece is missing']);
+        }
+        $h = fopen($part, 'c');
+        $data = file_get_contents($piece['tmp_name']);
+        if (! $h || fseek($h, $offset) !== 0 || fwrite($h, $data) !== strlen($data) || ! ftruncate($h, $offset + strlen($data)) || ! fclose($h)) {
+            reply(false, ['error' => 'cannot write (disk full?)']);
+        }
+        if ($offset + strlen($data) < $size) {
+            reply(true, ['done' => false]);
+        }
+        if (hash_file('sha256', $part) !== $sha) {
+            @unlink($part);
+            reply(false, ['error' => 'SHA-256 does not match']);
+        }
+        @chmod($part, 0644);
+        if (! rename($part, $file)) {
+            reply(false, ['error' => 'cannot put the file in place']);
+        }
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
+        reply(true, ['done' => true]);
     }
 
     if ($action === 'deploy') {
@@ -246,6 +315,9 @@ try {
             @opcache_reset();
         }
 
+        foreach (glob($paths['releases'].'/*.part') as $left) {   // uploads that never finished
+            @unlink($left);
+        }
         // Keep the last 3 app archives and the current vendor archive.
         $apps = glob($paths['releases'].'/app-*.zip');
         usort($apps, fn ($a, $b) => filemtime($b) <=> filemtime($a));

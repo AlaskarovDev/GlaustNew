@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds dist/upload/ (synced to the web root by FTP-Deploy-Action):
+# Builds dist/upload/ (sent to the web root by deploy/upload.sh, else by FTP-Deploy-Action):
 #   _deploy.php, _releases/app-<sha>.zip, _releases/vendor-<lockhash>.zip
-# The vendor zip is byte-for-byte reproducible (sorted entries, fixed mtimes), so the
-# FTP sync state sees it unchanged and skips the upload until composer.lock changes.
+# The vendor zip is byte-for-byte reproducible (sorted entries, fixed mtimes), so it
+# is seen unchanged and its upload skipped until composer.lock changes.
 # Usage: deploy/package.sh <short-sha> <sha256 of the deploy token>
 set -euo pipefail
 

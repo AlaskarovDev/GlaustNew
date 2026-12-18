@@ -3644,5 +3644,15 @@
     "Ən fəal saatlar": "Most active hours",
     "əməliyyat sayı": "number of actions",
     "ən fəal 5 üzv": "the 5 most active",
-    "əvvəlki eyni dövrə görə": "against the same period before"
+    "əvvəlki eyni dövrə görə": "against the same period before",
+    ":n giriş": ":n sign-ins",
+    ":p% işin": ":p% of the work",
+    "Dövrün ulduzu": "Star of the period",
+    "Hər xana: üzvün həmin bölmədə etdiyi əməliyyatlar (yaratdı, dəyişdi, sildi). Rəng nə qədər tünddürsə, iş bir o qədər çoxdur.": "Each cell: the member's actions in that area (created, changed, deleted). The darker the colour, the more work.",
+    "Kim nə ilə məşğul olub": "Who worked on what",
+    "bölmələr üzrə": "by area",
+    "indi onlayn": "online now",
+    "Üzv": "Member",
+    "İlk üçlük": "Top three",
+    "İndi onlayn": "Online now"
 }

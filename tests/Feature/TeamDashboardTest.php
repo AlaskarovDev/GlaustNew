@@ -58,4 +58,36 @@ class TeamDashboardTest extends TestCase
         // without reports.view: no page, no menu item
         $this->actingAs($other)->get(route('team.index'))->assertForbidden();
     }
+
+    public function test_one_company_or_all_companies_together(): void
+    {
+        $a = $this->makeCompany('Birinci MMC', 'a@test.az');
+        $b = $this->makeCompany('İkinci MMC', 'b@test.az');
+        // the admin of the first company works in the second one too
+        $a->setAccessIn($b->company_id, \App\Models\Role::withoutGlobalScopes()->where('company_id', $b->company_id)->where('key', 'admin')->value('id'));
+
+        $this->actingAs($a);
+        $this->inTenant($a, fn () => Project::create(['code' => 'P-A', 'name' => 'Birincinin layihəsi', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR']));
+        $this->actingAs($b);
+        $this->inTenant($b, fn () => Project::create(['code' => 'P-B', 'name' => 'İkincinin layihəsi', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR']));
+
+        $this->actingAs($a);
+        // the company the user is in: only its work
+        $this->get(route('team.index'))->assertOk()->assertSee('Bütün şirkətlər')->assertSee('Birincinin layihəsi')->assertDontSee('İkincinin layihəsi');
+        // the other company alone: its work, without links into it
+        $other = $this->get(route('team.index', ['company' => $b->company_id]))->assertOk()->assertSee('İkincinin layihəsi')->assertDontSee('Birincinin layihəsi');
+        $this->assertSame(['Admin İkinci MMC'], array_map(fn ($m) => $m['user']->name, array_filter($other->viewData('r')['members'], fn ($m) => $m['actions'] > 0)));
+        // all companies: both, every member once, the actions added up
+        $all = $this->get(route('team.index', ['company' => 'all']))->assertOk()->assertSee('Birincinin layihəsi')->assertSee('İkincinin layihəsi')->assertSee('Kim nə ilə məşğul olub');
+        $r = $all->viewData('r');
+        $this->assertCount(2, $r['projects']);
+        $ids = array_map(fn ($m) => $m['id'], $r['members']);
+        $this->assertSame(count($ids), count(array_unique($ids)));
+        $this->assertSame(array_sum(array_map(fn ($m) => $m['actions'], $r['members'])), $r['team']['actions']);
+        $theirs = collect($r['projects'])->firstWhere('company.id', $b->company_id)['project'];
+        $this->assertStringNotContainsString(route('projects.show', $theirs), $all->getContent());
+        // a company the user is not in is ignored
+        $c = $this->makeCompany('Üçüncü MMC', 'c@test.az');
+        $this->get(route('team.index', ['company' => $c->company_id]))->assertOk()->assertSee('Birincinin layihəsi');
+    }
 }

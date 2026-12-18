@@ -81,6 +81,8 @@ class TeamReport
         $sessions = LoginLog::whereIn('user_id', $ids)->where('event', 'login')->whereBetween('created_at', $between)->get(['user_id', 'duration_seconds', 'created_at']);
         $minutes = TimeEntry::whereIn('user_id', $ids)->whereBetween('work_date', [$start->toDateString(), $end->toDateString()])->get(['user_id', 'minutes']);
         $lastSeen = LoginLog::whereIn('user_id', $ids)->where('event', 'login')->groupBy('user_id')->selectRaw('user_id, max(created_at) as at')->pluck('at', 'user_id');
+        // signed in and not signed out within the last 12 hours: online now
+        $online = LoginLog::whereIn('user_id', $ids)->where('event', 'login')->where('closed', false)->where('created_at', '>=', now()->subHours(12))->pluck('user_id')->flip();
         $dealProject = Deal::withTrashed()->whereIn('id', $steps->pluck('deal_id')->merge($moves->pluck('deal_id'))->unique())->pluck('project_id', 'id');
 
         $projectNames = Project::withTrashed()->whereIn('id', collect($projectOf)->merge($tasksDone->pluck('project_id'))->merge($orders->pluck('project_id'))
@@ -130,8 +132,10 @@ class TeamReport
                 'logged_min' => (int) $minutes->where('user_id', $u->id)->sum('minutes'),
                 'last_seen' => ($seen = array_filter([$lastSeen[$u->id] ?? null, $mine->first()?->created_at?->toDateTimeString()])) ? max($seen) : null,
                 'active_days' => count(array_filter($daily)),
+                'online' => isset($online[$u->id]),
+                'by_area' => $mine->countBy(fn ($l) => __(self::AREAS[$l->auditable_type] ?? 'Digər'))->sortDesc()->all(),
                 'daily' => $daily,
-                'projects' => array_map(fn ($p, $n) => ['project' => $projectNames[$p] ?? null, 'n' => $n], array_keys($touched), $touched),
+                'projects' => array_map(fn ($p, $n) => ['project' => $projectNames[$p] ?? null, 'n' => $n, 'company' => tenant()->name], array_keys($touched), $touched),
             ];
             $m['score'] = $m['actions'] * self::WEIGHTS['actions'] + $m['tasks_done'] * self::WEIGHTS['tasks_done'] + $m['steps_done'] * self::WEIGHTS['steps_done']
                 + $m['moves'] * self::WEIGHTS['moves'] + $m['orders'] * self::WEIGHTS['orders'];
@@ -144,19 +148,23 @@ class TeamReport
 
         // by area, and by weekday × hour (Monday first)
         $areas = [];
+        $areasDaily = [];
         $heat = array_fill(1, 7, array_fill(0, 24, 0));
         foreach ($logs as $l) {
             $area = __(self::AREAS[$l->auditable_type] ?? 'Digər');
             $areas[$area] = ($areas[$area] ?? 0) + 1;
+            $areasDaily[$area] ??= array_fill_keys($days, 0);
+            $areasDaily[$area][$l->created_at->toDateString()]++;
             $heat[$l->created_at->isoWeekday()][(int) $l->created_at->format('G')]++;
         }
         arsort($areas);
 
-        $projects = collect($projectStats)->map(fn ($s, $p) => ['project' => $projectNames[$p] ?? null, 'n' => $s['n'],
+        $projects = collect($projectStats)->map(fn ($s, $p) => ['project' => $projectNames[$p] ?? null, 'n' => $s['n'], 'company' => ['id' => tenant()->id, 'name' => tenant()->name],
             'users' => collect($s['users'])->sortDesc()->map(fn ($n, $uid) => ['user' => $users->firstWhere('id', $uid), 'n' => $n])->values()->all()])
             ->filter(fn ($p) => $p['project'])->sortByDesc('n')->values()->all();
 
-        $feed = $logs->take(40)->map(fn ($l) => [
+        $company = ['id' => tenant()->id, 'name' => tenant()->name];
+        $feed = $logs->take(40)->map(fn ($l) => ['company' => $company,
             'user' => $users->firstWhere('id', $l->user_id), 'action' => $l->action, 'label' => $l->label ?: (self::AREAS[$l->auditable_type] ?? $l->auditable_type),
             'area' => __(self::AREAS[$l->auditable_type] ?? 'Digər'), 'at' => $l->created_at,
             'url' => $l->action !== 'deleted' && isset(self::LINKS[$l->auditable_type]) && Route::has(self::LINKS[$l->auditable_type]) ? route(self::LINKS[$l->auditable_type], $l->auditable_id) : null,
@@ -173,9 +181,103 @@ class TeamReport
         $len = count($days);
         $team['previous_actions'] = AuditLog::whereIn('user_id', $ids)->whereBetween('created_at', [$start->subDays($len), $start->subSecond()])->count();
 
-        return ['from' => $start->toDateString(), 'to' => $end->toDateString(), 'days' => $days, 'members' => $members, 'team' => $team,
-            'member' => $userId ? ($members[0] ?? null) : null, 'areas' => $areas, 'heat' => $heat, 'projects' => $projects, 'feed' => $feed,
+        return ['companies' => [$company], 'from' => $start->toDateString(), 'to' => $end->toDateString(), 'days' => $days, 'members' => $members, 'team' => $team,
+            'member' => $userId ? ($members[0] ?? null) : null, 'areas' => $areas, 'areas_daily' => $areasDaily, 'heat' => $heat, 'projects' => $projects, 'feed' => $feed,
             'tasks' => $tasksDone->sortByDesc('completed_at')->take(12)->values(), 'orders' => $orders->sortByDesc('created_at')->values()];
+    }
+
+    /**
+     * Several companies in one: each built in its own tenant (build()), then put together — a member of several companies
+     * once, with everything added up; a project stays its company's. Links lead only into the company the user is in now
+     * (the pages of another company open after switching to it).
+     */
+    public static function merge(array $parts, int $here, bool $single = false): array
+    {
+        if (count($parts) === 1) {
+            $one = $parts[0];
+            if ($one['companies'][0]['id'] !== $here) {
+                $one['feed'] = array_map(fn ($f) => ['url' => null] + $f, $one['feed']);
+            }
+
+            return $one;
+        }
+        $first = $parts[0];
+        $num = ['actions', 'created', 'updated', 'deleted', 'tasks_done', 'tasks_on_time', 'tasks_open', 'tasks_overdue', 'orders', 'steps_done', 'moves',
+            'sessions', 'online_min', 'logged_min', 'score'];
+        $members = [];
+        $areas = [];
+        $areasDaily = [];
+        $heat = $first['heat'];
+        $projects = $feed = $tasks = $orders = [];
+        foreach ($parts as $i => $r) {
+            foreach ($r['members'] as $m) {
+                if (! isset($members[$m['id']])) {
+                    $members[$m['id']] = $m + ['roles' => []];
+                } else {
+                    $x = &$members[$m['id']];
+                    foreach ($num as $k) {
+                        $x[$k] += $m[$k];
+                    }
+                    foreach ($m['daily'] as $d => $n) {
+                        $x['daily'][$d] += $n;
+                    }
+                    $x['projects'] = array_merge($x['projects'], $m['projects']);
+                    $x['last_seen'] = ($seen = array_filter([$x['last_seen'], $m['last_seen']])) ? max($seen) : null;
+                    foreach ($m['by_area'] as $a => $n) {
+                        $x['by_area'][$a] = ($x['by_area'][$a] ?? 0) + $n;
+                    }
+                    $x['online'] = $x['online'] || $m['online'];
+                    unset($x);
+                }
+                if ($m['role']) {
+                    $members[$m['id']]['roles'][$m['role']] = true;
+                }
+            }
+            foreach ($r['areas'] as $a => $n) {
+                $areas[$a] = ($areas[$a] ?? 0) + $n;
+            }
+            foreach ($r['areas_daily'] as $a => $daily) {
+                foreach ($daily as $d => $n) {
+                    $areasDaily[$a][$d] = ($areasDaily[$a][$d] ?? 0) + $n;
+                }
+            }
+            if ($i > 0) {
+                foreach ($r['heat'] as $d => $hours) {
+                    foreach ($hours as $h => $n) {
+                        $heat[$d][$h] += $n;
+                    }
+                }
+            }
+            $local = $r['companies'][0]['id'] === $here;
+            $projects = array_merge($projects, $r['projects']);
+            $feed = array_merge($feed, $local ? $r['feed'] : array_map(fn ($f) => ['url' => null] + $f, $r['feed']));
+            $tasks = array_merge($tasks, $r['tasks']->all());
+            $orders = array_merge($orders, $r['orders']->map(fn ($o) => $o->setAttribute('company_name', $r['companies'][0]['name'])->setAttribute('local', $local))->all());
+        }
+        foreach ($members as &$m) {
+            usort($m['projects'], fn ($a, $b) => $b['n'] <=> $a['n']);
+            $m['active_days'] = count(array_filter($m['daily']));
+            $m['role'] = implode(' / ', array_keys($m['roles'])) ?: null;
+            arsort($m['by_area']);
+        }
+        unset($m);
+        $members = array_values($members);
+        usort($members, fn ($a, $b) => [$b['score'], $b['actions']] <=> [$a['score'], $a['actions']]);
+        arsort($areas);
+        usort($projects, fn ($a, $b) => $b['n'] <=> $a['n']);
+        usort($feed, fn ($a, $b) => $b['at'] <=> $a['at']);
+        usort($tasks, fn ($a, $b) => $b->completed_at <=> $a->completed_at);
+        usort($orders, fn ($a, $b) => $b->created_at <=> $a->created_at);
+
+        $team = [];
+        foreach ($first['team'] as $k => $_) {
+            $team[$k] = array_sum(array_map(fn ($r) => $r['team'][$k], $parts));
+        }
+        $team['active_members'] = count(array_filter($members, fn ($m) => $m['actions'] + $m['tasks_done'] + $m['orders'] + $m['steps_done'] > 0));
+
+        return ['companies' => array_merge(...array_map(fn ($r) => $r['companies'], $parts)), 'from' => $first['from'], 'to' => $first['to'], 'days' => $first['days'],
+            'members' => $members, 'team' => $team, 'member' => $single ? ($members[0] ?? null) : null, 'areas' => $areas, 'areas_daily' => $areasDaily, 'heat' => $heat,
+            'projects' => $projects, 'feed' => array_slice($feed, 0, 40), 'tasks' => collect(array_slice($tasks, 0, 12)), 'orders' => collect($orders)];
     }
 
     /** audit log id => project id: the record's own project, or its order's (records without either stay out). */

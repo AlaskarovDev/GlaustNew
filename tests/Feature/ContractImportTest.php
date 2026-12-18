@@ -104,6 +104,15 @@ class ContractImportTest extends TestCase
         $this->post(route('contracts.store'), $this->form($url, ['number' => 'SMP/02', 'counterparty_id' => $cp->id]))->assertSessionHas('error');
     }
 
+    public function test_the_waiting_page_counts_the_seconds(): void
+    {
+        $this->admin();
+        \Illuminate\Support\Facades\Bus::fake();   // Claude has not answered yet
+        $url = $this->upload();
+        $this->travel(12)->seconds();
+        $this->get($url)->assertOk()->assertSee('AI müqaviləni oxuyur')->assertSee('role="timer"', false)->assertSee('<span x-text="s">12</span>', false);
+    }
+
     public function test_a_known_company_is_found_and_only_its_empty_fields_are_filled(): void
     {
         $admin = $this->admin();

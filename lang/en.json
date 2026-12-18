@@ -3683,7 +3683,6 @@
     "Müqavilə oxunmadı": "The contract was not read",
     "Qayıt və yenidən yüklə": "Go back and upload again",
     "AI müqaviləni oxuyur…": "AI is reading the contract…",
-    "Nömrəni, tarixi, müddəti, şərtləri və qarşı tərəfin rekvizitlərini çıxarır. Adətən 20–60 saniyə çəkir; hazır olanda doldurulmuş forma özü açılacaq.": "It takes out the number, date, term, conditions and the other side’s details. Usually 20–60 seconds; the filled form opens by itself.",
     "Hələ heç nə yadda saxlanmayıb: yoxlayıb «Yarat» basandan sonra müqavilə və CRM yazısı yaranacaq.": "Nothing is saved yet: the contract and the CRM record are made after you check and press “Create”.",
     "Müqaviləni fayldan oxu (AI)": "Read the contract from a file (AI)",
     "PDF, Word (.docx) və ya skan yükləyin: AI formanı özü dolduracaq, qarşı tərəf CRM-də yoxdursa, əlavə ediləcək. Yadda saxlamazdan əvvəl yoxlayırsınız.": "Upload a PDF, Word (.docx) or scan: AI fills the form, and the other side is added to the CRM if it is not there. You check everything before saving.",
@@ -3731,5 +3730,7 @@
     "Müqavilə faylı yoxdur — «Redaktə» ilə əlavə edin.": "No contract file — add it with “Edit”.",
     "Müqavilə yoxdur.": "No contract.",
     "Fayl sifarişin «Fayllar» bölməsində qalıb.": "The file stays in the order’s “Files”.",
-    "AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.": "AI is reading the file; the contract will appear here in about a minute."
+    "AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.": "AI is reading the file; the contract will appear here in about a minute.",
+    "Nömrəni, tarixi, müddəti, şərtləri və qarşı tərəfin rekvizitlərini çıxarır. Adətən 15–30 saniyə çəkir; hazır olanda doldurulmuş forma özü açılacaq.": "It takes out the number, date, term, conditions and the other side’s details. Usually 15–30 seconds; the filled form opens by itself.",
+    "san": "sec"
 }

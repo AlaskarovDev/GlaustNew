@@ -3683,7 +3683,6 @@
     "Müqavilə oxunmadı": "Договор не прочитан",
     "Qayıt və yenidən yüklə": "Вернуться и загрузить снова",
     "AI müqaviləni oxuyur…": "AI читает договор…",
-    "Nömrəni, tarixi, müddəti, şərtləri və qarşı tərəfin rekvizitlərini çıxarır. Adətən 20–60 saniyə çəkir; hazır olanda doldurulmuş forma özü açılacaq.": "Извлекает номер, дату, срок, условия и реквизиты другой стороны. Обычно 20–60 секунд; заполненная форма откроется сама.",
     "Hələ heç nə yadda saxlanmayıb: yoxlayıb «Yarat» basandan sonra müqavilə və CRM yazısı yaranacaq.": "Пока ничего не сохранено: договор и запись в CRM появятся после проверки и нажатия «Создать».",
     "Müqaviləni fayldan oxu (AI)": "Прочитать договор из файла (AI)",
     "PDF, Word (.docx) və ya skan yükləyin: AI formanı özü dolduracaq, qarşı tərəf CRM-də yoxdursa, əlavə ediləcək. Yadda saxlamazdan əvvəl yoxlayırsınız.": "Загрузите PDF, Word (.docx) или скан: AI сам заполнит форму, а другая сторона, если её нет в CRM, будет добавлена. Перед сохранением вы всё проверяете.",
@@ -3731,5 +3730,7 @@
     "Müqavilə faylı yoxdur — «Redaktə» ilə əlavə edin.": "Файла договора нет — добавьте через «Редактировать».",
     "Müqavilə yoxdur.": "Договора нет.",
     "Fayl sifarişin «Fayllar» bölməsində qalıb.": "Файл остался в разделе «Файлы» заказа.",
-    "AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.": "AI читает файл, договор появится здесь примерно через минуту."
+    "AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.": "AI читает файл, договор появится здесь примерно через минуту.",
+    "Nömrəni, tarixi, müddəti, şərtləri və qarşı tərəfin rekvizitlərini çıxarır. Adətən 15–30 saniyə çəkir; hazır olanda doldurulmuş forma özü açılacaq.": "Извлекает номер, дату, срок, условия и реквизиты другой стороны. Обычно 15–30 секунд; заполненная форма откроется сама.",
+    "san": "сек"
 }

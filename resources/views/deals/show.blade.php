@@ -38,6 +38,7 @@
                 <span>{{ $st['message'] }} {{ __('Fayl sifarişin «Fayllar» bölməsində qalıb.') }}</span>
             @else
                 <span>{{ __('AI faylı oxuyur, müqavilə bir dəqiqəyə burada görünəcək.') }}</span>
+                @isset($st['at'])<x-seconds :since="$st['at']" class="font-semibold text-brand"/>@endisset
                 <a href="{{ request()->fullUrl() }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Yenilə') }}</a>
             @endif
         </div>

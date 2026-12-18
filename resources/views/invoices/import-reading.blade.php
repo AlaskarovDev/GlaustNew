@@ -11,6 +11,7 @@
             <div x-data x-init="setTimeout(() => location.reload(), 3000)"></div>
             <span class="mx-auto grid place-items-center size-14 rounded-2xl bg-brand-soft text-brand"><x-icon name="sparkles" class="size-7 animate-pulse"/></span>
             <h2 class="mt-4 text-lg font-semibold">{{ __('AI fakturanı oxuyur…') }}</h2>
+            <x-seconds :since="$import['created']" class="mt-3 block text-3xl font-semibold text-brand"/>
             <p class="mt-2 text-sm text-muted">{{ __('Məhsulları, ölçüləri, miqdarı, qiyməti, məbləği və HS kodunu bizim formaya salır. Adətən 20–60 saniyə çəkir; hazır olanda yoxlama səhifəsi özü açılacaq.') }}</p>
             <div class="mt-6 mx-auto h-1.5 w-48 rounded-full bg-surface-2 overflow-hidden"><div class="h-full w-1/3 rounded-full bg-brand animate-[assistant-float_1.2s_ease-in-out_infinite]"></div></div>
             <p class="mt-6 text-xs text-muted">{{ __('Heç nə yadda saxlanmayıb: nəticəni yoxlayıb təsdiq edəndən sonra faktura yaranacaq.') }}</p>

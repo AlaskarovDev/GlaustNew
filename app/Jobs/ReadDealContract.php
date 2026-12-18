@@ -47,7 +47,7 @@ class ReadDealContract implements ShouldQueue
 
     public static function start(Deal $deal, Attachment $file, string $side, int $userId): void
     {
-        Cache::put(self::key($deal->id, $side), ['state' => 'reading', 'message' => ''], now()->addMinutes(12));
+        Cache::put(self::key($deal->id, $side), ['state' => 'reading', 'message' => '', 'at' => now()->toIso8601String()], now()->addMinutes(12));
         self::dispatchAfterResponse($deal->id, $file->id, $side, (int) $deal->company_id, $userId);
     }
 

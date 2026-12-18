@@ -5,6 +5,9 @@
             'noVoice' => __('Bu brauzer səsi tanımır — Google Chrome və ya Microsoft Edge ilə açın.'),
             'micDenied' => __('Mikrofona icazə verilmədi: ünvan sətrindəki 🔒 işarəsinə basıb mikrofona icazə verin.'),
             'noMic' => __('Mikrofon tapılmadı — qoşulduğunu yoxlayın.'),
+            'safariMic' => __('Safari mikrofona icazə vermədi: Safari → Ayarlar → Vebsaytlar → Mikrofon — bu sayt üçün «İcazə ver» seçin (iPhone: Ayarlar → Safari → Mikrofon).'),
+            'safariDictation' => __('Safari səsi Apple-ın Diktə xidməti ilə tanıyır və o söndürülüb: Mac-də Sistem Ayarları → Klaviatura → Diktə, iPhone-da Ayarlar → Ümumi → Klaviatura → Diktə-ni açın. Ən yaxşı nəticə Google Chrome-dadır.'),
+            'safariAz' => __('Safari Azərbaycan dilini tanımır — türk dili ilə dinləyirəm. Dəqiq nəticə üçün Google Chrome-dan istifadə edin.'),
             'voiceNet' => __('Səsi tanımaq üçün internet lazımdır — bağlantını yoxlayın.'),
             'voiceLang' => __('Bu brauzer seçilmiş dildə səsi tanımır — Chrome-da yoxlayın.'), 'ticket' => __('Müraciət #:n developerə göndərildi.'),
             'forget' => __('Bu söhbət silinsin? Geri qaytarmaq olmayacaq.'), 'forgetAll' => __('Bütün söhbətləriniz silinsin? Geri qaytarmaq olmayacaq.'),
@@ -100,6 +103,7 @@
                 <div class="min-w-0 flex-1 leading-tight">
                     <div class="text-xs font-semibold text-danger">{{ __('Dinləyirəm — danışın') }} <span class="font-mono font-normal" x-text="clock()"></span></div>
                     <div class="text-[10px] text-muted">{{ __('Aydın və normal sürətlə danışın. Bitirəndə ■ basın, mətni yoxlayıb göndərin.') }}</div>
+                    <div x-show="voiceNote" x-cloak class="text-[10px] text-ink" x-text="voiceNote"></div>
                 </div>
                 <select x-model="voiceLang" @change="saveLang()" class="input !h-7 !w-auto !py-0 !pl-2 !pr-7 text-xs" aria-label="{{ __('Danışıq dili') }}">
                     <option value="az-AZ">AZ</option><option value="ru-RU">RU</option><option value="en-US">EN</option><option value="tr-TR">TR</option>

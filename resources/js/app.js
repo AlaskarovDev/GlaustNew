@@ -772,13 +772,18 @@ Alpine.data('assistant', (cfg) => ({
     voiceLang: localStorage.getItem('glaust-voice-lang') || 'az-AZ',
     saveLang() { localStorage.setItem('glaust-voice-lang', this.voiceLang); if (this.listening) { this.stopVoice(); this.$nextTick(() => this.startVoice()); } },
     clock() { const s = Math.floor(this.tick / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    voiceNote: '',
     toggleVoice() { this.listening ? this.stopVoice() : this.startVoice(); },
     startVoice() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { this.error = cfg.labels.noVoice; return; }
-        this.error = '';
+        this.error = ''; this.voiceNote = '';
+        // Safari (Mac, iPhone) recognises speech through Apple Dictation: no Azerbaijani there — Turkish is the closest it has
+        const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+        let lang = this.voiceLang;
+        if (safari && lang === 'az-AZ') { lang = 'tr-TR'; this.voiceNote = cfg.labels.safariAz; }
         const r = new SR();
-        r.lang = this.voiceLang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+        r.lang = lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
         const base = this.text.trim() ? this.text.trim() + ' ' : '';
         let said = '';
         r.onresult = (e) => {
@@ -790,7 +795,14 @@ Alpine.data('assistant', (cfg) => ({
             this.text = (base + said + interim).replace(/\s+/g, ' ').trimStart();
             this.voice = true;
         };
-        r.onerror = (e) => {
+        r.onerror = async (e) => {
+            if (safari && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
+                // Safari says «not allowed» both for the microphone and for Dictation being off: the microphone asked directly tells which
+                this.stopVoice();
+                try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); this.error = cfg.labels.safariDictation; }
+                catch (x) { this.error = x?.name === 'NotFoundError' ? cfg.labels.noMic : cfg.labels.safariMic; }
+                return;
+            }
             const msg = { 'not-allowed': cfg.labels.micDenied, 'service-not-allowed': cfg.labels.micDenied, 'audio-capture': cfg.labels.noMic,
                 network: cfg.labels.voiceNet, 'language-not-supported': cfg.labels.voiceLang }[e.error];
             if (msg) { this.error = msg; this.stopVoice(); }

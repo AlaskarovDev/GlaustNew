@@ -3668,5 +3668,8 @@
     "Siz <b>:v1</b> kimi daxil olmusunuz — etdiyiniz hər şey onun adından yazılır.": "Вы вошли как <b>:v1</b> — всё, что вы делаете, записывается от его имени.",
     "Öz hesabıma qayıt": "Вернуться в свой аккаунт",
     "Saxlanılmış açar oxunmur (server açarı dəyişib) — açarı yenidən daxil edin.": "Сохранённый ключ не читается (сменился ключ сервера) — введите ключ заново.",
-    "Şirkətin öz açarı yoxdur — qrupdakı «:v1» şirkətinin açarı istifadə olunur.": "У компании нет своего ключа — используется ключ компании «:v1» из группы."
+    "Şirkətin öz açarı yoxdur — qrupdakı «:v1» şirkətinin açarı istifadə olunur.": "У компании нет своего ключа — используется ключ компании «:v1» из группы.",
+    "Safari mikrofona icazə vermədi: Safari → Ayarlar → Vebsaytlar → Mikrofon — bu sayt üçün «İcazə ver» seçin (iPhone: Ayarlar → Safari → Mikrofon).": "Safari не дал доступ к микрофону: Safari → Настройки → Веб-сайты → Микрофон — выберите «Разрешить» для этого сайта (iPhone: Настройки → Safari → Микрофон).",
+    "Safari səsi Apple-ın Diktə xidməti ilə tanıyır və o söndürülüb: Mac-də Sistem Ayarları → Klaviatura → Diktə, iPhone-da Ayarlar → Ümumi → Klaviatura → Diktə-ni açın. Ən yaxşı nəticə Google Chrome-dadır.": "Safari распознаёт речь через Диктовку Apple, а она выключена: на Mac — Системные настройки → Клавиатура → Диктовка, на iPhone — Настройки → Основные → Клавиатура → Диктовка. Лучший результат — в Google Chrome.",
+    "Safari Azərbaycan dilini tanımır — türk dili ilə dinləyirəm. Dəqiq nəticə üçün Google Chrome-dan istifadə edin.": "Safari не распознаёт азербайджанский — слушаю на турецком. Для точного результата используйте Google Chrome."
 }

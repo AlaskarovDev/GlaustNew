@@ -201,7 +201,7 @@ class ContractController extends Controller
             'service_terms.insurance' => ['nullable', 'boolean'],
             'service_terms.customs' => ['nullable', 'boolean'],
             'service_terms.max_weight' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
-            'subject' => ['required', 'string', 'max:255'],
+            'subject' => ['nullable', 'string', 'max:255'],   // the subject may stay empty
             'amount' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'currency' => ['required', Rule::in(config('glaust.currencies'))],
             'start_date' => ['nullable', 'date'],
@@ -224,6 +224,7 @@ class ContractController extends Controller
             'number.unique' => __('Bu nömrə ilə müqavilə artıq var.'),
         ], ['payments.*.due_date' => __('Ödəniş tarixi'), 'payments.*.amount' => __('Ödəniş məbləği'), 'parent_id' => __('Əsas müqavilə'), 'responsible_id' => __('Məsul şəxs')]);
 
+        $data['subject'] = trim((string) ($data['subject'] ?? ''));   // the column is NOT NULL: empty, not null
         $counterparty = Counterparty::findOrFail($data['counterparty_id']);
         // service purchase only with a logistics company, and a logistics company only signs that
         if ($data['kind'] === 'service' && ! $counterparty->isLogistics()) {

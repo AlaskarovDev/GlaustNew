@@ -19,7 +19,7 @@
                                         :value="$side['partyValue']?->id" :display="$side['partyValue']?->name" :placeholder="__('CRM-dən seçin')"/>
                             <x-combobox :name="$side['contract']" :label="$side['contractLabel']" :url="route('ajax.lookup', ['contracts', 'kind' => $side['kind']])"
                                         :depends="$side['party']" :party-id="$side['contractValue']?->counterparty_id"
-                                        :value="$side['contractValue']?->id" :display="$side['contractValue'] ? $side['contractValue']->number.' · '.$side['contractValue']->subject : null"
+                                        :value="$side['contractValue']?->id" :display="$side['contractValue'] ? $side['contractValue']->number.($side['contractValue']->subject ? ' · '.$side['contractValue']->subject : '') : null"
                                         :placeholder="__('Mövcud müqaviləni seçin')" :empty="__('Bu tərəflə müqavilə hələ yoxdur')"
                                         hint="{{ __('İstəyə bağlı — müqavilə hələ yoxdursa boş saxlayın, sonra sifarişdə seçə bilərsiniz. Siyahıda yalnız seçilmiş tərəfin :v1 müqavilələri görünür.', ['v1' => $side['kind'] === 'sale' ? __('satış') : __('alış')]) }}">
                                 @can('contracts.create')

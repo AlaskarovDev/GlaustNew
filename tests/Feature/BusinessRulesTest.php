@@ -45,6 +45,9 @@ class BusinessRulesTest extends TestCase
         $this->post(route('contracts.store'), $this->contract(['counterparty_id' => $carrier->id, 'kind' => 'service', 'subject' => 'Daşıma xidməti', 'service_terms' => $terms]))->assertSessionHasNoErrors();
 
         $c = $this->inTenant($admin, fn () => \App\Models\Contract::where('kind', 'service')->firstOrFail());
+        // the subject may stay empty
+        $this->post(route('contracts.store'), $this->contract(['counterparty_id' => $carrier->id, 'kind' => 'service', 'subject' => '', 'service_terms' => $terms]))->assertSessionHasNoErrors();
+        $this->assertSame('', $this->inTenant($admin, fn () => \App\Models\Contract::where('kind', 'service')->latest('id')->first()->subject));
         $this->assertSame(4650.5, $c->service_terms['tariff']);
         $this->assertSame(['Hamburq', 'Podolsk', 'truck', true, false], [$c->service_terms['route_from'], $c->service_terms['route_to'], $c->service_terms['tariff_unit'], $c->service_terms['insurance'], $c->service_terms['customs']]);
         $this->get(route('contracts.show', $c))->assertOk()->assertSee('Logistika xidmətinin şərtləri')->assertSee('Hamburq')->assertSee(money(4650.5, 'EUR'));

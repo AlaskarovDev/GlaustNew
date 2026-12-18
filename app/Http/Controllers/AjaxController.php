@@ -111,7 +111,7 @@ class AjaxController extends Controller
         }
         if ($user->can('contracts.view')) {
             foreach (Contract::with('counterparty')->where(fn ($w) => $w->where('number', 'like', $like)->orWhere('subject', 'like', $like))->limit(5)->get() as $c) {
-                $results[] = ['group' => __('Müqavilə'), 'label' => $c->number.' · '.$c->subject, 'meta' => $c->counterparty?->name, 'url' => route('contracts.show', $c)];
+                $results[] = ['group' => __('Müqavilə'), 'label' => $c->number.($c->subject ? ' · '.$c->subject : ''), 'meta' => $c->counterparty?->name, 'url' => route('contracts.show', $c)];
             }
         }
         if ($user->can('logistics.view')) {
@@ -147,7 +147,7 @@ class AjaxController extends Controller
                 ->latest('contract_date')->limit(20)->get()
                 ->map(fn ($c) => [
                     'id' => $c->id,
-                    'label' => $c->number.' · '.$c->subject,
+                    'label' => $c->number.($c->subject ? ' · '.$c->subject : ''),
                     'meta' => $c->counterparty?->name.' · '.money($c->amount, $c->currency).' · '.status_label('contract', $c->status),
                     'party_id' => $c->counterparty_id,
                     'party' => $c->counterparty?->name,

@@ -47,13 +47,13 @@
                             @else<span class="badge badge-slate">{{ __('Deaktiv') }}</span>@endif
                         </td>
                         <td data-label="" class="whitespace-nowrap text-right">
+                        @if(auth()->user()->is_super_admin && ! session()->has('impersonator_id') && $u->id !== auth()->id() && ! $u->is_super_admin && $u->is_active && ! $u->invitation_token)
+                            <form method="POST" class="inline-block align-middle mr-1" action="{{ route('settings.users.impersonate', $u->id) }}" data-confirm="{{ __('Sistemi :v1 necə görürsə, elə görəcəksiniz — onun şirkəti, rolu və icazələri ilə. Etdiyiniz hər şey onun adından yazılacaq. Yuxarıdakı zolaqdan öz hesabınıza qayıdırsınız.', ['v1' => $u->name]) }}" data-confirm-title="{{ __('Bu istifadəçi kimi daxil olunsun?') }}" data-confirm-action="{{ __('Daxil ol') }}">@csrf
+                                <button class="btn btn-secondary btn-sm" title="{{ __('Bu istifadəçi kimi daxil ol') }}" aria-label="{{ __('Bu istifadəçi kimi daxil ol') }}: {{ $u->name }}"><x-icon name="user" class="size-3.5"/> {{ __('Daxil ol') }}</button></form>
+                        @endif
                             <div x-data="{ open: false }" class="relative inline-block" @click.outside="open = false">
                                 <button type="button" class="btn btn-ghost btn-sm btn-icon" @click="open = !open" aria-label="{{ __('Əməliyyatlar: :v1', ['v1' => $u->name]) }}"><x-icon name="more" class="size-4"/></button>
                                 <div x-cloak x-show="open" x-transition.origin.top.right class="absolute right-0 z-20 mt-1 w-60 card !shadow-[var(--shadow-pop)] p-1 text-left">
-                                    @if(auth()->user()->is_super_admin && ! session()->has('impersonator_id') && $u->id !== auth()->id() && ! $u->is_super_admin && $u->is_active && ! $u->invitation_token)
-                                        <form method="POST" action="{{ route('settings.users.impersonate', $u->id) }}" data-confirm="{{ __('Sistemi :v1 necə görürsə, elə görəcəksiniz — onun şirkəti, rolu və icazələri ilə. Etdiyiniz hər şey onun adından yazılacaq. Yuxarıdakı zolaqdan öz hesabınıza qayıdırsınız.', ['v1' => $u->name]) }}" data-confirm-title="{{ __('Bu istifadəçi kimi daxil olunsun?') }}" data-confirm-action="{{ __('Daxil ol') }}">@csrf
-                                            <button class="w-full flex items-center gap-2 px-3 h-9 rounded-lg text-sm hover:bg-surface-2"><x-icon name="user" class="size-4"/> {{ __('Bu istifadəçi kimi daxil ol') }}</button></form>
-                                    @endif
                                     @can('users.update')
                                         <a href="{{ route('settings.users.edit', $u->id) }}" class="flex items-center gap-2 px-3 h-9 rounded-lg text-sm hover:bg-surface-2"><x-icon name="pencil" class="size-4"/> {{ __('Redaktə') }}</a>
                                         @if($u->invitation_token)

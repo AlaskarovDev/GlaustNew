@@ -9,6 +9,7 @@ use App\Services\SupplierPaymentService;
 /**
  * Mənfəət və zərər (the company's «MZ» sheet), by month, in AZN — from recorded data:
  *   GƏLİRLƏR
+ *     200.1.2 Malların təqdim edilməsindən gəlir — in the country (by «MZ düzəlişi» or an income category put on it)
  *     217.2  AR hüdudlarından kənarda əldə edilmiş gəlirlər — each Trade's sale at CBAR of its act date (H × BK), in the act's month
  *     212    Digər faiz gəlirləri  — money in on the bank with an income category put on 212 (e.g. a deposit's interest)
  *     214    müsbət məzənnə fərqi   — the 1C postings (TradeReport::oneC), positives
@@ -32,16 +33,21 @@ class ProfitLossReport
     public static function lines(): array
     {
         return [
+            '200.1.2' => [__('Malların təqdim edilməsindən gəlir'), 'in'],
             '217.2' => [__('AR hüdudlarından kənarda əldə edilmiş gəlirlər'), 'in'],
             '212' => [__('Digər faiz gəlirləri'), 'in'],
             '214' => [__('Xarici valyutaların manata nisbətən müsbət məzənnə fərqi'), 'in'],
             '219.3' => [__('Xarici valyutaların manata nisbətən məzənnəsinin dəyişməsindən yaranan mənfi fərq'), 'in'],
             '221.1.2' => [__('Əmək haqqı və ona bərabər tutulan ödəmələr'), 'out'],
             '221.2' => [__('Sosial sığorta haqları'), 'out'],
+            '221.4' => [__('Malın dəyəri'), 'out'],
+            '221.5.1.1' => [__('İcarə haqqı'), 'out'],
+            '221.6' => [__('Ezamiyyə xərcləri'), 'out'],
             '221.11' => [__('Rabitə xərcləri'), 'out'],
             '221.13' => [__('Bank xidməti üzrə xərclər'), 'out'],
             '221.15' => [__('Bilavasitə malların təqdim edilməsi, işlərin görülməsi və xidmətlərin göstərilməsi ilə bağlı xərclər'), 'out'],
             '227.10' => [__('Amortizasiya'), 'out'],
+            '229.1' => [__('Rezident üzrə nəqliyyat xərcləri'), 'out'],
             '230.2' => [__('Ödənilmiş sığorta haqları'), 'out'],
             '232' => [__('Digər xərclər'), 'out'],
             '232.1' => [__('AR hüdudlarından kənarda gəlirlərin əldə edilməsi ilə bağlı xərclər'), 'out'],

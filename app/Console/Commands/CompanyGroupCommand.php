@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  */
 class CompanyGroupCommand extends Command
 {
-    protected $signature = 'glaust:company-group {--link= : company ids, comma separated} {--dry}';
+    protected $signature = 'glaust:company-group {--link= : company ids, comma separated} {--dry} {--users : list each user (e-mail and role), not only the count}';
 
     protected $description = 'Şirkətləri bir qrupa birləşdirir: istifadəçiləri bütün şirkətlərdə olur';
 
@@ -34,9 +34,11 @@ class CompanyGroupCommand extends Command
                 $this->info('Birləşdirildi: '.$companies->pluck('name')->implode(' + '));
             }
         }
+        // the output lands in the deploy log: the users' e-mails only on request (--users)
         foreach (Company::orderBy('id')->get() as $c) {
-            $this->line("#{$c->id} {$c->name} · qrup ".($c->group_id ?? '—'));
-            foreach (CompanyUser::with('user', 'role')->where('company_id', $c->id)->get() as $m) {
+            $members = CompanyUser::with('user', 'role')->where('company_id', $c->id)->get();
+            $this->line("#{$c->id} {$c->name} · qrup ".($c->group_id ?? '—').' · '.$members->count().' istifadəçi');
+            foreach ($this->option('users') ? $members : [] as $m) {
                 $this->line('    '.($m->user?->email ?? '?').' · '.($m->role?->name ?? '—').($m->user?->is_active ? '' : ' (deaktiv)'));
             }
         }

@@ -25,7 +25,7 @@ class ProjectBudgetReport extends Report
 
     public static function description(): string
     {
-        return __('Layihələr üzrə alan və satan tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.');
+        return __('Layihələr üzrə alıcı və satıcı tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.');
     }
 
     public static function icon(): string

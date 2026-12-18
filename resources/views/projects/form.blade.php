@@ -21,11 +21,11 @@
 
             @include('partials.sides-form', ['holder' => $project, 'files' => false])
             <section class="card p-6">
-                <h2 class="text-base font-semibold mb-5">{{ __('Müddət və büdcə') }}</h2>
+                <h2 class="text-base font-semibold mb-5">{{ __('Müddət və məbləğ') }}</h2>
                 <div class="grid sm:grid-cols-4 gap-4">
                     <x-input name="start_date" type="date" :label="__('Başlama')" :value="$project->start_date"/>
                     <x-input name="end_date" type="date" :label="__('Bitmə')" :value="$project->end_date"/>
-                    <x-input name="budget" :label="__('Büdcə')" :value="$project->budget" inputmode="decimal" class="font-mono text-right"/>
+                    <x-input name="budget" :label="__('Məbləğ')" :value="$project->budget" inputmode="decimal" class="font-mono text-right"/>
                     <x-select name="currency" :label="__('Valyuta')" :options="array_combine(config('glaust.currencies'), config('glaust.currencies'))" :value="$project->currency" required/>
                 </div>
             </section>

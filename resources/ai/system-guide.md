@@ -573,7 +573,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Create a project:** click «Yeni layihə» (projects create).
   - «Kod» (auto, PRJ-YYYY-NNNN), «Layihənin adı», «Təsvir».
   - Seller and buyer, with contracts, like the Trade sides.
-  - «Başlama», «Bitmə», «Büdcə», «Valyuta».
+  - «Başlama», «Bitmə», «Məbləğ» (the project's budget), «Valyuta».
   - «Komanda».
   - «Status»: «Planlaşdırılıb», «Aktiv», «Dayandırılıb», «Tamamlanıb», «Ləğv edilib».
   - «Prioritet»: «Aşağı», «Orta», «Yüksək», «Kritik».

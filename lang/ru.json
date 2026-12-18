@@ -1316,7 +1316,7 @@
     "Layihədə sifariş yoxdur": "В проекте нет заказов",
     "Layihələr": "Проекты",
     "Layihələr üzrə": "По проектам",
-    "Layihələr üzrə alan və satan tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.": "По проектам: договоры с покупателем и продавцом (маржа), бюджет, банковские расходы, расходы на логистику, поступления и результат.",
+    "Layihələr üzrə alıcı və satıcı tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.": "По проектам: договоры с покупателем и продавцом (маржа), бюджет, банковские расходы, расходы на логистику, поступления и результат.",
     "Layihələrin statusu": "Статус проектов",
     "Layihənin adı": "Название проекта",
     "Layihənin bitmə tarixi": "Дата завершения проекта",
@@ -1440,7 +1440,6 @@
     "Mövzu": "Тема",
     "Müddət": "Срок",
     "Müddət (dəq)": "Длительность (мин)",
-    "Müddət və büdcə": "Срок и бюджет",
     "Müddəti keçib": "Просрочено",
     "Müqavilə": "Договор",
     "Müqavilə ": "Договор ",
@@ -1535,7 +1534,6 @@
     "Məhsulla təmin etməli olduğum": "Товар, который я должен поставить",
     "Məhsullar üzrə daxil et (": "Ввести по товарам (",
     "Məhsullar üzrə logistika xərci": "Расход на логистику по товарам",
-    "Alıcı tərəf": "Покупатель товара",
     "Alıcı tərəf CRM-də müştəri olmalıdır.": "Покупающая сторона должна быть клиентом в CRM.",
     "Satıcı tərəf": "Продавец товара",
     "Satıcı tərəf CRM-də təchizatçı (satıcı) olmalıdır.": "Продающая сторона должна быть поставщиком в CRM.",
@@ -3710,5 +3708,6 @@
     "Platforma sahibi": "Владелец платформы",
     "Bütün şirkətləri idarə edir və istənilən istifadəçinin adından daxil ola bilir. Yalnız öz hesabınıza verin.": "Управляет всеми компаниями и может войти под любым пользователем. Давайте только своему аккаунту.",
     "Platforma sahibi edildi": "Назначен владельцем платформы",
-    "Platforma sahibliyi götürüldü": "Права владельца платформы сняты"
+    "Platforma sahibliyi götürüldü": "Права владельца платформы сняты",
+    "Müddət və məbləğ": "Срок и сумма"
 }

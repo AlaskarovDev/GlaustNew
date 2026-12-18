@@ -1316,7 +1316,7 @@
     "Layihədə sifariş yoxdur": "The project has no orders",
     "Layihələr": "Projects",
     "Layihələr üzrə": "By project",
-    "Layihələr üzrə alan və satan tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.": "By project: contracts with buyer and seller (margin), budget, bank outflows, logistics expenses, income and result.",
+    "Layihələr üzrə alıcı və satıcı tərəflə müqavilələr (marja), büdcə, bank məxarici, logistika xərcləri, daxilolma və nəticə.": "By project: contracts with buyer and seller (margin), budget, bank outflows, logistics expenses, income and result.",
     "Layihələrin statusu": "Project status",
     "Layihənin adı": "Project name",
     "Layihənin bitmə tarixi": "Project end date",
@@ -1440,7 +1440,6 @@
     "Mövzu": "Subject",
     "Müddət": "Term",
     "Müddət (dəq)": "Duration (min)",
-    "Müddət və büdcə": "Term and budget",
     "Müddəti keçib": "Overdue",
     "Müqavilə": "Contract",
     "Müqavilə ": "Contract ",
@@ -1535,7 +1534,6 @@
     "Məhsulla təmin etməli olduğum": "Goods I must supply",
     "Məhsullar üzrə daxil et (": "Enter by product (",
     "Məhsullar üzrə logistika xərci": "Logistics cost by product",
-    "Alıcı tərəf": "Product buyer",
     "Alıcı tərəf CRM-də müştəri olmalıdır.": "The buying party must be a customer in the CRM.",
     "Satıcı tərəf": "Product seller",
     "Satıcı tərəf CRM-də təchizatçı (satıcı) olmalıdır.": "The selling party must be a supplier in the CRM.",
@@ -3710,5 +3708,6 @@
     "Platforma sahibi": "Platform owner",
     "Bütün şirkətləri idarə edir və istənilən istifadəçinin adından daxil ola bilir. Yalnız öz hesabınıza verin.": "Manages all companies and can sign in as any user. Give it only to your own account.",
     "Platforma sahibi edildi": "Made platform owner",
-    "Platforma sahibliyi götürüldü": "Platform ownership removed"
+    "Platforma sahibliyi götürüldü": "Platform ownership removed",
+    "Müddət və məbləğ": "Term and amount"
 }

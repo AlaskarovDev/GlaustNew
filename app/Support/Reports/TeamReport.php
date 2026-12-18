@@ -174,7 +174,7 @@ class TeamReport
         $sum = fn (string $k) => array_sum(array_column($members, $k));
         $team = ['actions' => $sum('actions'), 'tasks_done' => $sum('tasks_done'), 'tasks_on_time' => $sum('tasks_on_time'), 'tasks_open' => $sum('tasks_open'),
             'tasks_overdue' => $sum('tasks_overdue'), 'orders' => $sum('orders'), 'steps_done' => $sum('steps_done'), 'moves' => $sum('moves'),
-            'online_min' => $sum('online_min'), 'logged_min' => $sum('logged_min'), 'projects' => count($projects),
+            'online_min' => $sum('online_min'), 'logged_min' => $sum('logged_min'), 'sessions' => $sum('sessions'), 'projects' => count($projects),
             'active_members' => count(array_filter($members, fn ($m) => $m['actions'] + $m['tasks_done'] + $m['orders'] + $m['steps_done'] > 0))];
 
         // the same span just before, for the trend of the actions

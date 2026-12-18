@@ -85,6 +85,33 @@ class TradeBookCommandTest extends TestCase
         });
     }
 
+    public function test_a_name_written_another_way_and_a_trade_already_entered(): void
+    {
+        $this->fakeCbar();
+        $admin = $this->makeCompany();
+        $id = (string) $admin->company_id;
+        $this->artisan('glaust:trade-book', ['company' => $id, 'payload' => $this->payload(), '--tag' => 'A'])->assertSuccessful();
+        $parties = $this->inTenant($admin, fn () => \App\Models\Counterparty::count());
+
+        // next year's statements: the same parties written another way, the same Trade (by its invoice number) plus its exchange
+        $data = json_decode(gzdecode(base64_decode($this->payload())), true);
+        $data['counterparties'][0]['name'] = 'alıcı, llc';
+        $data['counterparties'][1]['name'] = 'Satıcı Ltd.';
+        $data['counterparties'][2]['name'] = 'Daşıyıcı';
+        $data['trades'][0]['match'] = ['X-1', 'P-100'];
+        $data['ops'][0]['trade'] = 't1';
+        $this->artisan('glaust:trade-book', ['company' => $id, 'payload' => base64_encode(gzencode(json_encode($data))), '--tag' => 'B'])
+            ->expectsOutputToContain('Tərəf «Satıcı Ltd.» = mövcud «Satıcı Ltd»')
+            ->expectsOutputToContain('Keçildi: Alıcı ← Satıcı')
+            ->expectsOutputToContain('Keçilmiş sifarişlərin 1 əməliyyatı yazılmadı.')
+            ->assertSuccessful();
+        $this->inTenant($admin, function () use ($parties) {
+            $this->assertSame($parties, \App\Models\Counterparty::count(), 'no party made twice');
+            $this->assertSame(1, Deal::count());
+            $this->assertSame(1, CurrencyExchange::count());
+        });
+    }
+
     public function test_opening_balance_founder_money_rub_logistics_and_an_unfinished_trade(): void
     {
         $this->fakeCbar();

@@ -12,7 +12,9 @@ use App\Models\CurrencyExchange;
 use App\Models\Deal;
 use App\Models\Expense;
 use App\Models\FounderEntry;
+use App\Models\Invoice;
 use App\Models\Project;
+use App\Models\SalesDocument;
 use App\Models\User;
 use App\Services\BankLedger;
 use App\Services\CurrencyExchangeService;
@@ -34,7 +36,8 @@ use Illuminate\Validation\ValidationException;
  *   accounts        [{key, name, bank_name, iban?, currency, opening?, opening_date?}] — found by IBAN, else by name; created when missing;
  *                     the opening balance is also given to an existing account that has neither one nor any movement
  *   categories      {name: [scope, pl_line|null]}                            — created when missing; an existing one without a line gets it
- *   counterparties  [{key, name, type, country?}]                            — found by name; created when missing
+ *   counterparties  [{key, name, type, country?}]                            — found by name, also written another way («X LLC» = «X»,
+ *                                                                              case and punctuation aside); created when missing
  *   contracts       [{key, number, date, party, kind, subject, currency}]    — found by number; created when missing
  *   project         {code, name, currency, start, end}                       — found by code; created when missing
  *   trades          [{key, title, date, currency, sale_currency, supplier, buyer, purchase_contract?, sale_contract?,
@@ -42,7 +45,9 @@ use Illuminate\Validation\ValidationException;
  *                     receipts: [{date, account, amount, purpose}],
  *                     payments: [{date, account, amount, fee?, fee_account?, fee_bank_rate?, reference}],
  *                     logistics: [{party, number, date, act?, act_date?, currency?, amount, pay: {date, account, amount, fee?, fee_account?}}],
- *                     open?}]  — a logistics act_date of null: no act yet; open: the Trade stays unfinished; final.amount null: not billed yet
+ *                     open?, match?: [invoice numbers]}]  — a logistics act_date of null: no act yet; open: the Trade stays unfinished;
+ *                     final.amount null: not billed yet; match: when a Trade from that time already has a seller invoice, our invoice
+ *                     or a sales document with one of these numbers (entered by hand), this one is skipped with its ops
  *   ops             [{type: exchange, date, direction, currency, amount, rate, from, to, trade?, notes?}
  *                    {type: expense, date, account, amount, category, description, pl_line?, doc_type?, trade?}
  *                    {type: transfer, date, from, to, amount, amount_in?, description}
@@ -65,6 +70,9 @@ class TradeBookCommand extends Command
     private array $contract = [];
 
     private array $deal = [];
+
+    /** Trades that were already in the system (by their invoice numbers): not booked, nor their ops. */
+    private array $skip = [];
 
     public function handle(): int
     {
@@ -154,7 +162,7 @@ class TradeBookCommand extends Command
             }
         }
         foreach ($data['counterparties'] ?? [] as $p) {
-            $this->party[$p['key']] = Counterparty::firstOrCreate(['name' => $p['name']], ['type' => $p['type'], 'entity_type' => 'legal', 'country' => $p['country'] ?? 'Azərbaycan']);
+            $this->party[$p['key']] = $this->counterparty($p);
         }
         foreach ($data['contracts'] ?? [] as $c) {
             $this->contract[$c['key']] = Contract::firstOrCreate(['number' => $c['number']], ['contract_date' => $c['date'], 'counterparty_id' => $this->party[$c['party']]->id,
@@ -167,6 +175,12 @@ class TradeBookCommand extends Command
         }
 
         foreach ($data['trades'] ?? [] as $t) {
+            if ($had = $this->existingDeal($t)) {
+                $this->skip[$t['key']] = true;
+                $this->warn("Keçildi: {$t['title']} — sistemdə artıq var ({$had->code})");
+
+                continue;
+            }
             $deal = Deal::create([
                 'project_id' => $project->id, 'code' => app(NumberGenerator::class)->next('deal'), 'title' => $t['title'], 'deal_date' => $t['date'],
                 'currency' => $t['currency'], 'sale_currency' => $t['sale_currency'], 'status' => 'active',
@@ -214,7 +228,13 @@ class TradeBookCommand extends Command
 
         $category = fn (string $name, string $scope) => Category::firstOrCreate(['scope' => $scope, 'name' => $name], ['color' => '#64748b']);
         $done = ['exchange' => 0, 'expense' => 0, 'transfer' => 0, 'income' => 0, 'founder' => 0];
+        $skipped = 0;
         foreach ($data['ops'] ?? [] as $op) {
+            if (isset($op['trade']) && isset($this->skip[$op['trade']])) {
+                $skipped++;
+
+                continue;
+            }
             $deal = isset($op['trade']) ? $this->deal[$op['trade']] : null;
             match ($op['type']) {
                 'exchange' => app(CurrencyExchangeService::class)->execute(['exchange_date' => $op['date'], 'direction' => $op['direction'], 'currency' => $op['currency'],
@@ -237,7 +257,45 @@ class TradeBookCommand extends Command
             };
             $done[$op['type']]++;
         }
+        $skipped && $this->warn("Keçilmiş sifarişlərin {$skipped} əməliyyatı yazılmadı.");
         $this->line(count($this->deal)." Sifariş, {$done['exchange']} konvertasiya, {$done['expense']} xərc, {$done['transfer']} köçürmə, {$done['income']} daxilolma, {$done['founder']} təsisçi əməliyyatı.");
+    }
+
+    /** By name; else the same name written another way: legal form, case and punctuation aside (exactly, else one the start of the other). */
+    private function counterparty(array $p): Counterparty
+    {
+        $found = Counterparty::where('name', $p['name'])->first();
+        if (! $found) {
+            $want = self::bare($p['name']);
+            $all = Counterparty::all()->map(fn ($c) => [$c, self::bare($c->name)])->filter(fn ($x) => $x[1] !== '');
+            $found = $all->first(fn ($x) => $x[1] === $want)[0]
+                ?? $all->first(fn ($x) => min(strlen($x[1]), strlen($want)) >= 5 && (str_starts_with($x[1], $want) || str_starts_with($want, $x[1])))[0]
+                ?? null;
+            $found && $this->line("Tərəf «{$p['name']}» = mövcud «{$found->name}»");
+        }
+
+        return $found ?? Counterparty::create(['name' => $p['name'], 'type' => $p['type'], 'entity_type' => 'legal', 'country' => $p['country'] ?? 'Azərbaycan']);
+    }
+
+    private static function bare(string $name): string
+    {
+        $s = ' '.mb_strtolower($name).' ';
+        $s = preg_replace('/(?<=[\s,.(])(llc|ltd|ooo|too|mmc|gmbh|b\.?\s?v|co|inc|uab|limited|company|sp\.?\s?z\.?\s?o\.?\s?o)\.?(?=[\s,.)])/u', ' ', $s);
+
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', $s);
+    }
+
+    /** A Trade of that time (from 120 days before) that already has one of the trade's invoice numbers. */
+    private function existingDeal(array $t): ?Deal
+    {
+        $numbers = array_values(array_filter(array_map('trim', $t['match'] ?? [])));
+        if (! $numbers) {
+            return null;
+        }
+        $ids = Invoice::where(fn ($q) => $q->whereIn('number', $numbers)->orWhereIn('sale_number', $numbers))->pluck('deal_id')
+            ->merge(SalesDocument::whereIn('number', $numbers)->pluck('deal_id'))->filter()->unique();
+
+        return $ids->isEmpty() ? null : Deal::whereIn('id', $ids)->where('deal_date', '>=', \Carbon\Carbon::parse($t['date'])->subDays(120)->toDateString())->orderBy('id')->first();
     }
 
     /** Each account's balance after booking against its statement's closing balance. */

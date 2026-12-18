@@ -1,6 +1,7 @@
 {{-- The deal's two contracts: purchase (with the seller) and sale (with the buyer). --}}
     <div class="grid xl:grid-cols-2 gap-6 mb-6">
-        @foreach([[__('Alış müqaviləsi'), __('satıcı ilə'), $deal->purchaseContract, 'bg-saffron'], [__('Satış müqaviləsi'), __('alıcı ilə'), $deal->saleContract, 'bg-brand']] as [$title, $with, $c, $bar])
+        @foreach([[__('Alış müqaviləsi'), __('satıcı ilə'), $deal->purchaseContract, 'bg-saffron', 'purchase'], [__('Satış müqaviləsi'), __('alıcı ilə'), $deal->saleContract, 'bg-brand', 'sale']] as [$title, $with, $c, $bar, $kind])
+            @php $own = $deal->attachments->where('side', $kind); @endphp
             <section class="card relative overflow-hidden">
                 <div class="absolute inset-x-0 top-0 h-1 {{ $bar }}"></div>
                 <header class="flex items-center justify-between px-5 pt-5">
@@ -31,8 +32,21 @@
                             <a href="{{ route('contracts.pdf', $c) }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink hover:underline"><x-icon name="printer" class="size-3.5"/> {{ __('Müqavilə kartı (PDF)') }}</a>
                         </div>
                     </div>
-                @else
+                @elseif($own->isEmpty())
                     <div class="px-5 py-6 text-sm text-muted">{{ __('Müqavilə yoxdur.') }} @can('projects.update')<a href="{{ route('deals.edit', $deal) }}" class="text-brand-ink hover:underline">{{ __('Müqavilə faylı əlavə et') }}</a>@endcan</div>
+                @endif
+                @if($own->isNotEmpty())
+                    <div class="px-5 py-4 space-y-1.5">
+                        <div class="text-xs font-medium text-muted">{{ __('Müqavilə sənədləri') }}</div>
+                        @foreach($own as $f)
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
+                                @can('projects.update')
+                                    <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
+                                @endcan
+                            </div>
+                        @endforeach
+                    </div>
                 @endif
             </section>
         @endforeach

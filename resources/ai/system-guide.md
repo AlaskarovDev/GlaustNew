@@ -231,7 +231,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - «Alış hansı valyuta ilə olacaq»: the seller's invoice and the seller payments are in this currency.
   - «Satış hansı valyuta ilə olacaq»: the buyer's proforma, Commercial Invoice and payment are in this currency. Default RUB.
 - **Sides block:**
-  - «Satıcı tərəf»: pick the seller from CRM («CRM-dən seçin»). Its contract is not picked from a list: «Müqavilə faylı əlavə et» takes the file (PDF, Word, photo); AI reads it and makes the contract, or links the one with the same number. A file chosen by mistake is removed with the bin button beside it.
+  - «Satıcı tərəf»: pick the seller from CRM («CRM-dən seçin»). Its contract is not picked from a list: «Müqavilə faylı əlavə et» takes the file (PDF, Word, photo); the file is kept with the Trade (contracts tab, its side) or, when a contract is linked, on that contract. AI does not read it: to make a contract from a file use the import in the contracts module. A file chosen by mistake is removed with the bin button beside it.
   - «Alıcı tərəf»: the same for the buyer.
   - A contract already linked (from the project or the last Trade) is shown; ✕ («Müqaviləni ayır») unlinks it. On «Redaktə» a wrong file is removed with «Faylı sil», then «Yadda saxla»; also with the bin button in the Trade's contracts tab.
 - **Right column:**

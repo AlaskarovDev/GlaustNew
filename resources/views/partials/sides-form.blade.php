@@ -49,6 +49,18 @@
                                         @endif
                                     </div>
                                 @endif
+                                @if($files && $holder->exists)
+                                    @foreach($holder->attachments->where('side', $side['kind']) as $f)
+                                        <div class="mt-2 flex items-center gap-2 text-sm">
+                                            <x-icon name="file-pdf" class="size-4 text-danger shrink-0"/>
+                                            <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 truncate hover:text-brand-ink" :class="drop.includes({{ $f->id }}) && 'line-through text-faint'">{{ $f->original_name }}</a>
+                                            <input type="hidden" name="remove_files[]" value="{{ $f->id }}" disabled :disabled="!drop.includes({{ $f->id }})">
+                                            <button type="button" class="btn btn-ghost btn-sm" :class="drop.includes({{ $f->id }}) || 'text-danger'"
+                                                    @click="drop = drop.includes({{ $f->id }}) ? drop.filter(i => i !== {{ $f->id }}) : [...drop, {{ $f->id }}]"
+                                                    x-text="drop.includes({{ $f->id }}) ? @js(__('Geri qaytar')) : @js(__('Faylı sil'))">{{ __('Faylı sil') }}</button>
+                                        </div>
+                                    @endforeach
+                                @endif
                                 @if($files)
                                     <div class="mt-2 flex items-center gap-2">
                                         <label class="flex-1 min-w-0 flex items-center gap-2 h-11 px-3 rounded-[10px] border border-dashed border-line-strong cursor-pointer hover:border-brand">
@@ -59,7 +71,7 @@
                                         <button type="button" x-show="name" x-cloak @click="$refs.file.value = ''; name = ''" class="btn btn-secondary btn-icon text-danger" title="{{ __('Faylı sil') }}" aria-label="{{ __('Faylı sil') }}"><x-icon name="trash" class="size-4"/></button>
                                     </div>
                                     @error($side['kind'].'_contract_file')<p class="field-error">{{ $message }}</p>@enderror
-                                    <p class="field-hint" x-text="linked ? @js(__('İstəyə bağlı. Fayl bu müqaviləyə əlavə olunur.')) : @js(__('İstəyə bağlı. AI faylı oxuyub müqaviləni özü yaradır; bu nömrə ilə müqavilə varsa, ona bağlayır.'))"></p>
+                                    <p class="field-hint" x-text="linked ? @js(__('İstəyə bağlı. Fayl bu müqaviləyə əlavə olunur.')) : @js(__('İstəyə bağlı. Fayl sifarişə əlavə olunur.'))"></p>
                                 @else
                                     <p x-show="!linked" @if($linked) x-cloak @endif class="field-hint">{{ __('Müqavilə faylı sifarişdə əlavə olunur.') }}</p>
                                 @endif

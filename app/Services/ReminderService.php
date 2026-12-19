@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\Company;
 use App\Models\Contract;
 use App\Models\ContractPayment;
+use App\Models\Deal;
 use App\Models\Reminder;
 use App\Models\Shipment;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Invoices\PaymentPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 
 /**
  * Turns business dates into reminders. Each reminder has a dedupe key, unique per
@@ -82,6 +85,8 @@ class ReminderService
             }
         }
 
+        $created += $this->sellerPayments($company, $payDays, $today);
+
         // Task due dates for the assignee.
         $taskDays = array_map('intval', (array) $company->setting('task_reminder_days'));
         if ($taskDays) {
@@ -119,6 +124,51 @@ class ReminderService
                 ]);
             }
         }
+
+        return $created;
+    }
+
+    /**
+     * The dated parts of the seller invoices' payment terms (same days as the contract payments). A part that has been paid,
+     * moved to another date or removed takes its unread reminders with it.
+     */
+    private function sellerPayments(Company $company, array $days, CarbonImmutable $today): int
+    {
+        $deals = Deal::with(['supplier', 'supplierPayments', 'invoices.instalments', 'invoices.adjustments'])
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->whereHas('invoices.instalments', fn ($q) => $q->whereNotNull('due_date'))->get();
+        $created = 0;
+        $open = [];
+        foreach ($deals as $deal) {
+            foreach (PaymentPlan::forDeal($deal) as $parts) {
+                foreach ($parts as ['row' => $r, 'left' => $owed]) {
+                    if (! $r->due_date || $owed <= 0) {
+                        continue;
+                    }
+                    $key = "invoice-pay:{$r->invoice_id}:{$r->sort}:{$r->due_date->format('Ymd')}:";
+                    $open[] = $key;
+                    $left = (int) $today->diffInDays($r->due_date, false);
+                    if (! $days || $left > max($days) || $left < -30) {
+                        continue;
+                    }
+                    $invoice = $deal->invoices->firstWhere('id', $r->invoice_id);
+                    $bucket = $left < 0 ? 'overdue' : (string) collect($days)->sort()->first(fn ($d) => $left <= $d, max($days));
+                    foreach ($this->recipients($deal->responsible_id, $company) as $userId) {
+                        $created += $this->put($userId, $key."{$bucket}:{$userId}", [
+                            'source' => 'invoice_payment',
+                            'title' => mb_substr('Satıcıya ödəniş: '.money($owed, $invoice->currency).' · '.$invoice->number, 0, 190),
+                            'body' => $deal->supplier?->name.' · '.($left < 0 ? abs($left).' gün gecikir' : ($left === 0 ? 'bu gün' : "{$left} gün qalıb")).' ('.azdate($r->due_date).')'.($r->note ? ' · '.$r->note : '').' · Sifariş '.$deal->code,
+                            'url' => route('invoices.show', $r->invoice_id, false),
+                            'remind_at' => $today->setTime(9, 0),
+                            'remindable_type' => 'invoice', 'remindable_id' => $r->invoice_id,
+                        ]);
+                    }
+                }
+            }
+        }
+        Reminder::where('source', 'invoice_payment')->whereNull('read_at')->get()
+            ->reject(fn (Reminder $r) => Str::startsWith((string) $r->dedupe_key, $open))
+            ->each(fn (Reminder $r) => $r->update(['read_at' => now()]));
 
         return $created;
     }

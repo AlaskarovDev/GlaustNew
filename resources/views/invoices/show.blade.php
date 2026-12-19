@@ -101,6 +101,7 @@
         @endif
         @if($manual)@include('invoices._final')@endif
         @unless($manual)@include('invoices._terms')@endunless
+        @include('invoices._payment_plan')
         <div class="flex items-baseline justify-between gap-3 mb-3">
             <h2 class="text-sm font-semibold text-ink-2">{{ __('Hesablama addımları') }}</h2>
             <p class="text-xs text-muted">{{ $manual ? __('Yalnız yadda saxlanılır — cədvələ və yekun məbləğə təsir etmir') : __('Hər addım tətbiq olunduqca cədvəldəki uyğun sütunlar dolur') }}</p>

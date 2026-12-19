@@ -7,6 +7,9 @@ use App\Models\Counterparty;
 use App\Models\Deal;
 use App\Models\Invoice;
 use App\Models\Project;
+use App\Models\Reminder;
+use App\Support\Invoices\PartyCheck;
+use App\Support\Invoices\PaymentPlan;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -338,6 +341,9 @@ class DealInvoiceTest extends TestCase
         $c->save();
         $date = now()->subDays(20)->toDateString();
         $answer = ['number' => 'PVF26077082', 'invoice_date' => $date, 'currency' => 'EUR', 'seller' => 'Arconvert S.A.U. (Fedrigoni)', 'notes' => '',
+            'seller_vat' => '', 'buyer' => 'Başqa Alıcı LLC', 'buyer_vat' => '', 'payment_terms' => '30% istehsaldan əvvəl, 70% yükləmədən əvvəl',
+            'payments' => [['percent' => '30', 'amount' => '', 'note' => 'istehsaldan əvvəl', 'due_date' => today()->addDays(2)->toDateString()],
+                ['percent' => '70', 'amount' => '', 'note' => 'yükləmədən əvvəl', 'due_date' => '']],
             'lines' => [['proforma' => '', 'line_no' => '', 'product_code' => 'C370229520 / WNE0463', 'description' => 'WATERPROOF WHITE FSC SH6020 PLUS / WG80 — 48 reels, width 1000 mm, length 2000 m',
                 'hs_code' => '4811.41.90', 'quantity' => '96000', 'uom' => 'M2', 'unit_price' => '1.487', 'total' => '142752.00']]];
         Http::swap(new \Illuminate\Http\Client\Factory);
@@ -358,8 +364,13 @@ class DealInvoiceTest extends TestCase
         // the document's number is on every line without its own; a line's own number stays
         $two = \App\Support\Invoices\InvoicePdfReader::analysis(['lines' => [$answer['lines'][0], ['proforma' => 'PVF-OTHER'] + $answer['lines'][0]]] + $answer);
         $this->assertSame(['PVF26077082', 'PVF-OTHER'], array_column(\App\Support\Invoices\AnyInvoiceSheet::rows($two['raw'], $two['map']), 'proforma'));
-        $this->post($url, ['invoice_date' => $date])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        // the seller and the billed company are not this Trade's: a warning, and nothing is saved until it is confirmed
+        $this->get($url)->assertSee('data-testid="party-warning"', false)->assertSee('Başqa Alıcı LLC')->assertSee('istehsaldan əvvəl');
+        $this->post($url, ['invoice_date' => $date])->assertSessionHas('error');
+        $this->assertSame(0, $this->inTenant($admin, fn () => Invoice::count()));
+        $this->post($url, ['invoice_date' => $date, 'party_ok' => 1])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'attachments')->firstOrFail());
+        $this->paymentTerms($admin, $deal, $inv);
         $this->assertSame(['PVF26077082', 142752.0, 'EUR', $date], [$inv->number, (float) $inv->total, $inv->currency, $inv->invoice_date->toDateString()]);
         $item = $inv->items->first();
         $this->assertSame([96000.0, 1.487, 'M2', '48114190', 'C370229520 / WNE0463'], [(float) $item->quantity, (float) $item->unit_price, $item->uom, $item->hs_code, $item->product_code]);
@@ -374,5 +385,48 @@ class DealInvoiceTest extends TestCase
         $this->get($url)->assertOk()->assertSee(__('Faktura oxunmadı'))->assertSee(__('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'));
         $this->post($url, [])->assertRedirect($url);
         $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
+    }
+
+    /** The terms read with the invoice: parts, a reminder for the dated one, closed when it is paid; edited on the invoice. */
+    private function paymentTerms($admin, Deal $deal, Invoice $inv): void
+    {
+        $plan = fn () => $this->inTenant($admin, fn () => array_map(fn ($p) => [$p['amount'], $p['left']], PaymentPlan::forDeal(Deal::findOrFail($deal->id))[$inv->id]));
+        $remind = fn () => $this->inTenant($admin, fn () => app(\App\Services\ReminderService::class)->generate($admin->company));
+        $unread = fn () => $this->inTenant($admin, fn () => Reminder::where('source', 'invoice_payment')->whereNull('read_at')->count());
+        $this->assertSame('30% istehsaldan əvvəl, 70% yükləmədən əvvəl', $inv->payment_terms);
+        $this->assertSame([[42825.6, 42825.6], [99926.4, 99926.4]], $plan());
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('data-testid="payment-plan"', false)->assertSee('yükləmədən əvvəl');
+        $remind();
+        $remind();
+        $this->assertSame(1, $unread(), 'one reminder, for the part with a date');
+
+        $this->inTenant($admin, function () use ($deal) {
+            $account = \App\Models\BankAccount::create(['name' => 'EUR', 'bank_name' => 'Bank', 'currency' => 'EUR', 'opening_balance' => 0]);
+            \App\Models\SupplierPayment::create(['deal_id' => $deal->id, 'counterparty_id' => $deal->supplier_id, 'payment_date' => today(), 'currency' => 'EUR',
+                'amount' => 50000, 'bank_account_id' => $account->id, 'account_currency' => 'EUR', 'cbar_rate' => 1.9, 'cbar_account_rate' => 1.9, 'cbar_cross' => 1, 'bank_rate' => 1,
+                'account_amount_cbar' => 50000, 'account_amount' => 50000, 'difference' => 0, 'difference_azn' => 0, 'fee_amount' => 0, 'fee_account_amount' => 0]);
+        });
+        $this->assertSame([[42825.6, 0.0], [99926.4, 92752.0]], $plan(), 'a payment covers the parts in order');
+        $remind();
+        $this->assertSame(0, $unread(), 'the paid part no longer reminds');
+
+        $put = fn (array $rows) => $this->from(route('invoices.show', $inv))->put(route('invoices.payment-plan', $inv), ['plan_present' => 1, 'payment_terms' => 'Yeni', 'plan' => $rows]);
+        $put([['percent' => '80', 'amount' => '', 'note' => '', 'due_date' => ''], ['percent' => '30', 'amount' => '', 'note' => '', 'due_date' => '']])->assertSessionHasErrors('plan');
+        $put([['percent' => '', 'amount' => '42 752,00', 'note' => 'avans', 'due_date' => ''], ['percent' => '', 'amount' => '100000', 'note' => '', 'due_date' => today()->toDateString()]])->assertSessionHasNoErrors();
+        $this->assertSame([[42752.0, 0.0], [100000.0, 92752.0]], $plan());
+        $remind();
+        $this->assertSame(1, $unread());
+    }
+
+    /** Legal forms, spaces, case, alphabet and brands do not make two companies different; another company does. */
+    public function test_document_parties_are_compared_loosely(): void
+    {
+        foreach ([['Blumer Maschi nenbau AG', 'BLUMER MASCHINENBAU'], ['Arconvert S.A.U. (Fedrigoni)', 'Fedrigoni Self-Adhesives'], ['ООО «Вектор»', 'VEKTOR LLC'], ['', 'Satıcı GmbH'], ['Nümunə MMC', 'NUMUNE LLC']] as [$a, $b]) {
+            $this->assertTrue(PartyCheck::same($a, $b), "{$a} = {$b}");
+        }
+        foreach ([['Arconvert S.A.U.', 'Blumer Maschinenbau AG'], ['Delta Trading LLC', 'Omega Trading LLC'], ['Alfa Line LLC', 'ARTLABEL']] as [$a, $b]) {
+            $this->assertFalse(PartyCheck::same($a, $b), "{$a} ≠ {$b}");
+        }
+        $this->assertTrue(PartyCheck::same('Alfa', 'Omega', 'AZ 1234567', '1234567'), 'the same tax number is the same company');
     }
 }

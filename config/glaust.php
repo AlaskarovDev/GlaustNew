@@ -177,6 +177,7 @@ return [
         'shipment_delay' => 'Gecikən yük',
         'approval' => 'Təsdiq',
         'logistics_payment' => 'Logistika ödənişi',
+        'invoice_payment' => 'Satıcıya ödəniş',
         'workflow_handoff' => 'Layihə idarəetməsi: sizə ötürüldü',
         'workflow_comment' => 'Layihə idarəetməsi: şərh',
         'workflow_due' => 'Layihə idarəetməsi: son müddət',

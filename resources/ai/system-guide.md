@@ -288,6 +288,8 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
      - Fields: «Proforma №», «№», «Product Code», «Description»*, «HS Code», «Quantity»*, «UOM», «Unit Price»*, «Total»*. If either Total or Unit Price exists, the other is calculated from Quantity.
      - «Proforma nömrəsi (sətirdə yoxdursa)»: type the number if the file has none. It is written on every line that has no number of its own. Changing «Quantity» or «Unit Price» on a line recalculates its «Total» (which can still be typed).
      - «Faktura tarixi» and «Valyuta». The currency shows «Fayldan götürüldü», or «Faylda valyuta tapılmadı — yoxlayın».
+     - **Wrong document warning:** for a PDF or photo read by AI, «Diqqət: sənəd bu sifarişə aid olmaya bilər» appears when the document's seller is not the Trade's seller, or it is billed to a company other than the selected one (if that is another of the user's companies, it is named). The invoice is created only after ticking «Yoxladım, sənəd bu sifariş üçün düzgündür». Excel files are not checked: their parties are not read.
+     - **«Satıcıya ödəniş şərtləri»:** the terms AI read from the PDF (e.g. 30% before production, 70% before shipping), one row per part: percent or amount, when it is due, and «Ödəniş tarixi». Optional; for Excel files it is typed by hand.
      - **«Məhsul sətirləri»:** an editable table. Red cells are empty or invalid and must be filled. Total and heading rows are removed automatically. Use «Sətir əlavə et» and «Sətri sil». Changing a column mapping above re-reads the rows from the file and loses manual edits.
   5. Click «Uyğundur — təsdiq et və yarat», or «Ləğv et».
 - **Rules:**
@@ -310,6 +312,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Header buttons:**
   - «Excel» and «PDF»: export the calculation.
   - «Anbara qəbul et»: receive the goods into the warehouse. Needs warehouse create. Once received it reads «Anbarda: №».
+- **Card «Satıcıya ödəniş şərtləri»:** the parts of the seller's payment, each with its amount, date and state («Gözləyir», «Qalıq», «Gecikir», «Ödənilib»). «Dəyiş» (needs projects update) edits the text, parts and dates. Payments to the seller on the Trade cover the parts in order. A part with a date reminds the Trade's responsible person (else the admins) on the days set in «Ödəniş xatırlatmaları»; by default 3 days before and on the day. A part without a date does not remind.
 - **Top cards:**
   - «Satıcının fakturası».
   - «Alıcıya fakturamız»: the proforma total, with a link. If it was made with an old calculation it warns «Köhnə hesablama ilə … Sənəddə yeniləyin.»

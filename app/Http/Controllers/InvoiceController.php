@@ -13,6 +13,8 @@ use App\Rules\SpreadsheetFile;
 use App\Jobs\ReadInvoicePdf;
 use App\Support\Invoices\AnyInvoiceSheet;
 use App\Support\Invoices\InvoicePdfReader;
+use App\Support\Invoices\PartyCheck;
+use App\Support\Invoices\PaymentPlan;
 use App\Support\Packing\PackingAi;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
@@ -120,6 +122,7 @@ class InvoiceController extends Controller
         return view('invoices.import-review', [
             'deal' => $deal, 'token' => $token, 'import' => $import, 'analysis' => $a,
             'rows' => AnyInvoiceSheet::rows($a['raw'], $a['map']), 'fields' => AnyInvoiceSheet::FIELDS,
+            'warnings' => PartyCheck::warnings($a, $deal, request()->user()),
         ]);
     }
 
@@ -136,8 +139,14 @@ class InvoiceController extends Controller
             'currency' => ['nullable', Rule::in(config('glaust.currencies'))],
             'number' => ['nullable', 'string', 'max:60'],
             'rows' => ['nullable', 'array', 'max:1000'],
-        ], [], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi')]);
+            'payment_terms' => ['nullable', 'string', 'max:255'],
+            'plan' => ['nullable', 'array', 'max:24'],
+        ], [], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri')]);
         $a = $import['analysis'];
+        // another seller's document, or one billed to another company: only after the person says it is right
+        if (! $request->boolean('party_ok') && PartyCheck::warnings($a, $deal, $request->user())) {
+            return back()->withInput()->with('error', __('Sənəddəki tərəflər bu sifarişə uyğun gəlmir. Yoxlayın; sənəd düzgündürsə, bunu təsdiqləyin.'));
+        }
         $rows = $request->has('rows') ? (array) $request->input('rows') : AnyInvoiceSheet::rows($a['raw'], $a['map']);
         $parsed = AnyInvoiceSheet::finalize($rows, $data['number'] ?? $a['number'] ?? null);
         if ($parsed['errors']) {
@@ -159,8 +168,17 @@ class InvoiceController extends Controller
             return back()->withInput()->with('error', $e->getMessage().__(' Faktura yadda saxlanmadı.'));
         }
 
+        // the payment terms as reviewed («as found» when the form did not carry them)
+        $asFound = ! $request->has('plan_present');
+        $terms = trim((string) ($asFound ? ($a['payment_terms'] ?? '') : ($data['payment_terms'] ?? '')));
+        $fileTotal = round(array_sum(array_map(fn ($items) => round(array_sum(array_column($items, 'total')), 2), $parsed['invoices'])), 2);
+        $plan = PaymentPlan::clean($asFound ? ($a['payments'] ?? []) : ($data['plan'] ?? []), $fileTotal);
+        if (count($parsed['invoices']) > 1 && $fileTotal > 0) {   // several invoices in one file: a fixed sum is shared between them
+            $plan = array_map(fn ($p) => $p['percent'] !== null ? $p : ['percent' => round($p['amount'] / $fileTotal * 100, 4), 'amount' => null] + $p, $plan);
+        }
+
         $dir = self::importDir();
-        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token) {
+        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token, $terms, $plan) {
             $out = [];
             foreach ($parsed['invoices'] as $number => $items) {
                 $total = round(array_sum(array_column($items, 'total')), 2);
@@ -169,9 +187,10 @@ class InvoiceController extends Controller
                     'invoice_date' => $date, 'counterparty_id' => $deal->supplier_id,
                     'contract_id' => $deal->purchase_contract_id, 'currency' => $currency, 'total' => $total,
                     'cbar_rate' => $rate, 'total_azn' => round($total * $rate, 2), 'status' => 'draft',
-                    'source_file' => $import['name'], 'created_by' => $request->user()->id,
+                    'source_file' => $import['name'], 'created_by' => $request->user()->id, 'payment_terms' => $terms !== '' ? $terms : null,
                 ]);
                 $invoice->items()->createMany($items);
+                PaymentPlan::store($invoice, $plan);
                 $out[] = $invoice;
             }
             // the uploaded file stays with the first invoice
@@ -466,6 +485,24 @@ class InvoiceController extends Controller
         return back()->with('success', $parts
             ? __('Məhsullar arasında bölüşdürüldü: ').implode(', ', $parts).__('. Fakturanın cəmi: ').money($invoice->total, $invoice->currency).'.'
             : __('Navlun və endirim silindi — satıcının ilkin rəqəmləri bərpa olundu.'));
+    }
+
+    /** The seller's payment terms: the text and the parts with their dates. */
+    public function paymentPlan(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        if ($invoice->type !== 'supplier' || $invoice->status === 'cancelled') {
+            return back()->with('error', __('Bu fakturada ödəniş şərtləri dəyişdirilmir.'));
+        }
+        $data = $request->validate(['payment_terms' => ['nullable', 'string', 'max:255'], 'plan' => ['nullable', 'array', 'max:24']],
+            [], ['payment_terms' => __('Ödəniş şərtləri')]);
+        $plan = PaymentPlan::clean($data['plan'] ?? [], $invoice->adjustedTotal());
+        DB::transaction(function () use ($invoice, $data, $plan) {
+            $invoice->update(['payment_terms' => $data['payment_terms'] ?? null]);
+            PaymentPlan::store($invoice, $plan);
+        });
+
+        return back()->with('success', __('Ödəniş şərtləri yadda saxlandı.'));
     }
 
     public function clearLogistics(Invoice $invoice, \App\Support\Invoices\LogisticsAllocator $allocator): RedirectResponse

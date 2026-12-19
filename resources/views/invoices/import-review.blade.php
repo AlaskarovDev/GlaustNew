@@ -20,6 +20,8 @@
             number: @js((string) old('number', $analysis['number'])),
             edited: false,
             busy: false,
+            partyOk: {{ $warnings && ! old('party_ok') ? 'false' : 'true' }},
+            currency: @js(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR')),
             init() { this.fillNumber(''); },
             {{-- the number above goes to the lines that have none of their own (or still carry the previous one) --}}
             fillNumber(before) { for (const r of this.rows) { const p = String(r.proforma ?? '').trim(); if (p === '' || p === before) r.proforma = this.number.trim(); } },
@@ -57,6 +59,23 @@
             fmt: (v) => glaustFmt.fmt(v, 2),
          }" @submit="busy = true">
         @csrf
+
+        {{-- The document's parties are not this Trade's --}}
+        @if($warnings)
+            <section class="card border-danger/50 bg-danger-soft/40 p-5" role="alert" data-testid="party-warning">
+                <h2 class="font-semibold text-danger flex items-center gap-2"><x-icon name="alert" class="size-5"/> {{ __('Diqqət: sənəd bu sifarişə aid olmaya bilər') }}</h2>
+                <ul class="mt-3 space-y-2 text-sm">
+                    @foreach($warnings as $w)
+                        <li>{{ $w['side'] === 'seller' ? __('Sənəddə satıcı') : __('Sənəd kimə yazılıb') }}: <b>{{ $w['found'] }}</b>.
+                            {{ $w['side'] === 'seller' ? __('Sifarişdə satıcı') : __('Seçilmiş şirkət') }}: <b>{{ $w['expected'] }}</b>.
+                            @if($w['other'])<span class="block text-danger">{{ __('Bu sənəd sizin başqa şirkətiniz üçündür: :c.', ['c' => $w['other']]) }}</span>@endif</li>
+                    @endforeach
+                </ul>
+                <label class="mt-4 flex items-start gap-2 text-sm font-medium cursor-pointer">
+                    <input type="checkbox" name="party_ok" value="1" x-model="partyOk" class="mt-0.5 size-4"> {{ __('Yoxladım, sənəd bu sifariş üçün düzgündür') }}
+                </label>
+            </section>
+        @endif
 
         {{-- What was taken from where --}}
         <section class="card overflow-hidden">
@@ -113,10 +132,17 @@
                     <input type="date" name="invoice_date" value="{{ old('invoice_date', $analysis['invoice_date'] ?? $import['invoice_date']) }}" max="{{ today()->toDateString() }}" class="input" required>
                 </x-field>
                 <x-field :label="__('Valyuta')" name="currency">
-                    <select name="currency" class="input">@foreach($currencies as $c)<option value="{{ $c }}" @selected(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR') === $c)>{{ $c }}</option>@endforeach</select>
+                    <select name="currency" class="input" @change="currency = $event.target.value">@foreach($currencies as $c)<option value="{{ $c }}" @selected(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR') === $c)>{{ $c }}</option>@endforeach</select>
                     <p class="text-[11px] mt-1 {{ $analysis['currency'] ? 'text-muted' : 'text-saffron' }}">{{ $analysis['currency'] ? __('Fayldan götürüldü') : __('Faylda valyuta tapılmadı — yoxlayın') }}</p>
                 </x-field>
             </div>
+        </section>
+
+        {{-- The seller's payment terms --}}
+        <section class="card p-5">
+            <h2 class="text-base font-semibold">{{ __('Satıcıya ödəniş şərtləri') }}</h2>
+            <p class="text-xs text-muted mb-4">{{ empty($analysis['ai']) ? __('İstəyə bağlı: hissələri yazsanız, ödəniş vaxtı yaxınlaşanda xatırlatma gəlir.') : (empty($analysis['payments']) ? __('Sənəddə ödəniş şərti tapılmadı. İstəsəniz, əl ilə yazın.') : __('Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.')) }}</p>
+            @include('invoices._plan_rows', ['plan' => old('plan_present') ? (array) old('plan', []) : ($analysis['payments'] ?? []), 'terms' => old('payment_terms', $analysis['payment_terms'] ?? ''), 'total' => 'sum()', 'currency' => 'currency'])
         </section>
 
         {{-- The lines --}}
@@ -176,7 +202,7 @@
             <div class="card !shadow-[var(--shadow-pop)] flex flex-wrap items-center gap-3 px-4 py-3">
                 <a href="{{ route('deals.show', $deal) }}" class="btn btn-ghost">{{ __('Ləğv et') }}</a>
                 <span class="text-sm text-muted hidden sm:inline"><span x-text="rows.length"></span> {{ __('sətir') }} · <span class="font-mono text-ink" x-text="fmt(sum())"></span></span>
-                <button class="btn btn-primary" :disabled="busy || rows.length === 0"><x-icon name="check" class="size-4"/> {{ __('Uyğundur — təsdiq et və yarat') }}</button>
+                <button class="btn btn-primary" :disabled="busy || rows.length === 0 || ! partyOk"><x-icon name="check" class="size-4"/> {{ __('Uyğundur — təsdiq et və yarat') }}</button>
             </div>
         </div>
     </form>

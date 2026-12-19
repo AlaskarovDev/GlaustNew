@@ -58,6 +58,24 @@ class AjaxController extends Controller
         }
     }
 
+    /** The payment terms being edited, in another language; the form is saved by the user. */
+    public function translateTerms(Request $request, \App\Support\Invoices\TermsTranslator $translator): JsonResponse
+    {
+        abort_unless($request->user()->can('projects.create') || $request->user()->can('projects.update'), 403);
+        $lang = $request->input('lang');
+        $texts = $request->input('texts');
+        if (! is_string($lang) || ! isset($translator::LANGUAGES[$lang]) || ! is_array($texts) || count($texts) > 25) {
+            return response()->json(['ok' => false, 'message' => __('Tərcümə alınmadı — bir az sonra yenidən cəhd edin.')]);
+        }
+        try {
+            $texts = array_map(fn ($t) => is_scalar($t) ? mb_substr(trim((string) $t), 0, 255) : '', array_values($texts));
+
+            return response()->json(['ok' => true, 'texts' => $translator->translate($texts, $lang)]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()]);
+        }
+    }
+
     /** A Trade's currency needs for the exchange form: due, bought for it and not spent, still to buy. */
     public function dealFx(\App\Models\Deal $deal): JsonResponse
     {

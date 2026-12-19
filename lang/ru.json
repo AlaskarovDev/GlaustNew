@@ -3746,5 +3746,22 @@
     "Yoxladım, sənəd bu sifariş üçün düzgündür": "Я проверил(а), документ верный для этого заказа",
     "İstəyə bağlı: hissələri yazsanız, ödəniş vaxtı yaxınlaşanda xatırlatma gəlir.": "Необязательно: если указать части, перед сроком оплаты придёт напоминание.",
     "Sənəddə ödəniş şərti tapılmadı. İstəsəniz, əl ilə yazın.": "В документе нет условий оплаты. При желании введите вручную.",
-    "Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.": "Прочитано из документа — проверьте. Для части с датой придёт напоминание."
+    "Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.": "Прочитано из документа — проверьте. Для части с датой придёт напоминание.",
+    "Tərcümə alınmadı — bir az sonra yenidən cəhd edin.": "Не удалось перевести — попробуйте чуть позже.",
+    "Final məbləğ sətirlərin cəminə bərabər deyil": "Итоговая сумма не равна сумме строк",
+    "Sətirlərin cəmi:": "Сумма строк:",
+    "Sənəddə final məbləğ:": "Итог в документе:",
+    "Azalma (endirim):": "Уменьшение (скидка):",
+    "Artım:": "Увеличение:",
+    "Sənəddə yazılıb:": "В документе указано:",
+    "Sənəddə səbəbi yazılmayıb — sətirləri də yoxlayın.": "Причина в документе не указана — проверьте и строки.",
+    "Fərqi sətirlərə proporsional bölək?": "Распределить разницу по строкам пропорционально?",
+    "Bəli, hesabla": "Да, рассчитать",
+    "Xeyr, belə qalsın": "Нет, оставить так",
+    "«Bəli» seçsəniz, hər sətrin Unit Price və Total-ı elə dəyişir ki, cəm final məbləğə bərabər olsun.": "Если «Да», Unit Price и Total каждой строки изменятся так, чтобы сумма совпала с итогом.",
+    "Faktura sətirlərin cəmi ilə yaranacaq.": "Инвойс будет создан на сумму строк.",
+    "Fərq sətirlərə bölündü: cəm final məbləğə bərabərdir.": "Разница распределена по строкам: сумма равна итогу.",
+    "Final məbləğin fərqi üçün yuxarıda seçim edin": "Выберите выше, что делать с разницей итога",
+    "Şərtlərin dili": "Язык условий",
+    "AI tərcümə edir…": "AI переводит…"
 }

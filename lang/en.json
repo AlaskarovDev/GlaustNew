@@ -3746,5 +3746,22 @@
     "Yoxladım, sənəd bu sifariş üçün düzgündür": "I checked: the document is right for this order",
     "İstəyə bağlı: hissələri yazsanız, ödəniş vaxtı yaxınlaşanda xatırlatma gəlir.": "Optional: add the parts and a reminder comes when a payment is near.",
     "Sənəddə ödəniş şərti tapılmadı. İstəsəniz, əl ilə yazın.": "No payment terms were found in the document. You can type them.",
-    "Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.": "Read from the document — check it. A part with a date gets a reminder."
+    "Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.": "Read from the document — check it. A part with a date gets a reminder.",
+    "Tərcümə alınmadı — bir az sonra yenidən cəhd edin.": "The translation failed — try again in a moment.",
+    "Final məbləğ sətirlərin cəminə bərabər deyil": "The final amount is not the sum of the lines",
+    "Sətirlərin cəmi:": "Sum of the lines:",
+    "Sənəddə final məbləğ:": "Final amount in the document:",
+    "Azalma (endirim):": "Decrease (discount):",
+    "Artım:": "Increase:",
+    "Sənəddə yazılıb:": "The document says:",
+    "Sənəddə səbəbi yazılmayıb — sətirləri də yoxlayın.": "The document gives no reason — check the lines too.",
+    "Fərqi sətirlərə proporsional bölək?": "Spread the difference over the lines in proportion?",
+    "Bəli, hesabla": "Yes, calculate",
+    "Xeyr, belə qalsın": "No, leave it",
+    "«Bəli» seçsəniz, hər sətrin Unit Price və Total-ı elə dəyişir ki, cəm final məbləğə bərabər olsun.": "With «Yes», every line's Unit Price and Total change so that the sum equals the final amount.",
+    "Faktura sətirlərin cəmi ilə yaranacaq.": "The invoice will be created with the sum of the lines.",
+    "Fərq sətirlərə bölündü: cəm final məbləğə bərabərdir.": "The difference was spread over the lines: the sum equals the final amount.",
+    "Final məbləğin fərqi üçün yuxarıda seçim edin": "Choose above what to do with the difference",
+    "Şərtlərin dili": "Language of the terms",
+    "AI tərcümə edir…": "AI is translating…"
 }

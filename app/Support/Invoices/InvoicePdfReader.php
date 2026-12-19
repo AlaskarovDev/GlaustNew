@@ -31,6 +31,10 @@ Numbers: write every number as plain digits with a dot as the decimal separator 
 
 Also: number = the invoice / proforma number; invoice_date = its date as YYYY-MM-DD (two-digit years are 20xx); currency = the ISO code (EUR, USD, RUB, CNY, TRY, GBP, AZN...); seller = the issuing company (add the brand or group printed on the document in brackets) and seller_vat = its tax / VAT number; buyer = the company the document is billed to (not the delivery address or a bank) and buyer_vat = its tax / VAT number; leave any of them empty when the document does not say; notes = one short sentence about anything a person should check (unreadable values, a line you were unsure of), else empty.
 
+Final amount:
+- document_total: the document's final amount for the whole order as printed (after discounts, surcharges, freight, tax), plain digits; not a deposit or a part to pay now. Empty when the document prints no total. Copy what is printed, never your own sum.
+- adjustments: what the document puts between the sum of the product lines and that final amount, one entry each: label = what it is, in Azerbaijani (e.g. «Endirim», «Navlun», «ƏDV», «Əlavə haqq»); amount = signed plain number (a discount is negative); percent = its percent when printed, else empty. Entries of zero are left out. None: an empty list.
+
 Payment terms:
 - payment_terms: the document's payment terms in Azerbaijani, short (under 240 characters), e.g. «30% istehsaldan əvvəl, 70% yükləmədən əvvəl». Empty when the document gives none.
 - payments: one entry per payment those terms name, in order: percent (plain number, e.g. «30») or, when only a sum is given, amount; note = when it is due, in Azerbaijani, e.g. «istehsaldan əvvəl»; due_date = YYYY-MM-DD only when the document prints the date or it can be counted from the invoice date (e.g. «60 days from invoice date»), else empty. One single payment is one entry with percent «100». No terms: an empty list. Never invent a date or a share.
@@ -135,9 +139,26 @@ TXT;
             'ai' => true, 'invoice_date' => $date,
             'seller' => mb_substr(trim((string) ($d['seller'] ?? '')), 0, 190), 'notes' => mb_substr(trim((string) ($d['notes'] ?? '')), 0, 500),
             'seller_vat' => mb_substr(trim((string) ($d['seller_vat'] ?? '')), 0, 40), 'buyer' => mb_substr(trim((string) ($d['buyer'] ?? '')), 0, 190),
+            'document_total' => ($t = parse_number(preg_replace('/[^0-9.,]/', '', (string) ($d['document_total'] ?? '')))) !== null && $t > 0 ? round($t, 2) : null,
+            'adjustments' => self::adjustments($d['adjustments'] ?? []),
             'buyer_vat' => mb_substr(trim((string) ($d['buyer_vat'] ?? '')), 0, 40),
             'payment_terms' => mb_substr(trim((string) ($d['payment_terms'] ?? '')), 0, 255), 'payments' => PaymentPlan::fromAi($d['payments'] ?? []),
         ];
+    }
+
+    /** @return list<array{label: string, amount: float, percent: string}> */
+    private static function adjustments(mixed $rows): array
+    {
+        $out = [];
+        foreach (array_slice(is_array($rows) ? $rows : [], 0, 12) as $r) {
+            $amount = parse_number(preg_replace('/[^0-9.,\-]/', '', (string) ($r['amount'] ?? '')));
+            $label = mb_substr(trim((string) ($r['label'] ?? '')), 0, 80);
+            if ($label !== '' && $amount) {
+                $out[] = ['label' => $label, 'amount' => round($amount, 2), 'percent' => preg_replace('/[^0-9.,]/', '', (string) ($r['percent'] ?? ''))];
+            }
+        }
+
+        return $out;
     }
 
     public static function schema(): array
@@ -148,9 +169,11 @@ TXT;
 
         $payment = ['type' => 'object', 'additionalProperties' => false, 'required' => ['percent', 'amount', 'note', 'due_date'],
             'properties' => ['percent' => $s, 'amount' => $s, 'note' => $s, 'due_date' => $s]];
-        $texts = ['number', 'invoice_date', 'currency', 'seller', 'seller_vat', 'buyer', 'buyer_vat', 'payment_terms', 'notes'];
+        $adjustment = ['type' => 'object', 'additionalProperties' => false, 'required' => ['label', 'amount', 'percent'], 'properties' => ['label' => $s, 'amount' => $s, 'percent' => $s]];
+        $texts = ['document_total', 'number', 'invoice_date', 'currency', 'seller', 'seller_vat', 'buyer', 'buyer_vat', 'payment_terms', 'notes'];
 
-        return ['type' => 'object', 'additionalProperties' => false, 'required' => [...$texts, 'lines', 'payments'],
-            'properties' => array_fill_keys($texts, $s) + ['lines' => ['type' => 'array', 'items' => $line], 'payments' => ['type' => 'array', 'items' => $payment]]];
+        return ['type' => 'object', 'additionalProperties' => false, 'required' => [...$texts, 'lines', 'payments', 'adjustments'],
+            'properties' => array_fill_keys($texts, $s) + ['lines' => ['type' => 'array', 'items' => $line], 'payments' => ['type' => 'array', 'items' => $payment],
+                'adjustments' => ['type' => 'array', 'items' => $adjustment]]];
     }
 }

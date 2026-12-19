@@ -15,6 +15,7 @@ use App\Support\Invoices\AnyInvoiceSheet;
 use App\Support\Invoices\InvoicePdfReader;
 use App\Support\Invoices\PartyCheck;
 use App\Support\Invoices\PaymentPlan;
+use App\Support\Invoices\TermsTranslator;
 use App\Support\Packing\PackingAi;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
@@ -140,6 +141,7 @@ class InvoiceController extends Controller
             'number' => ['nullable', 'string', 'max:60'],
             'rows' => ['nullable', 'array', 'max:1000'],
             'payment_terms' => ['nullable', 'string', 'max:255'],
+            'payment_terms_lang' => ['nullable', Rule::in(array_keys(TermsTranslator::LANGUAGES))],
             'plan' => ['nullable', 'array', 'max:24'],
         ], [], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri')]);
         $a = $import['analysis'];
@@ -178,7 +180,7 @@ class InvoiceController extends Controller
         }
 
         $dir = self::importDir();
-        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token, $terms, $plan) {
+        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token, $terms, $plan, $data) {
             $out = [];
             foreach ($parsed['invoices'] as $number => $items) {
                 $total = round(array_sum(array_column($items, 'total')), 2);
@@ -188,6 +190,7 @@ class InvoiceController extends Controller
                     'contract_id' => $deal->purchase_contract_id, 'currency' => $currency, 'total' => $total,
                     'cbar_rate' => $rate, 'total_azn' => round($total * $rate, 2), 'status' => 'draft',
                     'source_file' => $import['name'], 'created_by' => $request->user()->id, 'payment_terms' => $terms !== '' ? $terms : null,
+                    'payment_terms_lang' => $data['payment_terms_lang'] ?? null,
                 ]);
                 $invoice->items()->createMany($items);
                 PaymentPlan::store($invoice, $plan);
@@ -494,11 +497,12 @@ class InvoiceController extends Controller
         if ($invoice->type !== 'supplier' || $invoice->status === 'cancelled') {
             return back()->with('error', __('Bu fakturada ödəniş şərtləri dəyişdirilmir.'));
         }
-        $data = $request->validate(['payment_terms' => ['nullable', 'string', 'max:255'], 'plan' => ['nullable', 'array', 'max:24']],
+        $data = $request->validate(['payment_terms' => ['nullable', 'string', 'max:255'],
+            'payment_terms_lang' => ['nullable', Rule::in(array_keys(TermsTranslator::LANGUAGES))], 'plan' => ['nullable', 'array', 'max:24']],
             [], ['payment_terms' => __('Ödəniş şərtləri')]);
         $plan = PaymentPlan::clean($data['plan'] ?? [], $invoice->adjustedTotal());
         DB::transaction(function () use ($invoice, $data, $plan) {
-            $invoice->update(['payment_terms' => $data['payment_terms'] ?? null]);
+            $invoice->update(['payment_terms' => $data['payment_terms'] ?? null, 'payment_terms_lang' => $data['payment_terms_lang'] ?? null]);
             PaymentPlan::store($invoice, $plan);
         });
 

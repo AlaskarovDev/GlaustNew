@@ -69,6 +69,10 @@ class Deal extends Model
                 $deal->setAttribute('created_by', auth()->id());
             }
         });
+        // The row stays (soft delete) under «CODE ~id», so its number can be given to a new order; see DealCode.
+        static::deleted(function (Deal $deal) {
+            $deal->newQueryWithoutScopes()->whereKey($deal->id)->toBase()->update(['code' => mb_substr((string) $deal->code, 0, 20).' ~'.$deal->id]);
+        });
     }
 
     public function responsible(): BelongsTo

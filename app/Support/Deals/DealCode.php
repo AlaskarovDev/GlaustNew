@@ -47,18 +47,19 @@ class DealCode
         return null;
     }
 
-    /** The next number after the highest «PREFIX/NN» of the company (deleted orders count too). */
+    /** The lowest number a deleted order gave back («PREFIX/NN ~id»), else the next after the highest «PREFIX/NN» of the company. */
     private static function next(string $prefix, ?int $ignoreId): int
     {
-        $max = 0;
+        $used = [];
+        $freed = [];
         Deal::withTrashed()->where('code', 'like', str_replace(['%', '_'], ['\%', '\_'], $prefix).'/%')
             ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->pluck('code')
-            ->each(function ($code) use ($prefix, &$max) {
-                if (preg_match('/^'.preg_quote($prefix, '/').'\/(\d+)$/u', $code, $m)) {
-                    $max = max($max, (int) $m[1]);
+            ->each(function ($code) use ($prefix, &$used, &$freed) {
+                if (preg_match('/^'.preg_quote($prefix, '/').'\/(\d+)( ~\d+)?$/u', $code, $m)) {
+                    isset($m[2]) ? $freed[] = (int) $m[1] : $used[] = (int) $m[1];
                 }
             });
 
-        return $max + 1;
+        return min([max([0, ...$used]) + 1, ...array_filter(array_diff($freed, $used))]);
     }
 }

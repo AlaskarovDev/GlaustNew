@@ -21,6 +21,29 @@
             edited: false,
             busy: false,
             partyOk: {{ $warnings && ! old('party_ok') ? 'false' : 'true' }},
+            docTotal: {{ (float) ($analysis['document_total'] ?? 0) }},
+            keepDiff: false,
+            before: null,
+            {{-- the document's final amount against the lines as they are now (edited or not) --}}
+            diff() { return this.docTotal > 0 && this.rows.length ? Math.round((this.docTotal - this.sum()) * 100) / 100 : 0; },
+            differs() { return Math.abs(this.diff()) > 0.05; },
+            diffPct() { const s = this.sum(); return s > 0 ? Math.abs(this.diff()) / s * 100 : 0; },
+            {{-- each line takes its share: Total by its part of the sum, Unit Price = Total / Quantity; the cents left over go to the largest line --}}
+            spread() {
+                const s = this.sum(); if (! (s > 0)) return;
+                const old = this.rows.map(r => ({ unit_price: r.unit_price, total: r.total }));
+                let left = Math.round(this.docTotal * 100), big = null, top = -1;
+                for (const r of this.rows) {
+                    const t = this.num(r.total) ?? this.derivedTotal(r); if (t === null) continue;
+                    const c = Math.round(t / s * this.docTotal * 100);
+                    r.total = (c / 100).toFixed(2); left -= c;
+                    if (c > top) { top = c; big = r; }
+                }
+                if (big && left !== 0) big.total = ((top + left) / 100).toFixed(2);
+                for (const r of this.rows) { const q = this.num(r.quantity), t = this.num(r.total); if (q > 0 && t !== null) r.unit_price = String(Math.round(t / q * 10000) / 10000); }
+                this.before = old; this.edited = true;
+            },
+            unspread() { this.rows.forEach((r, i) => Object.assign(r, this.before[i] ?? {})); this.before = null; },
             currency: @js(old('currency', $analysis['currency'] ?? $deal->currency ?? 'EUR')),
             init() { this.fillNumber(''); },
             {{-- the number above goes to the lines that have none of their own (or still carry the previous one) --}}
@@ -39,6 +62,7 @@
                     out.push(line);
                 }
                 this.rows = out;
+                this.before = null;
                 this.fillNumber('');
                 this.edited = false;
             },
@@ -54,8 +78,8 @@
                 return this.mismatch(r);
             },
             sum() { return Math.round(this.rows.reduce((s, r) => s + (this.num(r.total) ?? this.derivedTotal(r) ?? 0), 0) * 100) / 100; },
-            add() { this.rows.push({ row: 0, proforma: this.number.trim(), line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.edited = true; },
-            remove(i) { this.rows.splice(i, 1); this.edited = true; },
+            add() { this.rows.push({ row: 0, proforma: this.number.trim(), line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.before = null; this.edited = true; },
+            remove(i) { this.rows.splice(i, 1); this.before = null; this.edited = true; },
             fmt: (v) => glaustFmt.fmt(v, 2),
          }" @submit="busy = true">
         @csrf
@@ -116,6 +140,32 @@
                         @if(! empty($analysis['notes']))<div class="mt-1 font-medium text-saffron">{{ __('AI-ın qeydi') }}: {{ $analysis['notes'] }}</div>@endif
                     </div>
                 </div>
+                {{-- the final amount printed on the document is not the sum of its lines --}}
+                @if(! empty($analysis['document_total']))
+                    <div class="mx-5 mb-5 rounded-xl border border-saffron/50 bg-saffron-soft/50 px-4 py-3 text-sm" role="alert" x-show="differs()" x-cloak data-testid="total-differs">
+                        <div class="font-semibold flex items-center gap-2"><x-icon name="alert" class="size-4 text-saffron"/> {{ __('Final məbləğ sətirlərin cəminə bərabər deyil') }}</div>
+                        <dl class="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+                            <div><dt class="inline text-muted">{{ __('Sətirlərin cəmi:') }}</dt> <dd class="inline font-mono" x-text="fmt(sum()) + ' ' + currency"></dd></div>
+                            <div><dt class="inline text-muted">{{ __('Sənəddə final məbləğ:') }}</dt> <dd class="inline font-mono" x-text="fmt(docTotal) + ' ' + currency"></dd></div>
+                            <div><dt class="inline text-muted" x-text="diff() < 0 ? @js(__('Azalma (endirim):')) : @js(__('Artım:'))"></dt> <dd class="inline font-mono font-semibold" x-text="(diff() < 0 ? '−' : '+') + fmt(Math.abs(diff())) + ' ' + currency + ' (' + fmt(diffPct()) + '%)'"></dd></div>
+                        </dl>
+                        @if(! empty($analysis['adjustments']))
+                            <p class="mt-1 text-ink-2">{{ __('Sənəddə yazılıb:') }} {{ collect($analysis['adjustments'])->map(fn ($x) => $x['label'].($x['percent'] !== '' ? ' '.$x['percent'].'%' : '').' '.($x['amount'] < 0 ? '−' : '+').num(abs($x['amount'])))->implode('; ') }}</p>
+                        @else
+                            <p class="mt-1 text-ink-2">{{ __('Sənəddə səbəbi yazılmayıb — sətirləri də yoxlayın.') }}</p>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-center gap-2" x-show="!keepDiff">
+                            <span class="font-medium">{{ __('Fərqi sətirlərə proporsional bölək?') }}</span>
+                            <button type="button" class="btn btn-primary btn-sm" @click="spread()">{{ __('Bəli, hesabla') }}</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @click="keepDiff = true">{{ __('Xeyr, belə qalsın') }}</button>
+                        </div>
+                        <p class="mt-1 text-xs text-muted" x-show="!keepDiff">{{ __('«Bəli» seçsəniz, hər sətrin Unit Price və Total-ı elə dəyişir ki, cəm final məbləğə bərabər olsun.') }}</p>
+                        <p class="mt-3" x-show="keepDiff">{{ __('Faktura sətirlərin cəmi ilə yaranacaq.') }} <button type="button" class="text-brand-ink underline" @click="keepDiff = false">{{ __('Dəyiş') }}</button></p>
+                    </div>
+                    <div class="mx-5 mb-5 rounded-xl border border-success/40 bg-success-soft/50 px-4 py-3 text-sm" role="status" x-show="before && ! differs()" x-cloak>
+                        ✓ {{ __('Fərq sətirlərə bölündü: cəm final məbləğə bərabərdir.') }} <button type="button" class="text-brand-ink underline" @click="unspread()">{{ __('Geri qaytar') }}</button>
+                    </div>
+                @endif
             @elseif(! $analysis['header_row'])
                 <p class="mx-5 mb-5 text-sm text-muted">{{ __('Başlıq sətri tanınmadı — faylın bütün sətirləri göstərilir; yuxarıda hər sahə üçün sütunu seçin.') }}</p>
             @endif
@@ -142,7 +192,7 @@
         <section class="card p-5">
             <h2 class="text-base font-semibold">{{ __('Satıcıya ödəniş şərtləri') }}</h2>
             <p class="text-xs text-muted mb-4">{{ empty($analysis['ai']) ? __('İstəyə bağlı: hissələri yazsanız, ödəniş vaxtı yaxınlaşanda xatırlatma gəlir.') : (empty($analysis['payments']) ? __('Sənəddə ödəniş şərti tapılmadı. İstəsəniz, əl ilə yazın.') : __('Sənəddən oxundu — yoxlayın. Tarix yazılan hissə üçün xatırlatma gəlir.')) }}</p>
-            @include('invoices._plan_rows', ['plan' => old('plan_present') ? (array) old('plan', []) : ($analysis['payments'] ?? []), 'terms' => old('payment_terms', $analysis['payment_terms'] ?? ''), 'total' => 'sum()', 'currency' => 'currency'])
+            @include('invoices._plan_rows', ['plan' => old('plan_present') ? (array) old('plan', []) : ($analysis['payments'] ?? []), 'terms' => old('payment_terms', $analysis['payment_terms'] ?? ''), 'total' => 'sum()', 'currency' => 'currency', 'lang' => old('payment_terms_lang', 'az')])
         </section>
 
         {{-- The lines --}}
@@ -202,7 +252,8 @@
             <div class="card !shadow-[var(--shadow-pop)] flex flex-wrap items-center gap-3 px-4 py-3">
                 <a href="{{ route('deals.show', $deal) }}" class="btn btn-ghost">{{ __('Ləğv et') }}</a>
                 <span class="text-sm text-muted hidden sm:inline"><span x-text="rows.length"></span> {{ __('sətir') }} · <span class="font-mono text-ink" x-text="fmt(sum())"></span></span>
-                <button class="btn btn-primary" :disabled="busy || rows.length === 0 || ! partyOk"><x-icon name="check" class="size-4"/> {{ __('Uyğundur — təsdiq et və yarat') }}</button>
+                <span class="text-sm text-saffron" x-show="differs() && ! keepDiff" x-cloak>{{ __('Final məbləğin fərqi üçün yuxarıda seçim edin') }}</span>
+                <button class="btn btn-primary" :disabled="busy || rows.length === 0 || ! partyOk || (differs() && ! keepDiff)"><x-icon name="check" class="size-4"/> {{ __('Uyğundur — təsdiq et və yarat') }}</button>
             </div>
         </div>
     </form>

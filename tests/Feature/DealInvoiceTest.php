@@ -127,6 +127,16 @@ class DealInvoiceTest extends TestCase
             'counterparty_id' => $d['buyer']->id, 'sale_contract_id' => $d['sale']->id, 'purchase_contract_id' => $d['purchase']->id,
         ])->assertSessionHasNoErrors();
         $this->assertTrue($this->inTenant($admin, fn () => Deal::where('code', 'STA/02')->where('title', 'Satıcı-Test-Alıcı 02')->exists()));
+        // a deleted order gives its number back: the gap is offered first, and the number can be used again
+        $again = fn (string $code) => $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => $code, 'title' => $code, 'deal_date' => today(),
+            'currency' => 'EUR', 'status' => 'draft', 'counterparty_id' => $d['buyer']->id, 'supplier_id' => $d['seller']->id]));
+        $third = $again('STA/03');
+        $this->inTenant($admin, fn () => Deal::where('code', 'STA/02')->firstOrFail()->delete());
+        $this->get(route('deals.create', $d['project']))->assertSee('value="STA/02"', false);
+        $again('STA/02');
+        $this->get(route('deals.create', $d['project']))->assertSee('value="STA/04"', false);
+        $this->inTenant($admin, fn () => $third->delete());
+        $this->get(route('deals.create', $d['project']))->assertSee('value="STA/03"', false);
         // a code typed by hand is kept
         $this->post(route('deals.store', $d['project']), [
             'code' => 'XYZ-9', 'suggested_code' => 'STA/03', 'title' => 'Əl ilə', 'suggested_title' => 'Satıcı-Test-Alıcı 03',
@@ -344,6 +354,7 @@ class DealInvoiceTest extends TestCase
             'seller_vat' => '', 'buyer' => 'Başqa Alıcı LLC', 'buyer_vat' => '', 'payment_terms' => '30% istehsaldan əvvəl, 70% yükləmədən əvvəl',
             'payments' => [['percent' => '30', 'amount' => '', 'note' => 'istehsaldan əvvəl', 'due_date' => today()->addDays(2)->toDateString()],
                 ['percent' => '70', 'amount' => '', 'note' => 'yükləmədən əvvəl', 'due_date' => '']],
+            'document_total' => '139896.96', 'adjustments' => [['label' => 'Endirim', 'amount' => '-2855.04', 'percent' => '2']],
             'lines' => [['proforma' => '', 'line_no' => '', 'product_code' => 'C370229520 / WNE0463', 'description' => 'WATERPROOF WHITE FSC SH6020 PLUS / WG80 — 48 reels, width 1000 mm, length 2000 m',
                 'hs_code' => '4811.41.90', 'quantity' => '96000', 'uom' => 'M2', 'unit_price' => '1.487', 'total' => '142752.00']]];
         Http::swap(new \Illuminate\Http\Client\Factory);
@@ -361,6 +372,8 @@ class DealInvoiceTest extends TestCase
         // the review: our columns from the PDF, the date and number from the document
         $this->get($url)->assertOk()->assertSee(__('AI oxudu'))->assertSee('Arconvert')->assertSee('WATERPROOF WHITE FSC SH6020 PLUS', false)
             ->assertSee('value="'.$date.'"', false)->assertSee('PVF26077082')->assertSee('recalc(r)', false);
+        // the final amount printed differs from the lines: shown with its reason, and a choice to spread it
+        $this->get($url)->assertSee('data-testid="total-differs"', false)->assertSee('docTotal: 139896.96', false)->assertSee('Endirim 2% −2 855,04');
         // the document's number is on every line without its own; a line's own number stays
         $two = \App\Support\Invoices\InvoicePdfReader::analysis(['lines' => [$answer['lines'][0], ['proforma' => 'PVF-OTHER'] + $answer['lines'][0]]] + $answer);
         $this->assertSame(['PVF26077082', 'PVF-OTHER'], array_column(\App\Support\Invoices\AnyInvoiceSheet::rows($two['raw'], $two['map']), 'proforma'));
@@ -410,12 +423,29 @@ class DealInvoiceTest extends TestCase
         $remind();
         $this->assertSame(0, $unread(), 'the paid part no longer reminds');
 
-        $put = fn (array $rows) => $this->from(route('invoices.show', $inv))->put(route('invoices.payment-plan', $inv), ['plan_present' => 1, 'payment_terms' => 'Yeni', 'plan' => $rows]);
+        $put = fn (array $rows) => $this->from(route('invoices.show', $inv))->put(route('invoices.payment-plan', $inv), ['plan_present' => 1, 'payment_terms' => 'Yeni', 'payment_terms_lang' => 'it', 'plan' => $rows]);
         $put([['percent' => '80', 'amount' => '', 'note' => '', 'due_date' => ''], ['percent' => '30', 'amount' => '', 'note' => '', 'due_date' => '']])->assertSessionHasErrors('plan');
         $put([['percent' => '', 'amount' => '42 752,00', 'note' => 'avans', 'due_date' => ''], ['percent' => '', 'amount' => '100000', 'note' => '', 'due_date' => today()->toDateString()]])->assertSessionHasNoErrors();
         $this->assertSame([[42752.0, 0.0], [100000.0, 92752.0]], $plan());
+        $this->assertSame('it', $this->inTenant($admin, fn () => $inv->fresh()->payment_terms_lang));
         $remind();
         $this->assertSame(1, $unread());
+    }
+
+    /** The terms in another language, by Claude; a bad answer or an unknown language is said in the JSON, with HTTP 200. */
+    public function test_payment_terms_are_translated(): void
+    {
+        $admin = $this->makeCompany();
+        $this->actingAs($admin);
+        $send = fn (string $lang, array $texts) => $this->postJson(route('ajax.terms.translate'), ['lang' => $lang, 'texts' => $texts])->assertOk();
+        $send('fr', ['30% avans'])->assertJson(['ok' => false]);   // no key yet
+        $admin->company->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-test'));
+        $admin->company->save();
+        Http::fake(['api.anthropic.com/*' => Http::response(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode(['texts' => ['30% d’acompte', 'avant expédition']])]]])]);
+        $send('fr', ['30% avans', 'yükləmədən əvvəl'])->assertJson(['ok' => true, 'texts' => ['30% d’acompte', 'avant expédition']]);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->data()['messages'][0]['content'], 'Language: French'));
+        $send('fr', ['one text only'])->assertJson(['ok' => false]);
+        $send('xx', ['30% avans'])->assertJson(['ok' => false]);
     }
 
     /** Legal forms, spaces, case, alphabet and brands do not make two companies different; another company does. */

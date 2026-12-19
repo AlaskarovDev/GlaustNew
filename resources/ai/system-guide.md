@@ -246,7 +246,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Header buttons:**
   - «Anbardan məxaric»: warehouse issue, needs warehouse create.
   - «Redaktə»: needs projects update.
-  - Delete: needs projects delete. You must type the Trade code to confirm. Deleting removes the seller invoices, buyer documents, incoming payments, seller payments (with fees), logistics invoices and payments, currency exchanges and Trade expenses. The bank movements are reversed.
+  - Delete: needs projects delete. You must type the Trade code to confirm. The number of a deleted Trade is free again: the next new Trade of the same sides gets it. Deleting removes the seller invoices, buyer documents, incoming payments, seller payments (with fees), logistics invoices and payments, currency exchanges and Trade expenses. The bank movements are reversed.
 - **Badges:** status, «Alış valyutası», «Satış valyutası», and the responsible person.
 - **Flow cards:** «Satıcı (məhsulu ondan alırıq)» → «Vasitəçi» (our company) → «Alıcı (məhsulu ona satırıq)».
 - **«Maliyyə öhdəlikləri»:**
@@ -289,6 +289,8 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
      - «Proforma nömrəsi (sətirdə yoxdursa)»: type the number if the file has none. It is written on every line that has no number of its own. Changing «Quantity» or «Unit Price» on a line recalculates its «Total» (which can still be typed).
      - «Faktura tarixi» and «Valyuta». The currency shows «Fayldan götürüldü», or «Faylda valyuta tapılmadı — yoxlayın».
      - **Wrong document warning:** for a PDF or photo read by AI, «Diqqət: sənəd bu sifarişə aid olmaya bilər» appears when the document's seller is not the Trade's seller, or it is billed to a company other than the selected one (if that is another of the user's companies, it is named). The invoice is created only after ticking «Yoxladım, sənəd bu sifariş üçün düzgündür». Excel files are not checked: their parties are not read.
+     - **Final amount warning:** if the final amount printed on the PDF is not the sum of its lines, «Final məbləğ sətirlərin cəminə bərabər deyil» shows both amounts, the difference (decrease or increase, with its percent) and the reason printed on the document (discount, freight, VAT…). «Bəli, hesabla» spreads the difference over the lines in proportion: «Unit Price» and «Total» of every line change so that the sum equals the final amount («Geri qaytar» undoes it). «Xeyr, belə qalsın» keeps the lines as they are. One of them must be chosen before confirming.
+     - **Language of the payment terms:** «AZE», «RUS», «ENG», and under «Digər» French, Arabic, Italian, Chinese, Turkish. Choosing one lets AI translate the terms; the same choice is on the invoice page. It is saved with the form.
      - **«Satıcıya ödəniş şərtləri»:** the terms AI read from the PDF (e.g. 30% before production, 70% before shipping), one row per part: percent or amount, when it is due, and «Ödəniş tarixi». Optional; for Excel files it is typed by hand.
      - **«Məhsul sətirləri»:** an editable table. Red cells are empty or invalid and must be filled. Total and heading rows are removed automatically. Use «Sətir əlavə et» and «Sətri sil». Changing a column mapping above re-reads the rows from the file and loses manual edits.
   5. Click «Uyğundur — təsdiq et və yarat», or «Ləğv et».

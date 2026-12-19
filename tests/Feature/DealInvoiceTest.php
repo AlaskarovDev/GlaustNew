@@ -373,7 +373,7 @@ class DealInvoiceTest extends TestCase
         $this->get($url)->assertOk()->assertSee(__('AI oxudu'))->assertSee('Arconvert')->assertSee('WATERPROOF WHITE FSC SH6020 PLUS', false)
             ->assertSee('value="'.$date.'"', false)->assertSee('PVF26077082')->assertSee('recalc(r)', false);
         // the final amount printed differs from the lines: shown with its reason, and a choice to spread it
-        $this->get($url)->assertSee('data-testid="total-differs"', false)->assertSee('docTotal: 139896.96', false)->assertSee('Endirim 2% −2 855,04');
+        $this->get($url)->assertSee('data-testid="total-differs"', false)->assertSee('docTotal: 139896.96', false)->assertSee('Endirim 2% −'.num(2855.04));
         // the document's number is on every line without its own; a line's own number stays
         $two = \App\Support\Invoices\InvoicePdfReader::analysis(['lines' => [$answer['lines'][0], ['proforma' => 'PVF-OTHER'] + $answer['lines'][0]]] + $answer);
         $this->assertSame(['PVF26077082', 'PVF-OTHER'], array_column(\App\Support\Invoices\AnyInvoiceSheet::rows($two['raw'], $two['map']), 'proforma'));

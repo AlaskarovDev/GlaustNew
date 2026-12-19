@@ -499,7 +499,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - If none is chosen it says «Seçilməyib.» Use «Müqavilə seçin», or the Trade's «Redaktə».
 
 ### 3.13 Profit of a Trade
-- **Where:** «Analitika» → «Hesabatlar» → «Mənfəətin hesablanması» → project → Trade. The project page also has the «Mənfəət» button.
+- **Where:** «Analitika» → «Hesabatlar» → «Mənfəətin hesablanması» → project → Trade.
 - **Stages:**
   1. «Proqnoz»: at the forecast rates.
   2. «Akt tarixinə»: CBAR on the last logistics act date.
@@ -582,7 +582,6 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ### 5.2 Project page
 - **Header buttons:**
-  - «Mənfəət»: needs reports view.
   - «Redaktə».
   - «Yeni sifariş».
   - Delete: if the project has Trades, you must type the project code. Its Trades are deleted with everything that belongs to them, and the bank movements are reversed. Tasks remain.

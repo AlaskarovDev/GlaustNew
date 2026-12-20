@@ -103,6 +103,10 @@ class DealObligationsTest extends TestCase
 
         $ob = $this->inTenant($admin, fn () => DealObligations::for(Deal::find($deal->id)));
         $this->assertTrue($ob['buyer']['final']);
+        // «Mədaxillər» expects the commercial invoice's amount, not the proforma's
+        $this->get(route('deals.show', [$deal, 'tab' => 'income']))->assertOk()
+            ->assertSee('Gözlənilən (Commercial Invoice)')->assertDontSee('Gözlənilən (proforma)')
+            ->assertSee(money($ob['buyer']['billed']['RUB'], 'RUB'))->assertSee('Artıq ödəniş:')->assertSee(money(673.14, 'RUB'));
         $this->assertSame(['RUB' => 673.14], $ob['buyer']['overpaid'], 'we owe the buyer the difference');
         $this->assertSame([], $ob['buyer']['due']);
         // the seller's invoice was wrong too: corrected by the same share in EUR, automatically

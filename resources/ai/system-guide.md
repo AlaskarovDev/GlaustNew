@@ -464,7 +464,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - Approvers are set in Settings → «Təsdiq axını» (13.7). If none are set: «Təsdiq axını qurulmayıb: Tənzimləmələr → Təsdiq axını.»
 
 ### 3.9 Tab «Mədaxillər» (buyer payments and seller payments)
-- **Summary:** «Gözlənilən (proforma)», «Daxil olub», «Qalıq», «Artıq ödəniş», and the AZN equivalent at CBAR («Hər ödəniş öz tarixinin CBAR kursu ilə»).
+- **Summary:** «Gözlənilən (Commercial Invoice)» — the expected amount and «Qalıq» follow the Commercial Invoice; until one exists the card is «Gözlənilən (proforma)» and follows the proforma — «Daxil olub», «Qalıq», «Artıq ödəniş», and the AZN equivalent at CBAR («Hər ödəniş öz tarixinin CBAR kursu ilə»).
 - **Buyer payment, «Alıcıdan gələn ödənişlər»** (needs bank create):
   1. Click «Gələn ödəniş əlavə et».
   2. Fill «Tarix», «Valyuta», «Məbləğ», «Daxil olduğu bank hesabımız» (an account in the same currency), «İstinad / ödəniş tapşırığı №» and «Təyinat».

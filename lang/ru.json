@@ -3839,5 +3839,8 @@
     "PNG/JPG, 1 MB-a qədər. Proforma, spesifikasiya və Commercial Invoice PDF-lərinə qoyulur.": "PNG/JPG, до 1 МБ. Ставится на PDF проформы, спецификации и Commercial Invoice.",
     "Yüklənib — PDF-dən çıxar": "Загружено — убрать с PDF",
     "Total/:cur payına görə bölünür": "Делится пропорционально Total/:cur",
-    "Sətirlər üzrə cəmi:": "Итого по строкам:"
+    "Sətirlər üzrə cəmi:": "Итого по строкам:",
+    "Sətrin adı (məs: Discount)": "Название строки (напр.: Discount)",
+    "Sətrin adı": "Название строки",
+    "Əlavə sətirlər PDF-də Insurance ilə TOTAL arasında görünür və cəmə əlavə olunur; endirim üçün mənfi məbləğ yazın.": "Дополнительные строки видны в PDF между Insurance и TOTAL и входят в итог; для скидки укажите отрицательную сумму."
 }

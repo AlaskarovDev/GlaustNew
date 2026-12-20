@@ -87,7 +87,7 @@ class SalesDocumentBuilder
             throw new \RuntimeException(__('Mənbə fakturanın hesablaması tam deyil.'));
         }
         $lines = $this->computedLines($invoice, $doc->kind);
-        $doc->update(['lines' => $lines, 'sheet' => null, 'total' => $this->total($lines, $doc->freight, $doc->insurance), 'updated_by' => auth()->id()]);
+        $doc->update(['lines' => $lines, 'sheet' => null, 'total' => $this->total($lines, $doc->freight, $doc->insurance, $doc->extra_rows), 'updated_by' => auth()->id()]);
     }
 
     /**
@@ -162,11 +162,12 @@ class SalesDocumentBuilder
             'delivery_terms' => $proforma->delivery_terms,
             'freight' => $proforma->freight,
             'insurance' => $proforma->insurance,
+            'extra_rows' => $proforma->extra_rows,
             'notes' => $proforma->notes,
             'seller_signatory' => $proforma->seller_signatory,
             'buyer_signatory' => $proforma->buyer_signatory,
             'lines' => $lines,
-            'total' => $this->total($lines, $proforma->freight, $proforma->insurance),
+            'total' => $this->total($lines, $proforma->freight, $proforma->insurance, $proforma->extra_rows),
             'created_by' => auth()->id(),
             'updated_by' => auth()->id(),
         ]);
@@ -230,8 +231,8 @@ class SalesDocumentBuilder
             throw new \RuntimeException(__('Proforma faktura tapılmadı.'));
         }
         $commercial->update([
-            'lines' => $lines, 'sheet' => null, 'freight' => $proforma->freight, 'insurance' => $proforma->insurance,
-            'total' => $this->total($lines, $proforma->freight, $proforma->insurance), 'updated_by' => auth()->id(),
+            'lines' => $lines, 'sheet' => null, 'freight' => $proforma->freight, 'insurance' => $proforma->insurance, 'extra_rows' => $proforma->extra_rows,
+            'total' => $this->total($lines, $proforma->freight, $proforma->insurance, $proforma->extra_rows), 'updated_by' => auth()->id(),
         ]);
     }
 
@@ -248,9 +249,9 @@ class SalesDocumentBuilder
         return self::RU_UNITS[mb_strtolower(trim($uom))] ?? $uom;
     }
 
-    public function total(array $lines, $freight = null, $insurance = null): float
+    public function total(array $lines, $freight = null, $insurance = null, ?array $extras = null): float
     {
-        return round(array_sum(array_map(fn ($l) => (float) ($l['total'] ?? 0), $lines)) + (float) $freight + (float) $insurance, 2);
+        return round(array_sum(array_map(fn ($l) => (float) ($l['total'] ?? 0), $lines)) + (float) $freight + (float) $insurance + array_sum(array_column($extras ?? [], 'amount')), 2);
     }
 
     private function create(Invoice $invoice, string $kind): SalesDocument

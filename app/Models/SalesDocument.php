@@ -72,7 +72,7 @@ class SalesDocument extends Model
 
     protected function casts(): array
     {
-        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'sheet' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'sheet' => 'array', 'extra_rows' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
     }
 
     public function deal(): BelongsTo
@@ -165,10 +165,16 @@ class SalesDocument extends Model
         return round(array_sum(array_map(fn ($l) => (float) ($l['total'] ?? 0), $this->lines ?? [])), 2);
     }
 
-    /** Lines + freight + insurance (the proforma's TOTAL). */
+    /** The user's own rows of the totals (under Insurance). */
+    public function extrasTotal(): float
+    {
+        return round(array_sum(array_column($this->extra_rows ?? [], 'amount')), 2);
+    }
+
+    /** Lines + freight + insurance + the added rows (the proforma's TOTAL). */
     public function grandTotal(): float
     {
-        return round($this->linesTotal() + (float) $this->freight + (float) $this->insurance, 2);
+        return round($this->linesTotal() + (float) $this->freight + (float) $this->insurance + $this->extrasTotal(), 2);
     }
 
     public function auditLabel(): string

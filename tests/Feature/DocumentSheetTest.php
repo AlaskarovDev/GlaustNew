@@ -87,6 +87,37 @@ class DocumentSheetTest extends TestCase
         $this->get(route('sales-documents.show', $ci))->assertOk();
     }
 
+    public function test_own_rows_can_be_added_to_the_totals(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $pf = $this->doc($admin, 'proforma');
+        $lines = $pf->linesTotal();
+        $this->get(route('sales-documents.show', $pf))->assertOk()->assertSee('Sətir əlavə et');
+        $sheet = ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 94.8];
+        $this->save($pf, $pf->lines, $sheet, ['freight' => '100', 'extra_rows' => [['label' => 'Discount', 'amount' => '-1 000,50'], ['label' => '', 'amount' => ''], ['label' => 'Packing', 'amount' => '200']]])->assertSessionHasNoErrors();
+        $pf = $this->doc($admin, 'proforma');
+        $this->assertEquals([['label' => 'Discount', 'amount' => -1000.5], ['label' => 'Packing', 'amount' => 200]], $pf->extra_rows);
+        $this->assertEqualsWithDelta($lines + 100 - 1000.5 + 200, (float) $pf->total, 0.001);
+        $this->assertSame((float) $pf->total, $pf->grandTotal());
+        foreach (['pdf.red.proforma', 'pdf.proforma'] as $view) {
+            $html = view($view, ['doc' => $pf, 'marks' => [], 'logo' => null])->render();
+            $this->assertStringContainsString('Discount:', $html);
+        }
+        $this->assertStringStartsWith('%PDF', $this->get(route('sales-documents.pdf', $pf))->getContent());
+        $details = $this->inTenant($admin, fn () => RevisionDetails::for(SalesDocumentRevision::with('document')->where('sales_document_id', $pf->id)->get()));
+        $this->assertStringContainsString('Discount', json_encode($details));
+
+        // the commercial invoice taken again follows the proforma's rows; a row without a name is refused
+        $ci = $this->doc($admin, 'commercial');
+        $this->post(route('sales-documents.refresh', $ci))->assertSessionHas('success');
+        $this->assertCount(2, $this->doc($admin, 'commercial')->extra_rows);
+        $this->save($pf, $pf->lines, $sheet, ['extra_rows' => [['label' => '', 'amount' => '5']]])->assertSessionHasErrors('extra_rows.0.label');
+        // removed
+        $this->save($pf, $pf->lines, $sheet)->assertSessionHasNoErrors();
+        $this->assertNull($this->doc($admin, 'proforma')->extra_rows);
+    }
+
     public function test_another_line_number_alone_does_not_ask_for_an_update(): void
     {
         [$admin, $inv] = $this->calculated();

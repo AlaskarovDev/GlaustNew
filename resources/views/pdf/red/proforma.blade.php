@@ -73,8 +73,11 @@
 <div class="keep">
 <table class="bottom">
     <tr><td class="b h" style="width: 300.7pt;">Special Notes, Terms of Sale</td><td style="width: 51.15pt;"></td><td style="width: 70.68pt;">Subtotal ({{ $cur }}):</td><td class="v">{{ $num($doc->linesTotal()) }}</td></tr>
-    <tr><td class="b last" rowspan="3" style="vertical-align: top; line-height: 16.74pt; padding-top: 0;">{!! collect($terms)->map(fn ($t) => str_replace('  ', '&nbsp; ', nl2br(e($t))))->implode('<br>') !!}</td><td></td><td>Freight:</td><td class="v">{{ (float) $doc->freight ? $num($doc->freight) : '-' }}</td></tr>
+    <tr><td class="b last" rowspan="{{ 3 + count($doc->extra_rows ?? []) }}" style="vertical-align: top; line-height: 16.74pt; padding-top: 0;">{!! collect($terms)->map(fn ($t) => str_replace('  ', '&nbsp; ', nl2br(e($t))))->implode('<br>') !!}</td><td></td><td>Freight:</td><td class="v">{{ (float) $doc->freight ? $num($doc->freight) : '-' }}</td></tr>
     <tr><td></td><td>Insurance:</td><td class="v">{{ (float) $doc->insurance ? $num($doc->insurance) : '-' }}</td></tr>
+    @foreach($doc->extra_rows ?? [] as $x)
+        <tr><td></td><td>{{ $x['label'] }}:</td><td class="v">{{ (float) $x['amount'] ? $num($x['amount']) : '-' }}</td></tr>
+    @endforeach
     <tr><td></td><td>TOTAL ({{ $cur }}):</td><td class="v">{{ $num($doc->grandTotal()) }}</td></tr>
 </table>
 <table class="sign"><tr>

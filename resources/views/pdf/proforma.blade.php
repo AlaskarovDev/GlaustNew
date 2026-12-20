@@ -100,6 +100,7 @@
                 <tr><td>Subtotal ({{ $cur }}):</td><td class="v">{{ $fmt($doc->linesTotal()) }}</td></tr>
                 <tr><td>Freight:</td><td class="v">{{ (float) $doc->freight ? $fmt($doc->freight) : '-' }}</td></tr>
                 <tr><td>Insurance:</td><td class="v">{{ (float) $doc->insurance ? $fmt($doc->insurance) : '-' }}</td></tr>
+                @foreach($doc->extra_rows ?? [] as $x)<tr><td>{{ $x['label'] }}:</td><td class="v">{{ (float) $x['amount'] ? $fmt($x['amount']) : '-' }}</td></tr>@endforeach
                 <tr><td>TOTAL ({{ $cur }}):</td><td class="v">{{ $fmt($doc->grandTotal()) }}</td></tr>
             </table>
         </td>

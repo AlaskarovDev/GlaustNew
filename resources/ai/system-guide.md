@@ -422,7 +422,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
     - A cell typed by hand has a dot. Emptying it, or «Düsturlara qaytar», brings the formula back.
     - Only this document changes; the seller's invoice and its calculation stay as they are.
   - «Sətirlər» (Спецификация): description, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move with «Yuxarı», remove with «Sətri sil».
-  - Totals: «Freight», «Insurance», «Əlavə qeyd (PDF-də görünür)», and the amount in words «Sözlə:».
+  - Totals: «Freight», «Insurance», own rows with «Sətir əlavə et» (a name and an amount, negative for a discount; on the PDF between Insurance and TOTAL, up to 10), «Əlavə qeyd (PDF-də görünür)», and the amount in words «Sözlə:».
   - Click «Yadda saxla». Changes are kept in the history below.
 - **Refreshing from the calculation:**
   - If the lines differ from the current calculation, the banner offers «Hesablamadan yenilə». It rewrites the lines; manual line edits are lost, and the requisites stay.

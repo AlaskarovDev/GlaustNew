@@ -7,6 +7,7 @@
         'quantity' => isset($l['quantity']) && $l['quantity'] !== '' ? (string) (is_numeric($l['quantity']) ? (float) $l['quantity'] : $l['quantity']) : '',
         'unit_price' => isset($l['unit_price']) && $l['unit_price'] !== '' ? (string) (is_numeric($l['unit_price']) ? (float) $l['unit_price'] : $l['unit_price']) : '',
     ])->values();
+    $extras = collect(old('extra_rows', $doc->extra_rows ?? []))->map(fn ($x) => ['label' => (string) ($x['label'] ?? ''), 'amount' => is_numeric($x['amount'] ?? null) ? str_replace('.', ',', (string) (float) $x['amount']) : (string) ($x['amount'] ?? '')])->values();
     $proformaTotal = $doc->isProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
 @endphp
 <x-layouts.app :title="$doc->title().' '.$doc->number" wide>
@@ -49,16 +50,17 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('sales-documents.update', $doc) }}" class="space-y-6" x-data="@if($sheet) docSheet({{ \Illuminate\Support\Js::from($sheet + ['freight' => (string) old('freight', (float) $doc->freight ?: ''), 'insurance' => (string) old('insurance', (float) $doc->insurance ?: ''), 'proformaTotal' => $proformaTotal, 'savedTotal' => $doc->grandTotal()]) }}) @else {
+    <form method="POST" action="{{ route('sales-documents.update', $doc) }}" class="space-y-6" x-data="@if($sheet) docSheet({{ \Illuminate\Support\Js::from($sheet + ['freight' => (string) old('freight', (float) $doc->freight ?: ''), 'insurance' => (string) old('insurance', (float) $doc->insurance ?: ''), 'extras' => $extras, 'proformaTotal' => $proformaTotal, 'savedTotal' => $doc->grandTotal()]) }}) @else {
             lines: @js($linesData),
             freight: @js((string) old('freight', (float) $doc->freight ?: '')),
             insurance: @js((string) old('insurance', (float) $doc->insurance ?: '')),
+            extras: @js($extras),
             proformaTotal: @js($proformaTotal),
             savedTotal: @js($doc->grandTotal()),
             num(v) { const n = parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; },
             lineTotal(l) { return Math.round(this.num(l.quantity) * this.num(l.unit_price) * 100) / 100; },
             subtotal() { return Math.round(this.lines.reduce((s, l) => s + this.lineTotal(l), 0) * 100) / 100; },
-            total() { return Math.round((this.subtotal() + this.num(this.freight) + this.num(this.insurance)) * 100) / 100; },
+            total() { return Math.round((this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)) * 100) / 100; },
             diff() { return this.proformaTotal === null ? null : Math.round((this.total() - this.proformaTotal) * 100) / 100; },
             add() { this.lines.push({ description: '', hs_code: '', uom: this.lines.at(-1)?.uom || '', quantity: '', unit_price: '' }); this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus()); },
             remove(i) { if (this.lines.length > 1) this.lines.splice(i, 1); },
@@ -199,6 +201,17 @@
                             <x-field :label="__('Freight')" name="freight"><input name="freight" x-model="freight" inputmode="decimal" placeholder="-" class="input font-mono text-right"></x-field>
                             <x-field :label="__('Insurance')" name="insurance"><input name="insurance" x-model="insurance" inputmode="decimal" placeholder="-" class="input font-mono text-right"></x-field>
                         </div>
+                        {{-- the user's own rows of the totals --}}
+                        <template x-for="(x, i) in extras" :key="i">
+                            <div class="flex items-center gap-2">
+                                <input :name="`extra_rows[${i}][label]`" x-model="x.label" maxlength="60" required placeholder="{{ __('Sətrin adı (məs: Discount)') }}" aria-label="{{ __('Sətrin adı') }}" class="input flex-1 min-w-0">
+                                <input :name="`extra_rows[${i}][amount]`" x-model="x.amount" inputmode="decimal" placeholder="-" aria-label="{{ __('Məbləğ') }}" class="input !w-32 font-mono text-right">
+                                <button type="button" class="btn btn-ghost btn-sm !px-2 text-danger" @click="extras.splice(i, 1)" aria-label="{{ __('Sil') }}"><x-icon name="trash" class="size-4"/></button>
+                            </div>
+                        </template>
+                        @error('extra_rows.*')<p class="text-xs text-danger">{{ $message }}</p>@enderror
+                        <button type="button" class="btn btn-secondary btn-sm" x-show="extras.length < 10" @click="extras.push({ label: '', amount: '' })"><x-icon name="plus" class="size-4"/> {{ __('Sətir əlavə et') }}</button>
+                        <p class="text-[11px] text-muted">{{ __('Əlavə sətirlər PDF-də Insurance ilə TOTAL arasında görünür və cəmə əlavə olunur; endirim üçün mənfi məbləğ yazın.') }}</p>
                     @endif
                     <div class="flex items-baseline justify-between rounded-lg bg-surface-2 px-3 py-2.5">
                         <span class="text-sm text-muted">{{ $pf ? 'TOTAL ('.$doc->currency.')' : 'Итого' }}</span>

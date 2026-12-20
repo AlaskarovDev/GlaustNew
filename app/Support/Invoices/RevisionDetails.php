@@ -141,6 +141,23 @@ class RevisionDetails
             }
         }
 
+        if (array_key_exists('extra_rows', $new)) {   // the added rows of the totals, by their names
+            $sums = function ($v) {
+                $out = [];
+                foreach (self::decode($v) ?? [] as $x) {
+                    $out[$x['label']] = ($out[$x['label']] ?? 0) + (float) $x['amount'];
+                }
+
+                return $out;
+            };
+            [$a, $b] = [$sums($old['extra_rows'] ?? null), $sums($new['extra_rows'])];
+            foreach (array_keys($a + $b) as $label) {
+                if (abs(($a[$label] ?? 0) - ($b[$label] ?? 0)) >= 0.005) {
+                    $rows[] = self::row($label.' ('.$currency.')', num($a[$label] ?? 0), num($b[$label] ?? 0), ($b[$label] ?? 0) - ($a[$label] ?? 0));
+                }
+            }
+        }
+
         return $rows;
     }
 

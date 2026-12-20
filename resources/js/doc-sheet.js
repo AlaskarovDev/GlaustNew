@@ -21,7 +21,7 @@ export default (cfg, fmt) => ({
     par: { logistics: '', commission: '', rate: '' },
     // step 3: where the rate comes from — the day's CBAR rates or a forecast (AZN per unit), as on the seller's invoice
     fx: { source: 'forecast', date: '', base: '', target: '', ...(cfg.fx || {}) }, cb: null, cbLoading: false, cbError: '', ask: null,
-    freight: cfg.freight, insurance: cfg.insurance, proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
+    freight: cfg.freight, insurance: cfg.insurance, extras: cfg.extras || [], proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
 
     init() {
         for (const k of Object.keys(this.par)) this.par[k] = this.trim(cfg[k], k === 'rate' ? 8 : 4, 0);
@@ -151,7 +151,7 @@ export default (cfg, fmt) => ({
     sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd, fx: { source: this.fx.source, date: this.fx.date, base: this.num(this.fx.base), target: this.num(this.fx.target) } }); },
     sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
     subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
-    total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance)); },
+    total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)); },
     diff() { return this.proformaTotal === null ? null : round2(this.total() - this.proformaTotal); },
     fmt: (v) => fmt(v, 2),
 });

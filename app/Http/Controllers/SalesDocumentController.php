@@ -59,7 +59,9 @@ class SalesDocumentController extends Controller
             $l['total'] = parse_number($l['total'] ?? null);
         }
         unset($l);
-        $request->merge(['lines' => $lines, 'freight' => parse_number($request->input('freight')), 'insurance' => parse_number($request->input('insurance'))]);
+        $extras = array_values(array_filter((array) $request->input('extra_rows', []), fn ($x) => is_array($x) && (trim((string) ($x['label'] ?? '')) !== '' || trim((string) ($x['amount'] ?? '')) !== '')));
+        $extras = array_map(fn ($x) => ['label' => trim((string) ($x['label'] ?? '')), 'amount' => parse_number($x['amount'] ?? null)], $extras);
+        $request->merge(['lines' => $lines, 'extra_rows' => $extras, 'freight' => parse_number($request->input('freight')), 'insurance' => parse_number($request->input('insurance'))]);
 
         $data = $request->validate([
             'number' => ['required', 'string', 'max:64'],
@@ -73,6 +75,9 @@ class SalesDocumentController extends Controller
             'delivery_terms' => ['nullable', 'string', 'max:255'],
             'freight' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'insurance' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'extra_rows' => ['array', 'max:10'],
+            'extra_rows.*.label' => ['required', 'string', 'max:60'],
+            'extra_rows.*.amount' => ['nullable', 'numeric', 'between:-999999999999,999999999999'],
             'seller_signatory' => ['nullable', 'string', 'max:255'],
             'buyer_signatory' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -88,7 +93,9 @@ class SalesDocumentController extends Controller
             'sheet' => ['nullable', 'string', 'max:1000'],
         ], ['lines.min' => __('Sənəddə ən azı bir sətir olmalıdır.')], [
             'number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'lines.*.description' => __('Təsvir'), 'lines.*.quantity' => __('Miqdar'), 'lines.*.unit_price' => __('Qiymət'),
+            'extra_rows.*.label' => __('Sətrin adı'), 'extra_rows.*.amount' => __('Məbləğ'),
         ]);
+        $data['extra_rows'] = array_map(fn ($x) => ['label' => $x['label'], 'amount' => round((float) $x['amount'], 2)], $data['extra_rows'] ?? []) ?: null;
 
         // the calculation table: a total typed by hand (or any, with the automatic calculation stopped) stands as it is
         $data['sheet'] = DocumentSheet::posted($document, $data['sheet'] ?? null);
@@ -103,7 +110,7 @@ class SalesDocumentController extends Controller
             'unit_price' => (float) $l['unit_price'],
             'total' => round($typed($l, $i) ? (float) $l['total'] : round((float) $l['quantity'] * (float) $l['unit_price'], $data['sheet']['round']['Q'] ?? 2), 2),
         ] + ($calc ? ['calc' => $calc[$i]] : []), $data['lines'], array_keys($data['lines']));
-        $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null);
+        $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null, $data['extra_rows']);
         $data['updated_by'] = $request->user()->id;
 
         // a change of the total is kept with its difference and this reason; on request the seller's invoice

@@ -7,6 +7,18 @@
         <div class="card border-danger/30 bg-danger-soft/50 p-4 mb-6 text-sm text-danger flex gap-2" role="alert">
             <x-icon name="alert" class="size-5 shrink-0"/> Formda {{ $errors->count() }} {{ __('xəta var — aşağıdakı sahələri yoxlayın.') }}
         </div>
+        {{-- the code is taken: where its order is, with a way straight to it (a new tab keeps what was typed here) --}}
+        @php $holder = $errors->has('code') && is_string(old('code')) ? \App\Models\Deal::with('project')->where('code', old('code'))->whereKeyNot($deal->id ?? 0)->first() : null; @endphp
+        @if($holder)
+            <div class="card p-4 mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+                <div class="min-w-0"><div class="text-xs text-muted">{{ __('Sifariş') }}</div><div class="font-semibold"><span class="font-mono">{{ $holder->code }}</span> · {{ $holder->title }}</div></div>
+                @if($holder->project)<div class="min-w-0"><div class="text-xs text-muted">{{ __('Layihə') }}</div><div class="font-semibold">{{ $holder->project->code }} · {{ $holder->project->name }}</div></div>@endif
+                <div class="ml-auto flex flex-wrap gap-2">
+                    @if($holder->project)<a href="{{ route('projects.show', [$holder->project, 'tab' => 'deals']) }}" target="_blank" class="btn btn-secondary btn-sm"><x-icon name="folder" class="size-4"/> {{ __('Layihəyə keç') }}</a>@endif
+                    <a href="{{ route('deals.show', $holder) }}" target="_blank" class="btn btn-primary btn-sm"><x-icon name="external" class="size-4"/> {{ __('Sifarişə keç') }}</a>
+                </div>
+            </div>
+        @endif
     @endif
 
     <form method="POST" enctype="multipart/form-data" action="{{ $editing ? route('deals.update', $deal) : route('deals.store', $project) }}"

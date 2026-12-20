@@ -225,7 +225,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 ### 3.1 Create a Trade
 - **Path:** «Layihələr» → open the project → button «Yeni sifariş». If the project has no Trades, the «Sifarişlər» tab shows «Sifariş yarat». Needs projects create.
 - **Form «Yeni sifariş», card «Sifariş»:**
-  - «Kod»: automatic, editable, must be unique in the whole company, not only in the project. If it is taken, the error names the order, its project and the next free code.
+  - «Kod»: automatic, editable, must be unique in the whole company, not only in the project. If it is taken, the error names the order, its project and the next free code, with the buttons «Sifarişə keç» and «Layihəyə keç» (they open in a new tab).
   - «Ad»: for example «Boya partiyası — oktyabr».
   - «Tarix».
   - «Alış hansı valyuta ilə olacaq»: the seller's invoice and the seller payments are in this currency.

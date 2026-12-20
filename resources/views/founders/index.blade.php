@@ -42,7 +42,7 @@
                                 <tr @class(['bg-brand-soft/40' => $entry->exists && $entry->id === $e->id])>
                                     <td data-label="{{ __('Tarix') }}" class="font-mono text-xs whitespace-nowrap">{{ azdate($e->entry_date) }}</td>
                                     <td data-label="{{ __('Təsisçi') }}"><div class="font-medium text-ink">{{ $e->founder }}</div>@if($e->description)<div class="text-[11px] text-muted line-clamp-2">{{ $e->description }}</div>@endif</td>
-                                    <td data-label="{{ __('Növ') }}"><span @class(['badge', 'badge-green' => $e->direction === 'in', 'badge-rose' => $e->direction === 'out'])>{{ $e->direction === 'in' ? __('Mədaxil') : __('Məxaric') }}</span></td>
+                                    <td data-label="{{ __('Növ') }}"><span @class(['badge', 'badge-green' => $e->direction === 'in', 'badge-rose' => $e->direction === 'out'])>{{ $e->direction === 'in' ? __('Mədaxil') : __('Məxaric') }}</span>@if($e->nature !== 'loan')<div class="text-[11px] text-muted mt-0.5">{{ $e->nature === 'capital' ? __('Nizamnamə kapitalı') : __('Dividend') }}</div>@endif</td>
                                     <td data-label="{{ __('Hesab') }}" class="text-xs">{{ $e->account?->bank_name }} · {{ $e->account?->name }}</td>
                                     <td data-label="{{ __('Məbləğ') }}" @class(['num font-semibold whitespace-nowrap', 'text-danger' => $e->direction === 'out'])>{{ $e->direction === 'out' ? '−' : '' }}{{ money($e->amount, $e->currency) }}</td>
                                     <td data-label="AZN" class="num text-muted whitespace-nowrap">{{ money($e->amount_azn) }}</td>
@@ -74,6 +74,11 @@
                     <label class="text-center h-9 grid place-items-center rounded-md text-sm font-medium cursor-pointer" :class="dir === 'out' ? 'bg-surface shadow-sm text-danger' : 'text-muted'"><input type="radio" name="direction" value="out" x-model="dir" class="sr-only">{{ __('Məxaric') }}</label>
                 </div>
                 <p class="text-[11px] text-muted" x-text="dir === 'in' ? {{ \Illuminate\Support\Js::from(__('Təsisçi hesaba pul qoyur — hesabın qalığı artır.')) }} : {{ \Illuminate\Support\Js::from(__('Hesabdan təsisçiyə pul qaytarılır — hesabın qalığı azalır.')) }}"></p>
+                @foreach(\App\Models\FounderEntry::NATURES as $dir => $natures)
+                    <x-field :label="__('Təyinatı')" name="nature" x-show="dir === '{{ $dir }}'">
+                        <select name="nature" class="input" :disabled="dir !== '{{ $dir }}'" aria-label="{{ __('Təyinatı') }}">@foreach($natures as $k => $l)<option value="{{ $k }}" @selected(old('nature', $entry->nature ?? 'loan') === $k)>{{ __($l) }}</option>@endforeach</select>
+                    </x-field>
+                @endforeach
                 <x-input name="entry_date" type="date" :label="__('Tarix')" :value="$entry->entry_date" required/>
                 <x-field :label="__('Təsisçi')" name="founder" required>
                     <input name="founder" list="founder-names" value="{{ old('founder', $entry->founder) }}" class="input @error('founder') is-invalid @enderror" required maxlength="190" autocomplete="off">

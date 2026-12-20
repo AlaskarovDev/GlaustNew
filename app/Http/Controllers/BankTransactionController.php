@@ -103,6 +103,9 @@ class BankTransactionController extends Controller
         if ($transaction->transfer_group) {
             return redirect()->route('bank.transactions.show', $transaction)->with('info', __('Köçürmə və konvertasiyanı redaktə etmək olmur: silib yenidən daxil edin.'));
         }
+        if ($this->ofLoan($transaction)) {
+            return redirect()->route('company-loans.index')->with('info', __('Bu hərəkət şirkətlərarası borcdandır: onu buradan düzəldin və ya silin — hər iki şirkətdə birlikdə dəyişir.'));
+        }
         $transaction->load(['counterparty', 'contract', 'project']);
 
         return view('bank.transactions.form', $this->formData($transaction, 'regular'));
@@ -111,7 +114,7 @@ class BankTransactionController extends Controller
     public function update(Request $request, BankTransaction $transaction): RedirectResponse
     {
         $this->authorize('bank.update');
-        abort_if((bool) $transaction->transfer_group, 403);
+        abort_if($transaction->transfer_group || $this->ofLoan($transaction), 403);
         try {
             [$account, $data, $applied] = $this->validatedRegular($request, $transaction);
             unset($data['bank_account_id']);
@@ -126,9 +129,18 @@ class BankTransactionController extends Controller
     public function destroy(BankTransaction $transaction): RedirectResponse
     {
         $this->authorize('bank.delete');
+        if ($this->ofLoan($transaction)) {
+            return redirect()->route('company-loans.index')->with('info', __('Bu hərəkət şirkətlərarası borcdandır: onu buradan düzəldin və ya silin — hər iki şirkətdə birlikdə dəyişir.'));
+        }
         $n = $this->ledger->delete($transaction);
 
         return redirect()->route('bank.transactions.index')->with('success', $n > 1 ? __('Köçürmənin hər iki tərəfi silindi.') : __('Əməliyyat silindi.'));
+    }
+
+    /** A movement made by a loan between companies: changed only together with the other company's. */
+    private function ofLoan(BankTransaction $tx): bool
+    {
+        return \App\Models\CompanyLoan::where('linked', false)->where(fn ($q) => $q->where('from_transaction_id', $tx->id)->orWhere('to_transaction_id', $tx->id))->exists();
     }
 
     private function formData(BankTransaction $tx, string $mode): array

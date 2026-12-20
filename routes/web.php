@@ -290,6 +290,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     });
     Route::middleware('can:bank.view')->group(function () {
         Route::resource('founders', FounderController::class)->except(['show', 'create']);
+        Route::resource('company-loans', \App\Http\Controllers\CompanyLoanController::class)->except(['show', 'create'])->parameters(['company-loans' => 'loan'])->whereNumber('loan');
     });
 
     /* Üzləşmə aktları */

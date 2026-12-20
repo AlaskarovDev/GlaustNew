@@ -621,9 +621,9 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 ### 5.4 «Öhdəliklərim» (/obligations, needs projects view)
 - A read-only summary across all Trades, per currency and never converted.
 - **The four cards:**
-  - «Ödəməli olduğum»: what I owe sellers and logistics.
+  - «Ödəməli olduğum»: what I owe sellers and logistics, and the loans taken from a founder or another company of ours.
   - «Məhsulla təmin etməli olduğum»: goods I owe paying buyers.
-  - «Mənə gəlməli ödənişlər»: buyers' remaining debt.
+  - «Mənə gəlməli ödənişlər»: buyers' remaining debt, and the loans given to another company of ours.
   - «Mənə təhvil verilməli məhsul»: goods paid sellers owe me.
 - «Ətraflı bax» opens the project's Trades.
 
@@ -813,6 +813,17 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   3. Fill «Tarix», «Təsisçi», «Hesab», «Məbləğ» and «Təsvir».
   4. Click «Əlavə et».
 - The entry records a bank movement. The page shows «Təsisçilərə borc (bu gün)».
+
+- «Təyinatı»: «Borc» makes a debt to the founder and appears in «Öhdəliklərim»; «Nizamnamə kapitalı» and «Dividend» do not.
+
+### 9.6a «Şirkətlərarası borc əməliyyatları» (/company-loans, needs bank view)
+- A loan from company A to company B, or its return, between the companies the user works in.
+- **Add one:**
+  1. Choose «Borc verilir» or «Borc qaytarılır».
+  2. Choose «Göndərən şirkət» and its «Hesab», then «Alan şirkət» and its «Hesab». Both accounts must be in the same currency. «Yerini dəyiş» swaps them.
+  3. Fill «Tarix», «Məbləğ», and if needed «Borc müqaviləsi №» and «Təsvir». Click «Əlavə et».
+- One entry books a movement in both companies. It appears in the Cash Flow of both, in «Öhdəliklərim» of both (the borrower under «Ödəməli olduğum», the lender under «Mənə gəlməli ödənişlər») and on line 76 of the balance. It is not income or expense.
+- The cards at the top show who owes whom now. Bank create (update, delete) rights are needed in both companies. The movements are changed only here, not in «Bank əməliyyatları».
 
 ### 9.7 Currency pages
 - **«Valyuta məzənnələri» (/currency):** CBAR rates for any past «Tarix» («Bugün», «Dünən», «1 həftə əvvəl», «1 ay əvvəl»), with the bulletin date, the change, and a chart over «30 gün», «90 gün» or «1 il».

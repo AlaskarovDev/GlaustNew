@@ -35,10 +35,10 @@ class FounderController extends Controller
             'entries' => $entries, 'from' => $from, 'to' => $to, 'filters' => $f,
             'stats' => ['in' => (float) $entries->where('direction', 'in')->sum('amount_azn'), 'out' => (float) $entries->where('direction', 'out')->sum('amount_azn')],
             // what is owed to each founder now, by currency (all time)
-            'owed' => $all->groupBy('founder')->map(fn ($g) => $g->groupBy('currency')->map(fn ($c) => round($c->sum(fn ($e) => $e->signed()), 2))->filter(fn ($v) => abs($v) >= 0.005))->sortKeys(),
+            'owed' => FounderEntry::owed($all),
             'names' => $all->pluck('founder')->unique()->sort()->values(),
             'accounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->orderBy('name')->get(),
-            'entry' => $editing ?? new FounderEntry(['entry_date' => today(), 'direction' => 'in']),
+            'entry' => $editing ?? new FounderEntry(['entry_date' => today(), 'direction' => 'in', 'nature' => 'loan']),
         ]);
     }
 
@@ -80,6 +80,7 @@ class FounderController extends Controller
         $d = $request->validate([
             'entry_date' => ['required', 'date', 'before_or_equal:today'],
             'direction' => ['required', Rule::in(array_keys(FounderEntry::DIRECTIONS))],
+            'nature' => ['nullable', Rule::in(array_keys(FounderEntry::NATURES[$request->input('direction')] ?? FounderEntry::NATURES['in']))],
             'founder' => ['required', 'string', 'max:190'],
             'bank_account_id' => ['required', 'integer', Rule::exists('bank_accounts', 'id')->where('company_id', tenant()->id)],
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999'],

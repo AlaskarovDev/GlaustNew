@@ -13,7 +13,7 @@ class FounderService
 {
     public function __construct(private BankLedger $ledger) {}
 
-    /** @param array{entry_date: string, direction: string, founder: string, bank_account_id: int, amount: float, description?: ?string} $d */
+    /** @param array{entry_date: string, direction: string, founder: string, bank_account_id: int, amount: float, nature?: ?string, description?: ?string} $d */
     public function save(FounderEntry $entry, array $d): FounderEntry
     {
         return DB::transaction(function () use ($entry, $d) {
@@ -26,7 +26,7 @@ class FounderService
             $text = ($d['direction'] === 'in' ? 'Təsisçi qoyuluşu: ' : 'Təsisçiyə qaytarılma: ').$d['founder'].(! empty($d['description']) ? ' · '.$d['description'] : '');
             $tx = $this->ledger->record($account, ['direction' => $d['direction'], 'transaction_date' => $d['entry_date'], 'amount' => $amount,
                 'purpose' => mb_substr($text, 0, 255), 'category_id' => $category->id, 'reference' => 'founder']);
-            $entry->fill(['entry_date' => $d['entry_date'], 'direction' => $d['direction'], 'founder' => trim($d['founder']), 'bank_account_id' => $account->id,
+            $entry->fill(['entry_date' => $d['entry_date'], 'direction' => $d['direction'], 'nature' => $d['nature'] ?? 'loan', 'founder' => trim($d['founder']), 'bank_account_id' => $account->id,
                 'amount' => $amount, 'currency' => $account->currency, 'cbar_rate' => $tx->cbar_rate, 'amount_azn' => $tx->cbar_amount_azn,
                 'description' => $d['description'] ?? null, 'bank_transaction_id' => $tx->id]);
             $entry->created_by ??= auth()->id();

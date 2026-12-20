@@ -27,6 +27,7 @@ class Navigation
             ['label' => __('Maliyyə və təchizat'), 'items' => [
                 ['label' => __('Xərclər'), 'route' => 'expenses.index', 'active' => 'expenses.*', 'icon' => 'receipt', 'can' => 'expenses.view'],
                 ['label' => __('Təsisçi qoyuluşu'), 'route' => 'founders.index', 'active' => 'founders.*', 'icon' => 'crown', 'can' => 'bank.view'],
+                ['label' => __('Şirkətlərarası borc əməliyyatları'), 'route' => 'company-loans.index', 'active' => 'company-loans.*', 'icon' => 'building', 'can' => 'bank.view'],
                 ['label' => __('Bank hesabları'), 'route' => 'bank.accounts.index', 'active' => 'bank.accounts.*', 'icon' => 'wallet', 'can' => 'bank.view'],
                 ['label' => __('Valyuta alış-satışı'), 'route' => 'bank.exchanges.index', 'active' => 'bank.exchanges.*', 'icon' => 'transfer', 'can' => 'bank.view'],
                 ['label' => __('Bank əməliyyatları'), 'route' => 'bank.transactions.index', 'active' => 'bank.transactions.*', 'icon' => 'bank', 'can' => 'bank.view'],

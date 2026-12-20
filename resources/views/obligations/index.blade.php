@@ -15,7 +15,7 @@
                     <span class="block text-sm font-semibold mt-3">{{ $title }}</span>
                     <span class="block text-[11px] text-muted">{{ $sub }}</span>
                     <span class="block mt-3 font-mono text-lg font-semibold leading-snug">{{ $fmt($g['total']) }}</span>
-                    <span class="block text-[11px] text-muted mt-1">{{ $n }} sifariş · {{ count($g['projects']) }} {{ __('layihə') }}</span>
+                    <span class="block text-[11px] text-muted mt-1">{{ $n }} sifariş · {{ count($g['projects']) }} {{ __('layihə') }}@if($g['loans']) · {{ count($g['loans']) }} {{ __('borc') }}@endif</span>
                 </button>
             @endforeach
         </div>
@@ -27,9 +27,24 @@
                     <h2 class="text-base font-semibold">{{ $title }}</h2>
                     <span class="text-sm text-muted">{{ __('Cəmi:') }} <b class="font-mono text-ink">{{ $fmt($g['total']) }}</b></span>
                 </div>
-                @if(! $g['projects'])
+                @if($g['loans'])
+                    <article class="card overflow-hidden mb-4">
+                        <header class="flex items-center gap-3 px-5 py-3 border-b border-line bg-surface-2/50"><x-icon name="building" class="size-4 text-muted"/><h3 class="font-semibold">{{ __('Borclar: şirkətlərarası və təsisçi') }}</h3></header>
+                        <ul class="divide-y divide-line">
+                            @foreach($g['loans'] as $row)
+                                <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                                    <div class="min-w-0 flex-1"><span class="font-medium">{{ $row['who'] ?? '—' }}</span>
+                                        <div class="text-xs text-muted">{{ $row['what'] }} · {{ __('son hərəkət') }} {{ $row['since'] }}</div></div>
+                                    <span class="font-mono font-semibold text-sm">{{ $fmt($row['amounts']) }}</span>
+                                    <a href="{{ $row['url'] }}" class="btn btn-secondary btn-sm">{{ __('Ətraflı bax') }} <x-icon name="arrow-right" class="size-3.5"/></a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </article>
+                @endif
+                @if(! $g['projects'] && ! $g['loans'])
                     <div class="card"><x-empty icon="check-circle" :title="__('Öhdəlik yoxdur')" :text="__('Bu növ üzrə açıq öhdəlik yoxdur.')"/></div>
-                @else
+                @elseif($g['projects'])
                     <div class="space-y-4">
                         @foreach($g['projects'] as $p)
                             <article class="card overflow-hidden">

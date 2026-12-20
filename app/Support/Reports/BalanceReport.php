@@ -192,6 +192,18 @@ class BalanceReport
                     $e->signed(), route('founders.edit', $e)])->values()->all());
         }
 
+        // 76: the loans between the companies (what this one owes, less what it is owed, as 1C keeps them) — after the latest 1C figure of 76
+        $after = isset($given['76']) ? $given['76']->last()->entry_date->toDateString() : null;
+        $me = (int) tenant()?->id;
+        $loans = \App\Models\CompanyLoan::where('loan_date', '<=', $date.' 23:59:59')->when($after, fn ($q) => $q->where('loan_date', '>', $after.' 23:59:59'))
+            ->with('from', 'to')->orderBy('loan_date')->orderBy('id')->get();
+        foreach (\App\Models\CompanyLoan::positions($loans, $me) as $p) {
+            $liab['76'] ??= $line(__(\App\Models\BalanceEntry::LINES['76']));
+            $any = true;
+            $put($liab, '76', $p['amount'], $p['currency'], ($p['amount'] > 0 ? __('Borc aldığımız şirkət') : __('Borc verdiyimiz şirkət')).' · '.$p['company']?->name.($after ? ' · '.__('1C qalığından sonra') : ''), route('company-loans.index'),
+                $p['loans']->map(fn ($l) => [$l->loan_date, $l->from?->name.' → '.$l->to?->name.($l->contract_no ? ' · № '.$l->contract_no : ''), $l->signedFor($me), route('company-loans.index')])->values()->all());
+        }
+
         if ($any) {   // in the sheet's order: 1, 2, 41, 50 … / 60, 64, 68 …, 80, 85, 88
             uksort($assets, fn ($a, $b) => (float) $a <=> (float) $b);
             uksort($liab, fn ($a, $b) => (float) $a <=> (float) $b);

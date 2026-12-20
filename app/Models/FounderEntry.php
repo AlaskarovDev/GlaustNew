@@ -17,6 +17,18 @@ class FounderEntry extends Model
     /** The bank category of their movements: what the cash flow lists them under. */
     public const CATEGORIES = ['in' => 'Təsisçi qoyuluşu', 'out' => 'Təsisçiyə qaytarılma'];
 
+    /** What the money is: only a loan (and its return) makes a debt to the founder. By direction. */
+    public const NATURES = ['in' => ['loan' => 'Borc (qaytarılmalıdır)', 'capital' => 'Nizamnamə kapitalı (borc deyil)'],
+        'out' => ['loan' => 'Borcun qaytarılması', 'dividend' => 'Dividend (borca aid deyil)']];
+
+    /** What is owed to each founder, by currency: + the company owes, − it has paid back more than it got. */
+    public static function owed(\Illuminate\Support\Collection $entries): \Illuminate\Support\Collection
+    {
+        return $entries->where('nature', 'loan')->groupBy('founder')
+            ->map(fn ($g) => $g->groupBy('currency')->map(fn ($c) => round($c->sum(fn ($e) => $e->signed()), 2))->filter(fn ($v) => abs($v) >= 0.005))
+            ->filter->isNotEmpty()->sortKeys();
+    }
+
     protected $guarded = ['id', 'company_id'];
 
     protected function casts(): array

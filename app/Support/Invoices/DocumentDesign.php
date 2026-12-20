@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * A company's own look of the buyer's documents. Its settings: documents.design (a folder of views in pdf/), documents.heading and
- * documents.seller_block (what a new document starts with), documents.stamp and documents.signature (private files put on the PDF).
+ * documents.seller_block, documents.payment_terms_en|ru and documents.delivery_terms_en|ru (what a new document starts with), documents.stamp and documents.signature (private files put on the PDF).
  */
 class DocumentDesign
 {

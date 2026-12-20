@@ -23,6 +23,8 @@ class DocumentDesignTest extends TestCase
         $company->putSetting('documents.design', 'red');
         $company->putSetting('documents.heading', 'TEST LLC');
         $company->putSetting('documents.seller_block', "Test LLC\ninfo@example.com");
+        $company->putSetting('documents.delivery_terms_en', 'DAP Test, 2 weeks');
+        $company->putSetting('documents.payment_terms_ru', '50% предоплата');
         $company->save();
 
         $this->get(route('settings.company'))->assertOk()->assertSee('name="stamp"', false);
@@ -35,6 +37,7 @@ class DocumentDesignTest extends TestCase
         foreach (['proforma', 'specification', 'commercial'] as $kind) {
             $doc = $this->inTenant($admin, fn () => SalesDocument::where('kind', $kind)->firstOrFail());
             $this->assertSame(['TEST LLC', "Test LLC\ninfo@example.com"], [$doc->heading, $doc->seller_block]);
+            $this->assertSame($kind === 'specification' ? ['50% предоплата', null] : ['100% advance payment', 'DAP Test, 2 weeks'], [$doc->payment_terms, $doc->delivery_terms], $kind);
             $pdf = $this->get(route('sales-documents.pdf', $doc))->assertOk()->getContent();
             $this->assertStringStartsWith('%PDF', $pdf);
             $this->assertMatchesRegularExpression('/MediaBox \\[0\\.000 0\\.000 612\\.000 792\\.000\\]/', $pdf, $kind);

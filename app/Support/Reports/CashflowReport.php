@@ -23,7 +23,8 @@ use Illuminate\Support\Collection;
  *   every foreign currency is followed in lots at CBAR of the day it comes in (its AZN book value); a lot that leaves
  *   gives lot × (in rate − out rate), the balance at each month end gives book AZN − balance × the month-end rate.
  *   The bank's spread on conversions stays in «Kurs fərqi» (the conversions leave at CBAR), so nothing counts twice.
- * The opening of the first month is everything before it, so the months chain: closing = opening + in − out + other.
+ * The opening of the first month is what the accounts had when they were entered (their opening balances, AZN at CBAR of
+ * that day) and everything before it; an account opened later within the range adds its balance in that month. So the months chain: closing = opening + in − out + other.
  */
 class CashflowReport
 {
@@ -89,14 +90,25 @@ class CashflowReport
         }
         $sum = fn (array $groups, callable $keep) => array_sum(array_map(fn ($g) => array_sum(array_filter($g['months'], $keep, ARRAY_FILTER_USE_KEY)), $groups));
 
+        // the accounts' own opening balances: those opened by the first month are in its opening, later ones come in their month
+        $other = $this->other;
+        $opened = [];
+        foreach ($this->whole() ? $this->accountOpenings() : [] as $o) {
+            if ($o['day'] === null || substr($o['day'], 0, 7) <= $from) {
+                $opened[] = ['l' => __('Açılış qalığı').' · '.$o['name'], 'v' => $o['azn']];
+            } else {
+                $this->add($other, 'opened', __('Hesabların açılış qalığı'), 'opened', $o['day'], $o['azn'], 0, null, ['t' => $o['name'], 'c' => $o['calc']]);
+            }
+        }
         // whatever happened before the first month opens it
-        $opening = $sum($this->in, fn ($m) => $m < $from) - $sum($this->out, fn ($m) => $m < $from) + $sum($this->other, fn ($m) => $m < $from);
+        $opening = array_sum(array_column($opened, 'v'))
+            + $sum($this->in, fn ($m) => $m < $from) - $sum($this->out, fn ($m) => $m < $from) + $sum($this->other, fn ($m) => $m < $from);
         $in = $out = $oth = $net = $open = $close = [];
         foreach ($months as $m) {
             $open[$m] = round($opening, 2);
             $in[$m] = round($sum($this->in, fn ($k) => $k === $m), 2);
             $out[$m] = round($sum($this->out, fn ($k) => $k === $m), 2);
-            $oth[$m] = round($sum($this->other, fn ($k) => $k === $m), 2);
+            $oth[$m] = round($sum($other, fn ($k) => $k === $m), 2);
             $net[$m] = round($in[$m] - $out[$m] + $oth[$m], 2);
             $opening += $net[$m];
             $close[$m] = round($opening, 2);
@@ -112,7 +124,7 @@ class CashflowReport
         $before = ['in' => round($sum($this->in, fn ($m) => $m < $from), 2), 'out' => round($sum($this->out, fn ($m) => $m < $from), 2),
             'other' => round($sum($this->other, fn ($m) => $m < $from), 2)];
 
-        return ['months' => $months, 'before' => $before, 'income' => $rows($this->in), 'payments' => $rows($this->out), 'other' => $rows($this->other),
+        return ['months' => $months, 'before' => $before, 'opened' => $opened, 'income' => $rows($this->in), 'payments' => $rows($this->out), 'other' => $rows($other),
             'opening' => $open, 'closing' => $close, 'in' => $in, 'out' => $out, 'oth' => $oth, 'net' => $net, 'first' => $first, 'last' => $last,
             'revalued' => $this->whole(), 'cash' => $this->whole() ? $this->cash($months) : null, 'revalWarn' => array_values(array_unique(array_column(array_filter($this->revalWarn, fn ($w) => $w[0] >= $from && $w[0] <= $to), 1)))];
     }
@@ -130,6 +142,29 @@ class CashflowReport
         $side[$key] ??= ['label' => $label, 'kind' => $kind, 'order' => $order, 'url' => $url, 'months' => [], 'items' => []];
         $side[$key]['months'][$m] = ($side[$key]['months'][$m] ?? 0) + $azn;
         $side[$key]['items'][$m][] = ['d' => azdate($day), 's' => $day, 't' => $why['t'] ?? $label, 'c' => $why['c'] ?? null, 'u' => $why['u'] ?? null, 'v' => round($azn, 2)];
+    }
+
+    /**
+     * What each account had when it was entered, in AZN — a currency one at CBAR of its opening day, the same value its
+     * revaluation starts from (without that rate it is left out of both, with a warning there).
+     *
+     * @return list<array{name: string, day: ?string, azn: float, calc: ?string}>
+     */
+    private function accountOpenings(): array
+    {
+        $rates = app(\App\Services\Cbar\CurrencyRates::class);
+        $out = [];
+        foreach (\App\Models\BankAccount::orderBy('bank_name')->orderBy('name')->get() as $a) {
+            $v = (float) $a->opening_balance;
+            $day = $a->opening_date?->format('Y-m-d');
+            $azn = $a->currency === 'AZN';
+            $r = $azn ? 1.0 : ($day && $v > 0.005 ? $rates->tryRate($a->currency, $day) : null);
+            if (abs($v) >= 0.005 && $r) {
+                $out[] = ['name' => $a->name, 'day' => $day, 'azn' => round($v * $r, 2), 'calc' => self::calc($v, $a->currency, $azn ? null : $r)];
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -70,6 +70,32 @@ class CashflowReportTest extends TestCase
         $this->get(route('analytics.show', 'cashflow'))->assertOk();
     }
 
+    /** The accounts' own opening balances are in the opening of the first month; one opened later comes in its month. Closing = money on the accounts. */
+    public function test_the_accounts_opening_balances_open_the_first_month(): void
+    {
+        [$admin] = $this->row3();
+        $this->inTenant($admin, function () {
+            $make = fn ($name, $cur, $v, $day) => \App\Models\BankAccount::create(['name' => $name, 'bank_name' => 'B', 'currency' => $cur, 'opening_balance' => $v, 'opening_date' => $day, 'is_active' => true]);
+            $rate = app(\App\Services\Cbar\CurrencyRates::class)->rate('EUR', '2025-01-07');
+            $build = fn (string $from) => (new CashflowReport)->build($from, '2025-02');
+            $was = $build('2025-01');
+            $make('Manat', 'AZN', 5000, '2025-01-01');
+            $make('Avro', 'EUR', 100, '2025-01-07');
+            $now = $build('2025-01');
+            $opened = 5000 + round(100 * $rate, 2);
+            $this->assertEqualsWithDelta($was['opening']['2025-01'] + $opened, $now['opening']['2025-01'], 0.001);
+            $this->assertSame($opened, array_sum(array_column($now['opened'], 'v')));
+            // the chain holds, and its end moves by what the two accounts hold
+            $this->assertSame($now['closing']['2025-01'], $now['opening']['2025-02']);
+            $this->assertEqualsWithDelta($now['cash']['total']['2025-02'] - $was['cash']['total']['2025-02'], $now['closing']['2025-02'] - $was['closing']['2025-02'], 0.011);
+            // a range that starts earlier: the same end, the balances come in January
+            $early = $build('2024-12');
+            $this->assertEqualsWithDelta($now['closing']['2025-02'], $early['closing']['2025-02'], 0.011);
+            $this->assertSame([], $early['opened']);
+            $this->assertSame($opened, collect($early['other'])->firstWhere('kind', 'opened')['values']['2025-01']);
+        });
+    }
+
     /**
      * «Valyutanın yenidən qiymətləndirilməsi»: the January 2025 example — the December rouble lot sold on 07.01, the January
      * lot sold the next day, euros bought and paid out with a remainder revalued at the month end.

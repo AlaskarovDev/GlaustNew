@@ -72,10 +72,10 @@
                 'lines' => [['l' => __('Cəmi gəlirlər'), 'v' => $in], ['l' => __('Cəmi ödənişlər'), 'v' => -$out], ['l' => __('Valyutanın yenidən qiymətləndirilməsi'), 'v' => $oth]], 'v' => $in - $out + $oth];
             $open = $m ? $data['opening'][$m] : $openFirst;
             $why["open|{$k}"] = ['h' => __('Dövrün əvvəlinə qalıq'), 's' => $s,
-                'f' => $m && $m !== $from ? __('Əvvəlki ayın sonuna qalıq') : __(':v1 ayından əvvəlki bütün daxilolmalar − ödənişlər', ['v1' => $label($from)]),
+                'f' => $m && $m !== $from ? __('Əvvəlki ayın sonuna qalıq') : __('Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər', ['v1' => $label($from)]),
                 'lines' => $m && $m !== $from
                     ? [['l' => __('Dövrün sonuna qalıq').' · '.$label($months[$i - 1]), 'v' => $data['closing'][$months[$i - 1]]]]
-                    : [['l' => __('Əvvəlki daxilolmalar'), 'v' => $data['before']['in']], ['l' => __('Əvvəlki ödənişlər'), 'v' => -$data['before']['out']], ['l' => __('Valyutanın yenidən qiymətləndirilməsi'), 'v' => $data['before']['other']]],
+                    : [...$data['opened'], ['l' => __('Əvvəlki daxilolmalar'), 'v' => $data['before']['in']], ['l' => __('Əvvəlki ödənişlər'), 'v' => -$data['before']['out']], ['l' => __('Valyutanın yenidən qiymətləndirilməsi'), 'v' => $data['before']['other']]],
                 'v' => $open];
             $why["close|{$k}"] = ['h' => __('Dövrün sonuna qalıq'), 's' => $s, 'f' => __('Dövrün əvvəlinə qalıq + Xalis pul axını'),
                 'lines' => [['l' => __('Dövrün əvvəlinə qalıq'), 'v' => $open], ['l' => __('Xalis pul axını'), 'v' => $in - $out + $oth]], 'v' => $m ? $data['closing'][$m] : $closeLast];

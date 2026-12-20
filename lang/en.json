@@ -3854,5 +3854,8 @@
     "Sətrin adı": "Row name",
     "Əlavə sətirlər PDF-də Insurance ilə TOTAL arasında görünür və cəmə əlavə olunur; endirim üçün mənfi məbləğ yazın.": "Added rows appear on the PDF between Insurance and TOTAL and count in the total; for a discount enter a negative amount.",
     "Sənədin içində nömrə tapılmadı — faylın adından götürüldü. Yoxlayın.": "No number was found in the document — taken from the file name. Please check it.",
-    "Komissiyanın yazıldığı valyuta": "Currency the fee is entered in"
+    "Komissiyanın yazıldığı valyuta": "Currency the fee is entered in",
+    "Açılış qalığı": "Opening balance",
+    "Hesabların açılış qalığı": "Opening balances of the accounts",
+    "Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər": "Opening balances of the accounts + all money in − out before :v1"
 }

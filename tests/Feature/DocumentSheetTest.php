@@ -112,9 +112,10 @@ class DocumentSheetTest extends TestCase
         $ci = $this->doc($admin, 'commercial');
         $this->post(route('sales-documents.refresh', $ci))->assertSessionHas('success');
         $this->assertCount(2, $this->doc($admin, 'commercial')->extra_rows);
-        $this->save($pf, $pf->lines, $sheet, ['extra_rows' => [['label' => '', 'amount' => '5']]])->assertSessionHasErrors('extra_rows.0.label');
+        $posted = array_map(fn ($l) => ['calc' => json_encode($l['calc'])] + $l, $pf->lines);
+        $this->save($pf, $posted, $sheet, ['extra_rows' => [['label' => '', 'amount' => '5']]])->assertSessionHasErrors('extra_rows.0.label');
         // removed
-        $this->save($pf, $pf->lines, $sheet)->assertSessionHasNoErrors();
+        $this->save($pf, $posted, $sheet)->assertSessionHasNoErrors();
         $this->assertNull($this->doc($admin, 'proforma')->extra_rows);
     }
 

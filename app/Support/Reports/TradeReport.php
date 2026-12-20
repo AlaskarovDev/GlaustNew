@@ -74,7 +74,7 @@ class TradeReport
             'buyer_no' => $c('docs', __('Alıcı fakturası №'), 'text', null, [], 'F', __('Alıcıya (məs. Axios) proforma / Commercial Invoice nömrəsi; fakturasız məbləğdə — onun nömrəsi.')),
             'buyer_date' => $c('docs', __('Alıcı fakturasının tarixi'), 'date', null, [], 'G'),
             'H' => $c('docs', __('Alıcı fakturası'), 'cur:saleCur', null, [], 'H', __('Alıcıya fakturanın məbləği, satış valyutasında: Commercial Invoice varsa o, yoxdursa proforma.')),
-            'I' => $c('docs', __('Logistika (proqnoz)'), 'cur:logCur', null, [], 'I', __('Fakturada daxil edilən logistika xərci (proqnoz və ya dəqiq).')),
+            'I' => $c('docs', __('Logistika (proqnoz)'), 'cur:logCur', null, [], 'I', __('Logistika xərci (proqnoz və ya dəqiq): Commercial Invoice və ya proformada düzəldilibsə oradakı, yoxsa fakturadakı.')),
             'J' => $c('docs', __('Köçürmə komissiyası'), 'cur:cur', __('Satıcıya ödənişlərin bank komissiyası; ödəniş yoxdursa — bankın qaydası ilə (0,25%, ən az 25, ən çox 300)'), ['D'], 'J'),
 
             'K' => $c('forecast', __('Hesab verilən tarix'), 'date', null, [], 'K', __('RUB çevirməsində seçilən tarix — alıcıya fakturanın kəsildiyi gün.')),
@@ -269,7 +269,7 @@ class TradeReport
         $r['buyer_no'] = $sale?->number ?? ($inv->isManual() ? ($inv->sale_number ?: $inv->number) : null);
         $r['buyer_date'] = $sale?->doc_date ?? ($inv->isManual() ? ($inv->sale_date ?? $inv->invoice_date) : null);
         $r['H'] = $H = $sale ? $sale->grandTotal() : $inv->saleTotal();
-        $r['I'] = $inv->logistics_amount !== null ? (float) $inv->logistics_amount : null;
+        $r['I'] = \App\Support\Invoices\PlannedLogistics::for($inv, $deal->salesDocuments)['amount'];
         $r['J'] = $J = $sp->isNotEmpty() ? round((float) $sp->sum('fee_amount') * $k, 2) : (\App\Models\SupplierPayment::feeFor($cur, $D, $inv->fx_date ?? $inv->invoice_date)['amount'] ?? null);
 
         // forecast at the date our invoice is issued
@@ -351,7 +351,7 @@ class TradeReport
             $r['BD'] = $AZ ? $BC / $AZ : null;
         } else {
             $r['AX'] = $r['AY'] = $r['AZ'] = $r['BA'] = $r['BD'] = null;
-            $BC = $r['BC'] = $acts->isEmpty() && ! $inv->logistics_amount ? 0.0 : null;
+            $BC = $r['BC'] = $acts->isEmpty() && ! $r['I'] ? 0.0 : null;
             $BB = $r['BB'] = 0.0;
         }
 

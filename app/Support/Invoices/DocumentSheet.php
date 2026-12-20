@@ -129,6 +129,7 @@ class DocumentSheet
         $num = fn ($k) => is_numeric($s[$k] ?? null) && $s[$k] >= 0 && $s[$k] < 1e12 ? (float) $s[$k] : 0.0;
 
         return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'), 'round' => self::digits($s['round'] ?? null), 'fx' => self::postedFx($s['fx'] ?? null),
+            'seller_logistics' => (float) $doc->sourceInvoice->logistics_total,   // see PlannedLogistics
             'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate']))];
     }
 

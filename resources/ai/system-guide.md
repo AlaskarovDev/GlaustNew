@@ -486,7 +486,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - A missing CBAR rate stops the save.
 
 ### 3.10 Tab «Logistika» (logistics invoices, payments, acts)
-- **«Fakturada qeyd olunan logistika ödənişi»:** the planned logistics from step 1 of each seller invoice. Shows «Qalır», «Plandan artıq» or «Tam invoys edilib».
+- **«Fakturada qeyd olunan logistika ödənişi»:** the planned logistics of each seller invoice: from step 1, or, when «Logistika xərci» was changed in the calculation table of the Commercial Invoice (else of the proforma), the figure from there. The card then says which document it comes from and what the seller's invoice has; the seller's invoice itself does not change. The obligations, the profit and the reports use the same figure. If the logistics cost is changed on the seller's invoice later, that newer figure counts until the document is saved again. Shows «Qalır», «Plandan artıq» or «Tam invoys edilib».
 - **Add a logistics invoice:**
   1. Click «Logistika invoysu əlavə et».
   2. Fill «Logistika şirkəti» (from CRM), «Invoys nömrəsi», «Invoys tarixi», «Ödənişin məbləği», «Valyuta» and «Hansı fakturanın logistikası».

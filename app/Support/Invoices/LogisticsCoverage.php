@@ -13,15 +13,19 @@ use Illuminate\Support\Collection;
  */
 class LogisticsCoverage
 {
-    /** @return array{currency: ?string, planned: float, covered: float, left: float, count: int} */
-    public static function for(Invoice $invoice, Collection $acts): array
+    /**
+     * @param  Collection  $docs  the Trade's sales documents: the plan corrected on them counts (see PlannedLogistics)
+     * @return array{currency: ?string, planned: float, covered: float, left: float, count: int, document: ?\App\Models\SalesDocument}
+     */
+    public static function for(Invoice $invoice, Collection $acts, Collection $docs): array
     {
         $cur = $invoice->logistics_currency;
-        $planned = (float) ($invoice->logistics_amount ?? 0);
+        $plan = PlannedLogistics::for($invoice, $docs);
+        $planned = (float) $plan['amount'];
         $mine = $acts->where('invoice_id', $invoice->id);
         $covered = round($mine->sum(fn (LogisticsAct $a) => self::in($a, $cur)), 2);
 
-        return ['currency' => $cur, 'planned' => $planned, 'covered' => $covered, 'left' => round(max(0, $planned - $covered), 2), 'count' => $mine->count()];
+        return ['currency' => $cur, 'planned' => $planned, 'covered' => $covered, 'left' => round(max(0, $planned - $covered), 2), 'count' => $mine->count(), 'document' => $plan['document']];
     }
 
     /** A logistics invoice's amount in $currency (its own amount when the currency matches, else via its stored CBAR values). */

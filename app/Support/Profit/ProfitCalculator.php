@@ -119,16 +119,17 @@ class ProfitCalculator
             'forecast' => null, 'act' => null, 'settle' => null, 'bank' => null, 'estimated' => false, 'notes' => []];
 
         /* 1. Forecast */
+        $planned = \App\Support\Invoices\PlannedLogistics::for($inv, $deal->salesDocuments)['amount'];
         if ($inv->fx_base_azn && $inv->fx_target_azn && $H !== null) {
             $N = (float) $inv->fx_base_azn;
             $O = (float) $inv->fx_target_azn;
             $P = $D * $N;
             $Q = $H * $O;
             $R = 0.0;
-            if ($inv->logistics_amount) {
+            if ($planned) {
                 $lc = $inv->logistics_currency;
                 $lr = $lc === $cur ? $N : ($lc === $saleCur ? $O : $this->rate($lc, $inv->fx_date));
-                $R = (float) $inv->logistics_amount * ($lr ?? 0);
+                $R = $planned * ($lr ?? 0);
             }
             $fee = BankFee::for($cur, $D, $N, $cur === 'EUR' ? $N : $this->rate('EUR', $inv->fx_date), $inv->fx_date);
             $S = $fee ? $fee['amount'] * $N : 0.0;
@@ -144,7 +145,7 @@ class ProfitCalculator
             ->merge($sharedActs->map(fn (LogisticsAct $a) => ['act' => $a, 'k' => $share]))->values();
 
         // planned logistics not yet invoiced by any logistics company (e.g. a second carrier still to come)
-        $logLeft = $acts->isNotEmpty() ? \App\Support\Invoices\LogisticsCoverage::for($inv, $deal->logisticsActs)['left'] : 0.0;
+        $logLeft = $acts->isNotEmpty() ? \App\Support\Invoices\LogisticsCoverage::for($inv, $deal->logisticsActs, $deal->salesDocuments)['left'] : 0.0;
 
         /* 2. At the act date */
         if ($actRows->isNotEmpty() && $H !== null) {
@@ -207,9 +208,9 @@ class ProfitCalculator
                         $BC += $a->remaining() * ($this->rate($a->currency, $today) ?? 0) * $r['k'];
                     }
                 }
-            } elseif ($inv->logistics_amount) {
+            } elseif ($planned) {
                 $estimated = true;
-                $BC = (float) $inv->logistics_amount * ($this->rate($inv->logistics_currency, $today) ?? 0);
+                $BC = $planned * ($this->rate($inv->logistics_currency, $today) ?? 0);
                 $row['notes'][] = __('Logistika aktı hələ yoxdur — logistika proqnoz məbləği ilə, bugünkü CBAR kursu ilə götürülüb.');
             }
 

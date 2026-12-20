@@ -56,7 +56,7 @@ class DealObligations
         $delivered = $deal->status === 'completed' || ($acts->isNotEmpty() && $acts->every(fn ($a) => $a->act_date !== null));
         $logistics = [];
         foreach ($delivered ? collect() : $supplierInvoices->filter(fn ($i) => $i->hasLogistics() && in_array($i->id, $proformaFor, true)) as $inv) {
-            $cov = \App\Support\Invoices\LogisticsCoverage::for($inv, $acts);
+            $cov = \App\Support\Invoices\LogisticsCoverage::for($inv, $acts, $deal->salesDocuments);
             if ($cov['count'] === 0 && $cov['left'] > 0.01) {   // no real invoice yet: the estimate stands
                 $logistics[] = ['invoice' => $inv->number.($cov['count'] ? ' · '.__('qalan') : ''), 'amount' => $cov['left'], 'currency' => $inv->logistics_currency, 'mode' => $inv->logistics_mode];
             }

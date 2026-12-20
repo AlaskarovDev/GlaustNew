@@ -67,6 +67,40 @@ class DocumentSheetTest extends TestCase
         $this->assertNull($this->doc($admin, 'commercial')->sheet);
     }
 
+    /** The planned logistics of the Trade is the one of the Commercial Invoice, not only the seller's invoice's. */
+    public function test_the_planned_logistics_follows_the_commercial_invoice(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $deal = fn () => \App\Models\Deal::find($inv->deal_id);
+        $due = fn () => $this->inTenant($admin, fn () => \App\Support\DealObligations::for($deal())['logistics']['due']['EUR'] ?? null);
+        $plan = fn () => $this->inTenant($admin, fn () => \App\Support\Invoices\PlannedLogistics::for(Invoice::find($inv->id), $deal()->salesDocuments)['amount']);
+        $sheet = ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 94.8];
+        $this->assertSame(10200.0, $plan());
+        $before = $due();
+
+        $pf = $this->doc($admin, 'proforma');
+        $this->save($pf, $pf->lines, ['logistics' => 10900] + $sheet)->assertSessionHasNoErrors();
+        $this->assertSame(10900.0, $plan());
+        $ci = $this->doc($admin, 'commercial');
+        $this->save($ci, $ci->lines, ['logistics' => 11000] + $sheet)->assertSessionHasNoErrors();
+        $this->assertSame(11000.0, $plan(), 'the Commercial Invoice comes first');
+        if ($before !== null) {
+            $this->assertEqualsWithDelta($before + 800, $due(), 0.011);
+        }
+        $this->get(route('deals.show', ['deal' => $inv->deal_id, 'tab' => 'logistics']))->assertOk()->assertSee(num(11000))->assertSee('fakturada '.num(10200));
+        $this->assertSame('10200.00', $this->inTenant($admin, fn () => Invoice::find($inv->id))->logistics_amount);
+
+        // typed by hand on the lines: their sum
+        $lines = array_map(fn ($l) => ['calc' => json_encode(['n' => ['I' => 1000], 't' => ['I']])] + $l, $ci->lines);
+        $this->save($ci, $lines, ['logistics' => 11000] + $sheet)->assertSessionHasNoErrors();
+        $this->assertSame(1000.0 * count($lines), $plan());
+
+        // the cost entered on the invoice afterwards is the newer word
+        $this->post(route('invoices.logistics', $inv), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '12000', 'logistics_currency' => 'EUR']);
+        $this->assertSame(12000.0, $plan());
+    }
+
     /** Our debt to the seller follows the quantity and the purchase price corrected on the proforma or the commercial invoice — once. */
     public function test_the_debt_to_the_seller_follows_the_purchase_side(): void
     {

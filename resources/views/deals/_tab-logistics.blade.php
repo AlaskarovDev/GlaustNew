@@ -7,7 +7,7 @@
     $today = today()->toDateString();
     $failedNew = $errors->any() && old('logistics_invoice_number') !== null && ! old('edit_act');
     // the next logistics invoice most likely covers what is still open (e.g. a second carrier)
-    $coverage = $withLogistics->mapWithKeys(fn ($i) => [$i->id => \App\Support\Invoices\LogisticsCoverage::for($i, $acts)]);
+    $coverage = $withLogistics->mapWithKeys(fn ($i) => [$i->id => \App\Support\Invoices\LogisticsCoverage::for($i, $acts, $deal->salesDocuments)]);
     $openInvoice = $withLogistics->first(fn ($i) => $coverage[$i->id]['left'] > 0.01) ?? $withLogistics->first();
 @endphp
 
@@ -20,7 +20,7 @@
 @else
     <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         @foreach($withLogistics as $inv)
-            @php $invActs = $acts->where('invoice_id', $inv->id); $cov = \App\Support\Invoices\LogisticsCoverage::for($inv, $acts); @endphp
+            @php $invActs = $acts->where('invoice_id', $inv->id); $cov = $coverage[$inv->id]; @endphp
             <a href="{{ route('invoices.show', $inv) }}" class="card card-hover p-4 block">
                 <div class="flex items-start justify-between gap-2">
                     <div><div class="text-xs text-muted">{{ __('Faktura') }}</div><div class="font-mono font-semibold">{{ $inv->number }}</div></div>
@@ -29,7 +29,8 @@
                         @if($inv->approval_status)@php [$al, $at] = \App\Models\Invoice::APPROVAL_STATUSES[$inv->approval_status]; @endphp<span class="badge badge-{{ $at }}">{{ __($al) }}</span>@endif
                     </div>
                 </div>
-                <div class="mt-3 text-xl font-mono font-semibold">{{ money($inv->logistics_amount, $inv->logistics_currency) }}</div>
+                <div class="mt-3 text-xl font-mono font-semibold">{{ money($cov['planned'], $cov['currency']) }}</div>
+                @if($cov['document'])<div class="text-xs text-brand mt-1">{{ __(':v1 üzrə · fakturada :v2', ['v1' => $cov['document']->title().' '.$cov['document']->number, 'v2' => money($inv->logistics_amount, $inv->logistics_currency)]) }}</div>@endif
                 <div class="text-xs text-muted mt-1">
                     @if($invActs->isNotEmpty()){{ __('Logistika invoysları:') }} {!! $invActs->groupBy('currency')->map(fn ($g, $c) => e(money($g->sum('amount'), $c)))->implode(' · ') !!}@if($invActs->pluck('counterparty_id')->filter()->unique()->count() > 1) · {{ $invActs->pluck('counterparty_id')->filter()->unique()->count() }} {{ __('şirkət') }}@endif @else {{ __('Logistika invoysu hələ yoxdur') }} @endif
                 </div>

@@ -394,6 +394,14 @@ class DealInvoiceTest extends TestCase
         // the document's number is on every line without its own; a line's own number stays
         $two = \App\Support\Invoices\InvoicePdfReader::analysis(['lines' => [$answer['lines'][0], ['proforma' => 'PVF-OTHER'] + $answer['lines'][0]]] + $answer);
         $this->assertSame(['PVF26077082', 'PVF-OTHER'], array_column(\App\Support\Invoices\AnyInvoiceSheet::rows($two['raw'], $two['map']), 'proforma'));
+        // no number in the document: the one in its file name, and the review says so
+        $none = \App\Support\Invoices\InvoicePdfReader::analysis(['number' => ''] + $answer, 'Proforma PVF26077082.pdf');
+        $this->assertSame(['PVF26077082', true, 'PVF26077082'], [$none['number'], $none['number_from_name'], \App\Support\Invoices\AnyInvoiceSheet::rows($none['raw'], $none['map'])[0]['proforma']]);
+        $this->assertFalse(\App\Support\Invoices\InvoicePdfReader::analysis($answer, 'Proforma 999999.pdf')['number_from_name'], 'the number in the document wins');
+        foreach (['PFI 70012345_Firma_.pdf' => '70012345', 'FIRMA SO1234500011 - 11F.pdf' => 'SO1234500011', 'Invoice XX01.xlsx' => 'XX01', 'Proforma-10040 (2).pdf' => '10040',
+            'proforma_25.11.2026.pdf' => null, 'Proforma 20261125.pdf' => null, 'Proforma 2026.pdf' => null, 'Proforma 2.pdf' => null, 'IMG_20261125_174947.jpg' => null, 'WhatsApp Image 2026-11-25 at 17.49.47.jpeg' => null, 'faktura.pdf' => null] as $file => $want) {
+            $this->assertSame($want, \App\Support\Invoices\DocumentNumber::fromFileName($file), $file);
+        }
         // the seller and the billed company are not this Trade's: a warning, and nothing is saved until it is confirmed
         $this->get($url)->assertSee('data-testid="party-warning"', false)->assertSee('Başqa Alıcı LLC')->assertSee('istehsaldan əvvəl');
         $this->post($url, ['invoice_date' => $date])->assertSessionHas('error');

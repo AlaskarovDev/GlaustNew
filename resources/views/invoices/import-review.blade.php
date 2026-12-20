@@ -177,6 +177,7 @@
                 <x-field :label="__('Proforma nömrəsi (sətirdə yoxdursa)')" name="number">
                     <input name="number" :value="number" @input="const before = number.trim(); number = $event.target.value; fillNumber(before)" class="input font-mono" placeholder="{{ __('məs: 10040') }}">
                     @unless($analysis['number'])<p class="text-[11px] text-saffron mt-1">{{ __('Faylda nömrə tapılmadı — yazın (və ya cədvəldə «Proforma №» sütununu doldurun).') }}</p>@endunless
+                    @if($analysis['number_from_name'] ?? false)<p class="text-[11px] text-saffron mt-1" data-testid="number-from-name">{{ __('Sənədin içində nömrə tapılmadı — faylın adından götürüldü. Yoxlayın.') }}</p>@endif
                 </x-field>
                 <x-field :label="__('Faktura tarixi')" name="invoice_date" required>
                     <input type="date" name="invoice_date" value="{{ old('invoice_date', $analysis['invoice_date'] ?? $import['invoice_date']) }}" max="{{ today()->toDateString() }}" class="input" required>

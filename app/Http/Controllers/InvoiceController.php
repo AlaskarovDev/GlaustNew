@@ -12,6 +12,7 @@ use App\Support\Export\SpreadsheetExporter;
 use App\Rules\SpreadsheetFile;
 use App\Jobs\ReadInvoicePdf;
 use App\Support\Invoices\AnyInvoiceSheet;
+use App\Support\Invoices\DocumentNumber;
 use App\Support\Invoices\InvoicePdfReader;
 use App\Support\Invoices\PartyCheck;
 use App\Support\Invoices\PaymentPlan;
@@ -69,6 +70,10 @@ class InvoiceController extends Controller
             report($e);
 
             return back()->with('error', __('Fayl Excel kimi oxunmadı (.xlsx, .xls və ya .csv olmalıdır).'));
+        }
+        // no number in the sheet: the one in the file's name, to be checked on the review
+        if (! $analysis['number'] && ! isset($analysis['map']['proforma']) && ($fromName = DocumentNumber::fromFileName($file->getClientOriginalName()))) {
+            $analysis = ['number' => $fromName, 'number_from_name' => true] + $analysis;
         }
 
         $token = (string) Str::uuid();

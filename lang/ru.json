@@ -3852,5 +3852,6 @@
     "Sətirlər üzrə cəmi:": "Итого по строкам:",
     "Sətrin adı (məs: Discount)": "Название строки (напр.: Discount)",
     "Sətrin adı": "Название строки",
-    "Əlavə sətirlər PDF-də Insurance ilə TOTAL arasında görünür və cəmə əlavə olunur; endirim üçün mənfi məbləğ yazın.": "Дополнительные строки видны в PDF между Insurance и TOTAL и входят в итог; для скидки укажите отрицательную сумму."
+    "Əlavə sətirlər PDF-də Insurance ilə TOTAL arasında görünür və cəmə əlavə olunur; endirim üçün mənfi məbləğ yazın.": "Дополнительные строки видны в PDF между Insurance и TOTAL и входят в итог; для скидки укажите отрицательную сумму.",
+    "Sənədin içində nömrə tapılmadı — faylın adından götürüldü. Yoxlayın.": "В самом документе номер не найден — взят из имени файла. Проверьте."
 }

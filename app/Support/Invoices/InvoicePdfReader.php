@@ -29,7 +29,7 @@ Lines:
 
 Numbers: write every number as plain digits with a dot as the decimal separator and no thousands separators: «96000», «1.487», «142752.00». Documents often use the European format where «96.000» is ninety-six thousand and «1,4870» is one point four eight seven. Decide each number's format from the document and make sure quantity × unit_price ≈ total for every line before you answer; if a value is printed across two lines (e.g. «1,487» and «0» below), join it.
 
-Also: number = the invoice / proforma number; invoice_date = its date as YYYY-MM-DD (two-digit years are 20xx); currency = the ISO code (EUR, USD, RUB, CNY, TRY, GBP, AZN...); seller = the issuing company (add the brand or group printed on the document in brackets) and seller_vat = its tax / VAT number; buyer = the company the document is billed to (not the delivery address or a bank) and buyer_vat = its tax / VAT number; leave any of them empty when the document does not say; notes = one short sentence about anything a person should check (unreadable values, a line you were unsure of), else empty.
+Also: number = the invoice / proforma number — look for it everywhere on the document: it may be labelled only «Number», «No», «Nr», «N°», «Document no.» or «Ref.» in a header table, next to the title, or repeated in a page header or footer; not the client code, the customer's quote / order reference, the VAT number or a bank account; empty only when the document really has none; invoice_date = its date as YYYY-MM-DD (two-digit years are 20xx); currency = the ISO code (EUR, USD, RUB, CNY, TRY, GBP, AZN...); seller = the issuing company (add the brand or group printed on the document in brackets) and seller_vat = its tax / VAT number; buyer = the company the document is billed to (not the delivery address or a bank) and buyer_vat = its tax / VAT number; leave any of them empty when the document does not say; notes = one short sentence about anything a person should check (unreadable values, a line you were unsure of), else empty.
 
 Final amount:
 - document_total: the document's final amount for the whole order as printed (after discounts, surcharges, freight, tax), plain digits; not a deposit or a part to pay now. Empty when the document prints no total. Copy what is printed, never your own sum.
@@ -90,15 +90,18 @@ TXT;
             throw new RuntimeException(__('Claude-un cavabı oxunmadı — yenidən cəhd edin.'));
         }
 
-        return self::analysis($d) + ['usage' => (array) $res->json('usage', []) + ['model' => $res->json('model')]];
+        return self::analysis($d, $name) + ['usage' => (array) $res->json('usage', []) + ['model' => $res->json('model')]];
     }
 
-    /** Claude's answer → the shape of an Excel analysis: one column per field, a row per line. */
-    public static function analysis(array $d): array
+    /** Claude's answer → the shape of an Excel analysis: one column per field, a row per line. No number in the document: the one in its file name. */
+    public static function analysis(array $d, string $name = ''): array
     {
         $fields = array_keys(AnyInvoiceSheet::FIELDS);
         $numeric = ['quantity', 'unit_price', 'total'];
         $number = mb_substr(trim((string) ($d['number'] ?? '')), 0, 60);
+        $own = collect($d['lines'] ?? [])->contains(fn ($l) => trim((string) ($l['proforma'] ?? '')) !== '');
+        $fromName = $number === '' && ! $own ? DocumentNumber::fromFileName($name) : null;
+        $number = $fromName ?? $number;
         $raw = [];
         foreach (array_values($d['lines'] ?? []) as $i => $l) {
             $cells = [];
@@ -134,7 +137,7 @@ TXT;
 
         return [
             'sheet' => null, 'header_row' => null, 'headers' => $headers, 'raw' => $raw, 'map' => $map,
-            'number' => $number ?: null,
+            'number' => $number ?: null, 'number_from_name' => $fromName !== null,
             'currency' => in_array($currency, config('glaust.currencies'), true) ? $currency : null,
             'ai' => true, 'invoice_date' => $date,
             'seller' => mb_substr(trim((string) ($d['seller'] ?? '')), 0, 190), 'notes' => mb_substr(trim((string) ($d['notes'] ?? '')), 0, 500),

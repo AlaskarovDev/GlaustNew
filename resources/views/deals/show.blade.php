@@ -55,8 +55,8 @@
     @php
         $received = $deal->payments->groupBy('currency')->map(fn ($g) => $g->sum('amount'));
         $tabs = [
-            'invoices' => ['1', __('Fakturalar'), $supplierInvoices->count() + $deal->salesDocuments->count()],
-            'income' => ['2', __('Mədaxillər'), $deal->payments->count()],
+            'invoices' => ['1', __('Data'), $supplierInvoices->count() + $deal->salesDocuments->count()],
+            'income' => ['2', __('Pul köçürmələri'), $deal->payments->count()],
             'logistics' => ['3', 'Logistika', $deal->logisticsActs->count()],
             'finance' => ['₼', __('Maliyyə icmalı'), null],
             'contracts' => [null, __('Müqavilələr'), collect([$deal->purchaseContract, $deal->saleContract])->filter()->count()],

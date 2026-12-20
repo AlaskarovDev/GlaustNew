@@ -1,4 +1,4 @@
-{{-- The seller's payment terms: what is paid, what is left and when. Payments are recorded on the Trade («Mədaxillər»). --}}
+{{-- The seller's payment terms: what is paid, what is left and when. Payments are recorded on the Trade («Pul köçürmələri»). --}}
 @php
     $parts = \App\Support\Invoices\PaymentPlan::forDeal($invoice->deal)[$invoice->id] ?? [];
     $canEdit = auth()->user()->can('projects.update') && $invoice->status !== 'cancelled';

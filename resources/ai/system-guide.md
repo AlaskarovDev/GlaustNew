@@ -255,14 +255,14 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - Our product obligation: «… dəyərində məhsul göndərməliyik».
   - The seller's obligations, and logistics.
 - **Tabs (steps):**
-  1. «Fakturalar»
-  2. «Mədaxillər»
+  1. «Data»
+  2. «Pul köçürmələri»
   3. «Logistika»
   - «₼ Maliyyə icmalı»
   - «Müqavilələr»
 - **Bottom of the page:** history, «Qeydlər», and the «Fayllar» attachments.
 
-### 3.3 Tab «Fakturalar»
+### 3.3 Tab «Data»
 - **Section «Məhsul qiyməti formalaşdırma mərhələsi»** lists the seller invoices (proformas).
   - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and «Faktura import et» (once an invoice exists).
   - Each invoice row has «Mərhələyə daxil ol» or «Aç», which opens its calculation page (3.5).
@@ -278,7 +278,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - Adjustments can be edited («Düzəliş» → «Saxla») or deleted («Sil»).
 
 ### 3.4 Import the seller's invoice from any Excel
-- **Path:** Trade → «Fakturalar» → «Satıcının fakturasını import et (istənilən Excel)». Needs projects create.
+- **Path:** Trade → «Data» → «Satıcının fakturasını import et (istənilən Excel)». Needs projects create.
 - No template is needed. The seller's own Excel file is uploaded as it is (.xlsx, .xls or .csv, up to 10 MB).
 - **Steps:**
   1. Click «Excel faylını seçin (.xlsx)» and choose the file.
@@ -310,7 +310,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - No goods lines are created and no buyer documents are generated. On its page you type the final amount to the buyer in step 0, «Yekun məbləğ (bütün xərclər daxil)». A change of that amount needs «Dəyişmənin səbəbi», which appears in the reconciliation act. The logistics, commission and rates are only stored for information.
 
 ### 3.5 Page «Məhsul qiyməti formalaşdırma mərhələsi» (seller invoice page)
-- **Opening it:** Trade → «Fakturalar» → click the invoice, or «Mərhələyə daxil ol».
+- **Opening it:** Trade → «Data» → click the invoice, or «Mərhələyə daxil ol».
 - **Header:** «Satıcının fakturası № …», the seller, the date and the Trade.
 - **Header buttons:**
   - «Excel» and «PDF»: export the calculation.
@@ -353,7 +353,7 @@ This is for freight and discounts written on the seller's own invoice. It is sep
 
 #### 3.5.3 Step 2, «Komissiya faizi»
 - **How to change the commission percentage:**
-  1. Open the Trade → «Fakturalar» → open the seller invoice («Məhsul qiyməti formalaşdırma mərhələsi»).
+  1. Open the Trade → «Data» → open the seller invoice («Məhsul qiyməti formalaşdırma mərhələsi»).
   2. On card 2, «Komissiya faizi», click «Dəyiş».
   3. Type the new value in «Bizim komissiya faizimiz» (0–100, up to 4 decimals, for example 3,5). The preview shows «Cəmi komissiya:».
   4. Click «Tətbiq et».
@@ -407,7 +407,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Commercial Invoice»: in English.
   - «Packing List»: pallets and weights, in English.
 - **When they are created:** automatically, once all 3 steps (logistics, commission, conversion) are applied on an imported seller invoice. If some are missing or were deleted, click «Hesablamadan yarat» in «Alıcı üçün sənədlər». They are not made for «Fakturasız» amounts.
-- **Where they are:** on the invoice page and on the Trade «Fakturalar» tab. Buttons «Bax», «Redaktə et», «PDF».
+- **Where they are:** on the invoice page and on the Trade «Data» tab. Buttons «Bax», «Redaktə et», «PDF».
 - **View-only preview («Bax»):** the PDF opens in a window over the page, marked «Yalnız baxış». The window has «Yeni tabda» (open in a new tab), «PDF» (download), «Redaktə et» and «Bağla».
 - **Calculation steps on the proforma and the Commercial Invoice:** the edit page has the same three cards as the seller's invoice, «Logistika xərci», «Komissiya faizi» and «EUR → RUB konvertasiya» (date, CBAR or forecast rates, «Round»), and «Round» on the columns. The table follows at once. They belong to this document only and are kept when it is saved.
 - **Own design:** a company may have its own layout of the proforma, the specification and the Commercial Invoice (set up by the platform). Then «Ayarlar» → «Şirkət» also has «Möhür» and «İmza»: the uploaded images are put on these PDFs; tick «Yüklənib — PDF-dən çıxar» and save to take one off. Such a company may also have standard payment and delivery terms: every new document starts with them, and they can be changed on the document itself.
@@ -463,7 +463,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Documents stay editable during approval.
 - Approvers are set in Settings → «Təsdiq axını» (13.7). If none are set: «Təsdiq axını qurulmayıb: Tənzimləmələr → Təsdiq axını.»
 
-### 3.9 Tab «Mədaxillər» (buyer payments and seller payments)
+### 3.9 Tab «Pul köçürmələri» (buyer payments and seller payments)
 - **Summary:** «Gözlənilən (Commercial Invoice)» — the expected amount and «Qalıq» follow the Commercial Invoice; until one exists the card is «Gözlənilən (proforma)» and follows the proforma — «Daxil olub», «Qalıq», «Artıq ödəniş», and the AZN equivalent at CBAR («Hər ödəniş öz tarixinin CBAR kursu ilə»).
 - **Buyer payment, «Alıcıdan gələn ödənişlər»** (needs bank create):
   1. Click «Gələn ödəniş əlavə et».

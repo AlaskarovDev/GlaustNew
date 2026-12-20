@@ -33,7 +33,7 @@
         $line('AJ', __('Köçürmə komissiyası (satıcıya)'), __('komissiya × CBAR'), '−'.money($s['AJ'])),
         $line('BB', __('Logistika köçürmə komissiyası'), __('bankın tutduğu, AZN'), '−'.money($s['BB'])),
         $line('BT', __('Xalis mənfəət (CBAR ilə)'), isset($s['BQ']) ? 'BP + BQ + BR − BS − AJ − BB' : 'AC − AB − BC − AJ − BB', $signed($s['BT']), true, $s['BT'] >= 0 ? 'success' : 'danger'),
-    ])) : null, 'empty' => __('Satıcıya ödəniş ediləndə hesablanır (Sifariş → Mədaxillər).')];
+    ])) : null, 'empty' => __('Satıcıya ödəniş ediləndə hesablanır (Sifariş → Pul köçürmələri).')];
     $steps[] = ['n' => 4, 'title' => __('Bank kursları və yekun'), 'sub' => $b ? __('Bankın tətbiq etdiyi kurslarla CBAR arasındakı fərq') : null, 'lines' => $b ? [
         $line('AL', __('Alıcıdan daxilolma: bank ↔ CBAR'), __('mədaxillərin kurs fərqi'), $signed($b['incoming']), false, $b['incoming'] < 0 ? 'danger' : null),
         $line('AM', __('Satıcıya ödəniş: bank ↔ CBAR'), __('ödənişin kurs fərqi'), $signed($b['supplier']), false, $b['supplier'] < 0 ? 'danger' : null),

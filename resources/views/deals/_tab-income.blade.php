@@ -1,4 +1,4 @@
-{{-- Step 2 — Mədaxillər: the buyer pays us. Each payment is an incoming bank movement linked to the deal. --}}
+{{-- Step 2 — Pul köçürmələri: the buyer pays us. Each payment is an incoming bank movement linked to the deal. --}}
 @php
     $payments = $deal->payments;
     // what the buyer is billed: the commercial invoice once it exists, else the proforma (the same rule as the obligations)
@@ -16,7 +16,7 @@
         <div class="card p-4" style="--i:2"><div class="text-xs text-muted">{{ __('Qalıq') }}</div><div @class(['text-xl font-semibold font-mono', 'text-saffron' => $left > 0, 'text-success' => $left <= 0])>{{ money(max($left, 0), $cur) }}</div>
             @if($left < 0)<div class="text-[11px] text-muted">{{ __('Artıq ödəniş:') }} {{ money(-$left, $cur) }}</div>@endif</div>
     @empty
-        <div class="card p-4 sm:col-span-3" style="--i:0"><div class="text-xs text-muted">{{ __('Gözlənilən') }}</div><div class="text-sm text-muted mt-1">{{ __('Proforma faktura hələ yoxdur — «Fakturalar» addımını tamamlayın.') }}</div></div>
+        <div class="card p-4 sm:col-span-3" style="--i:0"><div class="text-xs text-muted">{{ __('Gözlənilən') }}</div><div class="text-sm text-muted mt-1">{{ __('Proforma faktura hələ yoxdur — «Data» addımını tamamlayın.') }}</div></div>
     @endforelse
     <div class="card p-4" style="--i:3"><div class="text-xs text-muted">{{ __('AZN ekvivalenti (CBAR kursu ilə)') }}</div><div class="text-xl font-semibold font-mono">{{ money($payments->sum('cbar_amount_azn')) }}</div>
         <div class="text-[11px] text-muted">{{ __('Hər ödəniş öz tarixinin CBAR kursu ilə') }}</div></div>

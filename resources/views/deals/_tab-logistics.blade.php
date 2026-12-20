@@ -16,7 +16,7 @@
     <h2 class="text-sm font-semibold text-ink-2">{{ __('Fakturada qeyd olunan logistika ödənişi') }}</h2>
 </div>
 @if($withLogistics->isEmpty())
-    <div class="card p-5 mb-6 text-sm text-muted">{{ __('Satıcının fakturasında logistika xərci hələ daxil edilməyib — «Fakturalar» addımında fakturanı açıb logistika xərcini daxil edin.') }}</div>
+    <div class="card p-5 mb-6 text-sm text-muted">{{ __('Satıcının fakturasında logistika xərci hələ daxil edilməyib — «Data» addımında fakturanı açıb logistika xərcini daxil edin.') }}</div>
 @else
     <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         @foreach($withLogistics as $inv)

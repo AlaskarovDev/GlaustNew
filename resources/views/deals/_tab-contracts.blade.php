@@ -1,6 +1,6 @@
 {{-- The deal's two contracts: purchase (with the seller) and sale (with the buyer). --}}
     <div class="grid xl:grid-cols-2 gap-6 mb-6">
-        @foreach([[__('Alış müqaviləsi'), __('satıcı ilə'), $deal->purchaseContract, 'bg-saffron', 'purchase'], [__('Satış müqaviləsi'), __('alıcı ilə'), $deal->saleContract, 'bg-brand', 'sale']] as [$title, $with, $c, $bar, $kind])
+        @foreach([[__('Alqı-satqı müqaviləsi'), __('satıcı ilə'), $deal->purchaseContract, 'bg-saffron', 'purchase'], [__('Alqı-satqı müqaviləsi'), __('alıcı ilə'), $deal->saleContract, 'bg-brand', 'sale']] as [$title, $with, $c, $bar, $kind])
             @php $own = $deal->attachments->where('side', $kind); @endphp
             <section class="card relative overflow-hidden">
                 <div class="absolute inset-x-0 top-0 h-1 {{ $bar }}"></div>

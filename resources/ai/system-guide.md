@@ -509,7 +509,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **«Maliyyə əməliyyatları»:** all incoming payments, seller and logistics payments, bank fees, expenses and currency exchanges by date («Daxil» / «Çıxış»).
 
 ### 3.12 Tab «Müqavilələr»
-- Shows the «Alış müqaviləsi» (with the seller) and the «Satış müqaviləsi» (with the buyer): amount, AZN, date, attached documents, and «Müqavilə kartı (PDF)».
+- Shows two cards, both named «Alqı-satqı müqaviləsi»: «satıcı ilə» (with the seller) and «alıcı ilə» (with the buyer): amount, AZN, date, attached documents, and «Müqavilə kartı (PDF)».
 - If none is chosen it says «Seçilməyib.» Use «Müqavilə seçin», or the Trade's «Redaktə».
 
 ### 3.13 Profit of a Trade

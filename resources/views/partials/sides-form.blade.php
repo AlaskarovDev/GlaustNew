@@ -3,10 +3,10 @@
             <div class="grid xl:grid-cols-2 gap-6">
                 @foreach([
                     ['party' => 'counterparty_id', 'contract' => 'sale_contract_id', 'kind' => 'sale', 'role' => 'customer', 'icon' => 'arrow-up-right', 'tone' => 'bg-brand-soft text-brand', 'bar' => 'before:bg-brand',
-                     'title' => __('Alıcı tərəf'), 'sub' => __('Ona satırıq (satış müqaviləsi)'), 'partyLabel' => __('Alıcı'), 'contractLabel' => __('Satış müqaviləsi'),
+                     'title' => __('Alıcı tərəf'), 'sub' => __('Ona satırıq (satış müqaviləsi)'), 'partyLabel' => __('Alıcı'), 'contractLabel' => __('Alqı-satqı müqaviləsi'),
                      'partyValue' => $holder->counterparty, 'contractValue' => $holder->saleContract],
                     ['party' => 'supplier_id', 'contract' => 'purchase_contract_id', 'kind' => 'purchase', 'role' => 'supplier', 'icon' => 'arrow-down-left', 'tone' => 'bg-saffron-soft text-saffron', 'bar' => 'before:bg-saffron',
-                     'title' => __('Satıcı tərəf'), 'sub' => __('Ondan alırıq (alış müqaviləsi)'), 'partyLabel' => __('Satıcı'), 'contractLabel' => __('Alış müqaviləsi'),
+                     'title' => __('Satıcı tərəf'), 'sub' => __('Ondan alırıq (alış müqaviləsi)'), 'partyLabel' => __('Satıcı'), 'contractLabel' => __('Alqı-satqı müqaviləsi'),
                      'partyValue' => $holder->supplier, 'contractValue' => $holder->purchaseContract],
                 ] as $side)
                     @php

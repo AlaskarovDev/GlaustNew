@@ -180,6 +180,47 @@ class LogisticsActTest extends TestCase
         $this->assertSame([47.11, round(47.11 / $rubRate, 2), 47.11], [(float) $lp3->fee_account_amount, (float) $lp3->fee_amount, (float) $lp3->fee_azn]);
     }
 
+    /** «Redaktə et»: the invoice's own data, and a payment with its account and fee; money on the accounts follows, a refused edit changes nothing. */
+    public function test_editing_the_invoice_and_its_payment(): void
+    {
+        [$admin, $inv, $deal, $carrier, $rub, $eur] = $this->world();
+        [$azn, $other] = $this->inTenant($admin, fn () => [BankAccount::create(['name' => 'AZN', 'bank_name' => 'ABB', 'currency' => 'AZN', 'opening_balance' => 5000, 'is_active' => true]),
+            Counterparty::create(['type' => 'supplier', 'entity_type' => 'legal', 'name' => 'Digər Daşıyıcı', 'country' => 'Turkey'])]);
+        $this->actingAs($admin);
+        $day = today()->subDay()->toDateString();
+        $this->post(route('deals.logistics-acts.store', $deal), ['counterparty_id' => $carrier->id, 'logistics_invoice_number' => 'LA-40', 'logistics_invoice_date' => $day, 'amount' => '1000', 'currency' => 'EUR',
+            'payment_plan' => 'invoice', 'parts' => [['amount' => '1000', 'currency' => 'EUR', 'bank_account_id' => $eur->id, 'payment_date' => $day, 'fee_amount' => '25']]])->assertSessionHasNoErrors();
+        $act = $this->inTenant($admin, fn () => LogisticsAct::with('payments')->firstOrFail());
+        $p = $act->payments->first();
+        $balance = fn ($a) => $this->inTenant($admin, fn () => BankAccount::find($a->id)->balance());
+        $this->assertSame(18975.0, $balance($eur));
+        $this->get(route('deals.show', [$deal, 'tab' => 'logistics']))->assertOk()->assertSee('data-testid="logistics-act-edit"', false)->assertSee('data-testid="logistics-payment-edit"', false);
+
+        // the payment: the fee was really taken in manats
+        $part = ['amount' => '1000', 'currency' => 'EUR', 'bank_account_id' => $eur->id, 'payment_date' => $day, 'fee_amount' => '25', 'fee_account_id' => $azn->id, 'fee_account_amount' => '47,50'];
+        $this->put(route('deals.logistics-payments.update', [$deal, $p]), ['payment_date' => $day, 'parts' => [$part]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame([19000.0, 4952.5], [$balance($eur), $balance($azn)]);
+        $this->assertSame([1, 1, 'paid'], $this->inTenant($admin, fn () => [LogisticsPayment::count(), Expense::count(), LogisticsAct::find($act->id)->status()]));
+        // more than the invoice: refused, the payment stays
+        $new = $this->inTenant($admin, fn () => LogisticsPayment::firstOrFail());
+        $this->put(route('deals.logistics-payments.update', [$deal, $new]), ['payment_date' => $day, 'parts' => [['amount' => '1500'] + $part]])->assertSessionHasErrors('parts');
+        $this->assertSame([19000.0, 4952.5], [$balance($eur), $balance($azn)]);
+
+        // the invoice: number, carrier, amount
+        $data = ['edit_act' => $act->id, 'counterparty_id' => $other->id, 'logistics_invoice_number' => 'LA-41', 'logistics_invoice_date' => $day, 'amount' => '1 200', 'currency' => 'EUR', 'act_number' => 'A-7', 'act_date' => $day];
+        $this->put(route('deals.logistics-acts.update', [$deal, $act]), $data)->assertSessionHasNoErrors()->assertRedirect();
+        $act = $this->inTenant($admin, fn () => LogisticsAct::with('payments.transaction')->firstOrFail());
+        $this->assertSame(['LA-41', 'A-7', 1200.0, 200.0, 'partial'], [$act->logistics_invoice_number, $act->act_number, (float) $act->amount, $act->remaining(), $act->status()]);
+        $this->assertSame(round(1200 * app(CurrencyRates::class)->rate('EUR', $day), 2), (float) $act->amount_azn);
+        $tx = $act->payments->first()->transaction;
+        $this->assertSame($other->id, (int) $tx->counterparty_id);
+        $this->assertStringContainsString('(invoys LA-41,', $tx->purpose);
+        // not below what is paid, not another currency
+        $this->put(route('deals.logistics-acts.update', [$deal, $act]), ['amount' => '900'] + $data)->assertSessionHasErrors('amount');
+        $this->put(route('deals.logistics-acts.update', [$deal, $act]), ['currency' => 'USD'] + $data)->assertSessionHasErrors('currency');
+        $this->get(route('deals.show', [$deal, 'tab' => 'logistics']))->assertOk()->assertSee('LA-41');
+    }
+
     /** An EUR invoice paid in roubles: the bank's rate typed as "1 RUB = ? AZN" (0,017526), EUR taken at CBAR of the day. */
     public function test_bank_rate_typed_per_manat(): void
     {

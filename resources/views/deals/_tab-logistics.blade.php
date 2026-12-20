@@ -5,7 +5,7 @@
     $accountsData = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->bank_name.' · '.$a->name, 'bank' => \App\Models\BankFeeRule::bankKey($a->bank_name), 'currency' => $a->currency, 'balance' => $a->currentBalance()])->values();
     $fees = \App\Models\BankFeeRule::timeline();
     $today = today()->toDateString();
-    $failedNew = $errors->any() && old('logistics_invoice_number') !== null;
+    $failedNew = $errors->any() && old('logistics_invoice_number') !== null && ! old('edit_act');
     // the next logistics invoice most likely covers what is still open (e.g. a second carrier)
     $coverage = $withLogistics->mapWithKeys(fn ($i) => [$i->id => \App\Support\Invoices\LogisticsCoverage::for($i, $acts)]);
     $openInvoice = $withLogistics->first(fn ($i) => $coverage[$i->id]['left'] > 0.01) ?? $withLogistics->first();
@@ -59,7 +59,7 @@
 <div class="space-y-4 mb-6">
     @foreach($acts as $act)
         @php [$sl, $st] = \App\Models\LogisticsAct::STATUSES[$act->status()]; @endphp
-        <article class="card overflow-hidden" x-data="{ payOpen: false }">
+        <article class="card overflow-hidden" x-data="{ payOpen: false, editOpen: {{ $errors->any() && (int) old('edit_act') === $act->id ? 'true' : 'false' }} }">
             <header class="flex flex-wrap items-start gap-3 px-5 py-4 border-b border-line">
                 <span class="grid place-items-center size-10 rounded-xl bg-saffron-soft text-saffron shrink-0"><x-icon name="truck" class="size-5"/></span>
                 <div class="min-w-0 flex-1">
@@ -87,7 +87,7 @@
                     @if($act->payments->isNotEmpty())
                         <div class="overflow-x-auto">
                             <table class="table-g text-[13px]">
-                                <thead><tr><th>{{ __('Tarix') }}</th><th class="!text-right">{{ __('Aktdan') }}</th><th class="!text-right">{{ __('Köçürülüb') }}</th><th class="!text-right">{{ __('Bank / CBAR kursu') }}</th><th class="!text-right">{{ __('Komissiya') }}</th><th>{{ __('Hesab') }}</th><th class="w-10"></th></tr></thead>
+                                <thead><tr><th>{{ __('Tarix') }}</th><th class="!text-right">{{ __('Aktdan') }}</th><th class="!text-right">{{ __('Köçürülüb') }}</th><th class="!text-right">{{ __('Bank / CBAR kursu') }}</th><th class="!text-right">{{ __('Komissiya') }}</th><th>{{ __('Hesab') }}</th><th class="w-20"></th></tr></thead>
                                 <tbody>
                                 @foreach($act->payments as $p)
                                     <tr>
@@ -97,9 +97,10 @@
                                         <td class="num text-xs">@if($p->currency !== $act->currency){{ rate_fmt($p->bank_rate) }}<div class="text-faint">{{ rate_fmt($p->cbar_cross) }}</div>@else — @endif</td>
                                         <td class="num text-xs">{{ money($p->fee_amount, $p->currency) }}@if($p->fee_included)<span class="badge badge-slate ml-1">{{ __('daxil') }}</span>@endif<div class="text-faint">{{ money($p->fee_azn) }} · {{ money($p->fee_eur, 'EUR') }}</div></td>
                                         <td class="text-xs">{{ $p->account?->name }}<div class="text-faint">−{{ money($p->totalDebit(), $p->currency) }}</div></td>
-                                        <td class="text-right">
+                                        <td class="text-right whitespace-nowrap">
+                                            @can('bank.update')@include('deals._logistics-payment-edit')@endcan
                                             @can('bank.delete')
-                                                <form method="POST" action="{{ route('deals.logistics-payments.destroy', [$deal, $p]) }}" data-confirm="{{ __('Bu ödəniş hissəsi ləğv edilsin? Hesabdan silinmə və komissiya da silinəcək.') }}" data-confirm-action="{{ __('Ləğv et') }}">
+                                                <form method="POST" class="inline-block" action="{{ route('deals.logistics-payments.destroy', [$deal, $p]) }}" data-confirm="{{ __('Bu ödəniş hissəsi ləğv edilsin? Hesabdan silinmə və komissiya da silinəcək.') }}" data-confirm-action="{{ __('Ləğv et') }}">
                                                     @csrf @method('DELETE')<button class="btn btn-ghost btn-icon btn-sm text-danger" aria-label="{{ __('Hissəni ləğv et') }}"><x-icon name="trash" class="size-4"/></button>
                                                 </form>
                                             @endcan
@@ -140,8 +141,12 @@
                                 </div>
                             @endcan
                         @endif
+                        @can('projects.update')
+                            <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="editOpen = true"><x-icon name="pencil" class="size-4"/> {{ __('Redaktə et') }}</button>
+                            @include('deals._logistics-act-edit')
+                        @endcan
                         @can('projects.delete')
-                            <form method="POST" action="{{ route('deals.logistics-acts.destroy', [$deal, $act]) }}" class="ml-auto" data-confirm="{{ __(':v1 silinsin? Ödənişləri, komissiyaları və bank hərəkətləri də silinəcək.', ['v1' => $act->label()]) }}" data-confirm-action="{{ __('Sil') }}">
+                            <form method="POST" action="{{ route('deals.logistics-acts.destroy', [$deal, $act]) }}" @class(['ml-auto' => ! auth()->user()->can('projects.update')]) data-confirm="{{ __(':v1 silinsin? Ödənişləri, komissiyaları və bank hərəkətləri də silinəcək.', ['v1' => $act->label()]) }}" data-confirm-action="{{ __('Sil') }}">
                                 @csrf @method('DELETE')<button class="btn btn-ghost btn-sm text-danger"><x-icon name="trash" class="size-4"/> {{ __('Sil') }}</button>
                             </form>
                         @endcan

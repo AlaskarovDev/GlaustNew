@@ -3857,5 +3857,14 @@
     "Komissiyanın yazıldığı valyuta": "Currency the fee is entered in",
     "Açılış qalığı": "Opening balance",
     "Hesabların açılış qalığı": "Opening balances of the accounts",
-    "Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər": "Opening balances of the accounts + all money in − out before :v1"
+    "Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər": "Opening balances of the accounts + all money in − out before :v1",
+    "redaktə": "edit",
+    "Ödənişi redaktə et": "Edit the payment",
+    "ödənişi redaktə et": "edit the payment",
+    "AZN, RUB və EUR məbləğləri invoys tarixinin CBAR kursları ilə yenidən hesablanır.": "The AZN, RUB and EUR amounts are recalculated at CBAR rates of the invoice date.",
+    "Ödənişin özünü (məbləğ, hesab, kurs, komissiya) cədvəldəki qələm düyməsi ilə dəyişin.": "Change the payment itself (amount, account, rate, fee) with the pencil button in the table.",
+    ":v1 üzrə ödəniş yeniləndi.": "The payment of :v1 was updated.",
+    "Ödənişi olan invoysun valyutası dəyişmir — əvvəlcə ödənişi ləğv edin.": "The currency of an invoice with payments cannot change — cancel the payment first.",
+    "Məbləğ ödənilmiş məbləğdən (:v1) az ola bilməz — əvvəlcə ödənişi dəyişin.": "The amount cannot be below what is paid (:v1) — change the payment first.",
+    "Ödənilib:": "Paid:"
 }

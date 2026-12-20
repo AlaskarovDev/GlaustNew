@@ -209,6 +209,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/deals/{deal}/logistics-acts/{act}/pay', [LogisticsActController::class, 'pay'])->name('deals.logistics-acts.pay');
         Route::patch('/deals/{deal}/logistics-acts/{act}/act', [LogisticsActController::class, 'attachAct'])->name('deals.logistics-acts.act');
         Route::post('/deals/{deal}/logistics-acts/{act}/remind', [LogisticsActController::class, 'remind'])->name('deals.logistics-acts.remind');
+        Route::put('/deals/{deal}/logistics-acts/{act}', [LogisticsActController::class, 'update'])->name('deals.logistics-acts.update');
+        Route::put('/deals/{deal}/logistics-payments/{payment}', [LogisticsActController::class, 'updatePayment'])->name('deals.logistics-payments.update');
         Route::delete('/deals/{deal}/logistics-acts/{act}', [LogisticsActController::class, 'destroy'])->name('deals.logistics-acts.destroy');
         Route::delete('/deals/{deal}/logistics-payments/{payment}', [LogisticsActController::class, 'destroyPayment'])->name('deals.logistics-payments.destroy');
         Route::get('/invoices/template', [InvoiceController::class, 'template'])->name('invoices.template');

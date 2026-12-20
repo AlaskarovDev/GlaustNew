@@ -500,6 +500,8 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Ödəniş et»: pay the remainder.
   - «Xatırlatma»: set a reminder for a transfer date.
   - «Akt əlavə et»: «Akt nömrəsi», «Akt tarixi», «Aktın sənədi», then «Yadda saxla».
+  - «Redaktə et»: change the invoice itself — carrier, number, date, amount, act (number, date, document). With payments its currency stays and the amount cannot go below what is paid (projects update).
+  - The pencil on a payment row («Ödənişi redaktə et»): change its date, amount, account, bank rate and fee (also the fee's account and currency); the old bank movement and fee are replaced by the new ones (bank update).
   - «Hissəni ləğv et»: cancel one payment part (bank delete).
   - Delete the invoice: projects delete; its payments and bank movements go with it.
 - **Profit:** the date of the last logistics act is the «Akt tarixinə» stage of the profit calculation.

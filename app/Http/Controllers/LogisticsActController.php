@@ -66,6 +66,48 @@ class LogisticsActController extends Controller
             .($act->payments->isNotEmpty() ? __(' və ödənildi (').$act->payments->count().__(' hissə).') : ($act->reminder_id ? '; '.azdate($act->planned_date).__(' üçün xatırlatma quruldu.') : '.')));
     }
 
+    /** «Redaktə et»: the invoice's own data (carrier, numbers, dates, amount); its payments stay as they are. */
+    public function update(Request $request, Deal $deal, LogisticsAct $act): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        abort_unless($act->deal_id === $deal->id, 404);
+        $request->merge(['amount' => parse_number($request->input('amount'))]);
+        $data = $request->validate([
+            'counterparty_id' => ['nullable', 'integer', TenantExists::in('counterparties')],
+            'invoice_id' => ['nullable', 'integer', Rule::exists('invoices', 'id')->where('deal_id', $deal->id)->where('company_id', tenant()->id)],
+            'logistics_invoice_number' => ['required_without:act_number', 'nullable', 'string', 'max:64'],
+            'logistics_invoice_date' => ['required', 'date', 'before_or_equal:today'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'currency' => ['required', Rule::in(config('glaust.currencies'))],
+            'act_number' => ['required_with:act_date', 'nullable', 'string', 'max:64'],
+            'act_date' => ['required_with:act_number', 'nullable', 'date', 'before_or_equal:today'],
+            'act_file' => ['nullable', 'file', 'max:'.config('glaust.upload.max_kb'), 'mimes:pdf,jpg,jpeg,png'],
+        ], ['act_number.required_with' => __('Akt nömrəsini yazın.'), 'act_date.required_with' => __('Akt tarixini seçin.')], [
+            'logistics_invoice_number' => __('Invoys nömrəsi'), 'logistics_invoice_date' => __('Invoys tarixi'),
+            'act_number' => __('Akt nömrəsi'), 'act_date' => __('Akt tarixi'), 'act_file' => __('Aktın sənədi'),
+            'amount' => __('Məbləğ'), 'currency' => __('Valyuta'), 'counterparty_id' => __('Logistika şirkəti'),
+        ]);
+        $act = $this->logistics->updateAct($act, $data);
+        $this->storeActFile($request, $act);
+
+        return redirect()->route('deals.show', [$deal, 'tab' => 'logistics'])->with('success', __(':v1 yeniləndi.', ['v1' => $act->label()]));
+    }
+
+    /** The pencil of a payment: the old one is taken back, the new figures are booked. */
+    public function updatePayment(Request $request, Deal $deal, LogisticsPayment $payment): RedirectResponse
+    {
+        $this->authorize('bank.update');
+        abort_unless($payment->deal_id === $deal->id, 404);
+        $data = $request->validate([
+            'payment_date' => ['required', 'date', 'before_or_equal:today'],
+            'reference' => ['nullable', 'string', 'max:80'],
+        ], [], ['payment_date' => __('Köçürmə tarixi')]);
+        $act = $payment->act;
+        $this->logistics->updatePayment($payment, $this->parts($request), $data['payment_date'], $data['reference'] ?? null);
+
+        return redirect()->route('deals.show', [$deal, 'tab' => 'logistics'])->with('success', __(':v1 üzrə ödəniş yeniləndi.', ['v1' => $act->label()]));
+    }
+
     /** The act came later: its number, date and scanned copy for an invoice saved without one. */
     public function attachAct(Request $request, Deal $deal, LogisticsAct $act): RedirectResponse
     {

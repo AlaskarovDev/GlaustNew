@@ -428,7 +428,12 @@ Alpine.data('logisticsPay', (cfg) => ({
         this.$watch('currency', () => { this.load(); this.reflow(); });
         this.$watch('amount', () => this.reflow());
         this.load();
-        if (this.mode === 'pay') this.setTerms(this.currency === 'RUB' ? 'RUB' : 'EUR');
+        if (cfg.part) {   // editing one payment: the form opens with it
+            this.terms = 'split';
+            this.parts = [{ ...this.part(cfg.part.currency, 0), ...cfg.part }];
+            this.payDate = cfg.part.date;
+            this.load();
+        } else if (this.mode === 'pay') this.setTerms(this.currency === 'RUB' ? 'RUB' : 'EUR');
     },
     num(v) { const n = parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; },
     r2: (v) => Math.round(v * 100) / 100,

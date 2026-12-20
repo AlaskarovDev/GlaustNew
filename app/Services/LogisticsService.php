@@ -205,6 +205,62 @@ class LogisticsService
         return $r;
     }
 
+    /**
+     * Edits the invoice itself: valued again at CBAR of its date. Payments keep their figures; the carrier and the number
+     * follow on their bank movements. With payments the currency stays and the amount cannot go below what is paid.
+     */
+    public function updateAct(LogisticsAct $act, array $d): LogisticsAct
+    {
+        $act->load('payments', 'reminder');
+        $amount = round((float) $d['amount'], 2);
+        if ($act->payments->isNotEmpty() && $d['currency'] !== $act->currency) {
+            throw ValidationException::withMessages(['currency' => __('Ödənişi olan invoysun valyutası dəyişmir — əvvəlcə ödənişi ləğv edin.')]);
+        }
+        if ($amount < $act->paid() - 0.05) {
+            throw ValidationException::withMessages(['amount' => __('Məbləğ ödənilmiş məbləğdən (:v1) az ola bilməz — əvvəlcə ödənişi dəyişin.', ['v1' => money($act->paid(), $act->currency)])]);
+        }
+        $date = $d['logistics_invoice_date'];
+        $cbar = $this->rate($d['currency'], $date, 'logistics_invoice_date');
+        $rub = $this->rate('RUB', $date, 'logistics_invoice_date');
+        $eur = $this->rate('EUR', $date, 'logistics_invoice_date');
+
+        return DB::transaction(function () use ($act, $d, $amount, $date, $cbar, $rub, $eur) {
+            $name = fn (LogisticsAct $a) => $a->logistics_invoice_number ? ['invoys '.$a->logistics_invoice_number, 'invoysu '.$a->logistics_invoice_number] : ['akt '.$a->act_number, 'aktı '.$a->act_number];
+            $old = $name($act);
+            $act->update([
+                'counterparty_id' => $d['counterparty_id'] ?? null, 'invoice_id' => $d['invoice_id'] ?? null,
+                'logistics_invoice_number' => $d['logistics_invoice_number'] ?? null, 'logistics_invoice_date' => $date,
+                'act_number' => $d['act_number'] ?? null, 'act_date' => $d['act_date'] ?? null, 'currency' => $d['currency'], 'amount' => $amount,
+                'cbar_rate' => $cbar, 'cbar_rub' => $rub, 'cbar_eur' => $eur,
+                'amount_azn' => round($amount * $cbar, 2), 'amount_rub' => round($amount * $cbar / $rub, 2), 'amount_eur' => round($amount * $cbar / $eur, 2),
+            ]);
+            $new = $name($act);
+            $text = fn (?string $s) => str_replace(['('.$old[0].',', 'logistika '.$old[1].','], ['('.$new[0].',', 'logistika '.$new[1].','], (string) $s);
+            foreach ($act->payments as $p) {
+                $p->transaction?->update(['counterparty_id' => $act->counterparty_id, 'purpose' => $text($p->transaction->purpose)]);
+                if ($e = $p->feeExpense) {
+                    $e->update(['description' => $text($e->description)]);
+                    $e->transaction?->update(['purpose' => $text($e->transaction->purpose)]);
+                }
+            }
+            if ($act->reminder) {
+                $act->reminder->update(['title' => 'Logistika ödənişi: '.$new[0], 'body' => money($act->amount, $act->currency).' · Sifariş '.$act->deal->code]);
+            }
+
+            return $act->fresh();
+        });
+    }
+
+    /** Edits a payment: the old one is reversed and the new figures booked together, so a failed check leaves it untouched. */
+    public function updatePayment(LogisticsPayment $p, array $parts, string $date, ?string $reference = null): array
+    {
+        return DB::transaction(function () use ($p, $parts, $date, $reference) {
+            $this->deletePayment($p);
+
+            return $this->pay($p->act->fresh(), $parts, $date, $reference);
+        });
+    }
+
     public function deletePayment(LogisticsPayment $p): void
     {
         DB::transaction(function () use ($p) {

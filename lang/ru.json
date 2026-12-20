@@ -3857,5 +3857,14 @@
     "Komissiyanın yazıldığı valyuta": "Валюта, в которой указана комиссия",
     "Açılış qalığı": "Начальный остаток",
     "Hesabların açılış qalığı": "Начальные остатки счетов",
-    "Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər": "Начальные остатки счетов + все поступления − платежи до месяца :v1"
+    "Hesabların açılış qalığı + :v1 ayından əvvəlki bütün daxilolmalar − ödənişlər": "Начальные остатки счетов + все поступления − платежи до месяца :v1",
+    "redaktə": "редактирование",
+    "Ödənişi redaktə et": "Редактировать платёж",
+    "ödənişi redaktə et": "редактировать платёж",
+    "AZN, RUB və EUR məbləğləri invoys tarixinin CBAR kursları ilə yenidən hesablanır.": "Суммы в AZN, RUB и EUR пересчитываются по курсам ЦБА на дату инвойса.",
+    "Ödənişin özünü (məbləğ, hesab, kurs, komissiya) cədvəldəki qələm düyməsi ilə dəyişin.": "Сам платёж (сумму, счёт, курс, комиссию) меняйте кнопкой-карандашом в таблице.",
+    ":v1 üzrə ödəniş yeniləndi.": ":v1: платёж обновлён.",
+    "Ödənişi olan invoysun valyutası dəyişmir — əvvəlcə ödənişi ləğv edin.": "Валюту инвойса с платежами изменить нельзя — сначала отмените платёж.",
+    "Məbləğ ödənilmiş məbləğdən (:v1) az ola bilməz — əvvəlcə ödənişi dəyişin.": "Сумма не может быть меньше оплаченной (:v1) — сначала измените платёж.",
+    "Ödənilib:": "Оплачено:"
 }

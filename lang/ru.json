@@ -3833,5 +3833,11 @@
     "Vergüldən sonra neçə rəqəm olsun?": "Сколько знаков после запятой?",
     "1-ci sətir:": "1-я строка:",
     "Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.": "Применяется ко всем строкам; следующие столбцы считаются от округлённых чисел.",
-    "Yuvarlaqlaşdırmanı ləğv et": "Отменить округление"
+    "Yuvarlaqlaşdırmanı ləğv et": "Отменить округление",
+    "Möhür": "Печать",
+    "İmza": "Подпись",
+    "PNG/JPG, 1 MB-a qədər. Proforma və spesifikasiyanın PDF-inə qoyulur.": "PNG/JPG, до 1 МБ. Ставится на PDF проформы и спецификации.",
+    "Yüklənib — PDF-dən çıxar": "Загружено — убрать с PDF",
+    "Total/:cur payına görə bölünür": "Делится пропорционально Total/:cur",
+    "Sətirlər üzrə cəmi:": "Итого по строкам:"
 }

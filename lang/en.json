@@ -3833,5 +3833,11 @@
     "Vergüldən sonra neçə rəqəm olsun?": "How many digits after the decimal point?",
     "1-ci sətir:": "Line 1:",
     "Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.": "Applies to all lines; the later columns are calculated from the rounded figures.",
-    "Yuvarlaqlaşdırmanı ləğv et": "Remove the rounding"
+    "Yuvarlaqlaşdırmanı ləğv et": "Remove the rounding",
+    "Möhür": "Stamp",
+    "İmza": "Signature",
+    "PNG/JPG, 1 MB-a qədər. Proforma və spesifikasiyanın PDF-inə qoyulur.": "PNG/JPG, up to 1 MB. Put on the PDF of the proforma and the specification.",
+    "Yüklənib — PDF-dən çıxar": "Uploaded — take it off the PDF",
+    "Total/:cur payına görə bölünür": "Split in proportion to Total/:cur",
+    "Sətirlər üzrə cəmi:": "Total of the lines:"
 }

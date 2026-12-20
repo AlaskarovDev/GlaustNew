@@ -5,6 +5,7 @@ namespace App\Support\Export;
 use App\Tables\Column;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\File;
 
 /** Tabular PDF: company header, filters, page numbers. DejaVu Sans covers ə, ğ, ı, ş. */
 class PdfExporter
@@ -44,10 +45,11 @@ class PdfExporter
         ], $filename, count($columns) > 6);
     }
 
-    public function render(string $view, array $data, string $filename, bool $landscape = false, bool $inline = false): Response
+    public function render(string $view, array $data, string $filename, bool $landscape = false, bool $inline = false, string $paper = 'a4'): Response
     {
+        File::ensureDirectoryExists(storage_path('fonts'));   // where dompdf keeps the fonts a view brings with it
         $pdf = Pdf::loadView($view, $data + ['company' => tenant()])
-            ->setPaper('a4', $landscape ? 'landscape' : 'portrait')
+            ->setPaper($paper, $landscape ? 'landscape' : 'portrait')
             ->setOption(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false, 'isPhpEnabled' => true, 'isFontSubsettingEnabled' => true, 'dpi' => 96]);
 
         return $inline ? $pdf->stream($filename) : $pdf->download($filename);

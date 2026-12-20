@@ -33,6 +33,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: bash deploy/upload.test.sh
+      # fonts-liberation (OFL): Times with Cyrillic for the documents' own designs
+      - run: bash deploy/fonts.sh
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm ci && npm run build
       - run: cp .env.example .env && php artisan key:generate
@@ -55,6 +57,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+
+      # fonts-liberation (OFL): Times with Cyrillic for the documents' own designs
+      - run: bash deploy/fonts.sh
 
       - name: Build production bundle
         run: |

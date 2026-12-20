@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\SalesDocument;
 use App\Support\Export\PdfExporter;
+use App\Support\Invoices\DocumentDesign;
 use App\Support\Invoices\DocumentSheet;
 use App\Support\Invoices\SalesDocumentBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -153,6 +154,10 @@ class SalesDocumentController extends Controller
         $name = ['proforma' => 'Proforma ', 'specification' => 'Specification ', 'commercial' => 'Commercial Invoice ', 'packing' => 'Packing List '][$document->kind].Str::slug($document->number).'.pdf';
 
         $wide = $document->hasTable() && count($document->packing_table['columns']) > 8;   // the manufacturer's many columns: landscape
+
+        if ($own = DocumentDesign::view($company, $document->kind)) {   // the company's own sheet, on Letter like its Excel
+            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, false, $request->boolean('inline'), 'letter');
+        }
 
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
     }

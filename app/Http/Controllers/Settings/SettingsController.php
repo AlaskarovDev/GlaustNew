@@ -53,7 +53,18 @@ class SettingsController extends Controller
             'director_name' => ['nullable', 'string', 'max:120'],
             'bank_details' => ['nullable', 'string', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
-        ], [], ['bank_details' => __('Bank rekvizitləri'), 'logo' => __('Loqo')]);
+            'stamp' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024'],
+            'signature' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024'],
+        ], [], ['bank_details' => __('Bank rekvizitləri'), 'logo' => __('Loqo'), 'stamp' => __('Möhür'), 'signature' => __('İmza')]);
+
+        foreach ($company->setting('documents.design') ? ['stamp', 'signature'] : [] as $mark) {   // put on the PDFs of the company's own design
+            if ($request->hasFile($mark) || $request->boolean('remove_'.$mark)) {
+                if ($old = $company->setting('documents.'.$mark)) {
+                    Storage::disk('local')->delete($old);
+                }
+                $company->putSetting('documents.'.$mark, $request->hasFile($mark) ? $request->file($mark)->store('marks/'.$company->id, 'local') : null);
+            }
+        }
 
         if ($request->hasFile('logo')) {
             if ($company->logo_path) {
@@ -61,7 +72,7 @@ class SettingsController extends Controller
             }
             $data['logo_path'] = $request->file('logo')->store('logos/'.$company->id, 'local');
         }
-        unset($data['logo']);
+        unset($data['logo'], $data['stamp'], $data['signature']);
         $company->update($data);
         if ($company->wasChanged('director_name')) {
             \App\Support\Invoices\Signatories::syncCompany($company);

@@ -409,6 +409,8 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **When they are created:** automatically, once all 3 steps (logistics, commission, conversion) are applied on an imported seller invoice. If some are missing or were deleted, click «Hesablamadan yarat» in «Alıcı üçün sənədlər». They are not made for «Fakturasız» amounts.
 - **Where they are:** on the invoice page and on the Trade «Fakturalar» tab. Buttons «Bax», «Redaktə et», «PDF».
 - **View-only preview («Bax»):** the PDF opens in a window over the page, marked «Yalnız baxış». The window has «Yeni tabda» (open in a new tab), «PDF» (download), «Redaktə et» and «Bağla».
+- **Calculation steps on the proforma and the Commercial Invoice:** the edit page has the same three cards as the seller's invoice, «Logistika xərci», «Komissiya faizi» and «EUR → RUB konvertasiya» (date, CBAR or forecast rates, «Round»), and «Round» on the columns. The table follows at once. They belong to this document only and are kept when it is saved.
+- **Own design:** a company may have its own layout of the proforma and the specification (set up by the platform). Then «Ayarlar» → «Şirkət» also has «Möhür» and «İmza»: the uploaded images are put on these PDFs; tick «Yüklənib — PDF-dən çıxar» and save to take one off.
 - **Editing a document** («Redaktə et», needs projects update). It is an editable copy, and the PDF is always made from the last saved state.
   - Header: «PDF-ə bax», «PDF yüklə».
   - «Rekvizitlər»: number, date, contract and so on. «Başlıqdakı şirkət adı» appears in capitals at the top left of the PDF.

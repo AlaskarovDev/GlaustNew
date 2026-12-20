@@ -11,7 +11,7 @@ use App\Models\SalesDocument;
  * E quantity, G unit price, H total, I logistics, J unit+log, K commission, L unit CCL, M total CCL, N unit RUR,
  * O total RUR, P unit RUR rounded (the document's price), Q its total.
  * Worked out live in the browser (resources/js/doc-sheet.js); a line keeps its figures in `calc`: n — the figures,
- * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, round (letter => digits), base (what it started from).
+ * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, round (letter => digits), fx (where the rate comes from), base (what it started from).
  */
 class DocumentSheet
 {
@@ -44,7 +44,8 @@ class DocumentSheet
                 : self::fromItem($items->get((int) ($l['n'] ?? $i + 1)), $qty, (string) ($l['uom'] ?? ''), $inv->logistics_method === 'per_item'));
         }
 
-        return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true), 'round' => (object) ($sheet ? self::digits($sheet['round'] ?? null) : self::rounding($inv))]
+        return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true), 'round' => (object) ($sheet ? self::digits($sheet['round'] ?? null) : self::rounding($inv)),
+            'from' => $inv->currency, 'to' => $doc->currency, 'fx' => self::fx($sheet['fx'] ?? null, $inv)]
             + array_map('floatval', array_intersect_key($sheet ?? [], array_flip(['logistics', 'commission', 'rate']))) + self::params($doc);
     }
 
@@ -54,6 +55,27 @@ class DocumentSheet
         $inv = $doc->sourceInvoice;
 
         return ['logistics' => (float) $inv->logistics_total, 'commission' => (float) $inv->commission_rate, 'rate' => (float) $inv->fx_rate];
+    }
+
+    /** Step 3 as the page shows it: the document's own, else the invoice's. @return array{source: string, date: string, base: string, target: string} */
+    private static function fx(mixed $own, \App\Models\Invoice $inv): array
+    {
+        $own = is_array($own) ? $own : ['source' => $inv->fx_source, 'date' => $inv->fx_date?->toDateString(), 'base' => $inv->fx_base_azn, 'target' => $inv->fx_target_azn];
+        $rate = fn ($v) => (float) $v > 0 ? rate_fmt($v) : '';
+
+        return ['source' => ($own['source'] ?? null) === 'cbar' ? 'cbar' : 'forecast', 'date' => (string) ($own['date'] ?? ''), 'base' => $rate($own['base'] ?? 0), 'target' => $rate($own['target'] ?? 0)];
+    }
+
+    /** The posted step 3, checked; null when the page did not send it. */
+    private static function postedFx(mixed $fx): ?array
+    {
+        if (! is_array($fx)) {
+            return null;
+        }
+        $rate = fn ($k) => is_numeric($fx[$k] ?? null) && $fx[$k] > 0 && $fx[$k] < 1e6 ? round((float) $fx[$k], 8) : 0.0;
+
+        return ['source' => ($fx['source'] ?? null) === 'cbar' ? 'cbar' : 'forecast', 'base' => $rate('base'), 'target' => $rate('target'),
+            'date' => is_string($fx['date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fx['date']) ? $fx['date'] : ''];
     }
 
     /** «Round» of the invoice's columns by letter. @return array<string, int> */
@@ -106,7 +128,7 @@ class DocumentSheet
         }
         $num = fn ($k) => is_numeric($s[$k] ?? null) && $s[$k] >= 0 && $s[$k] < 1e12 ? (float) $s[$k] : 0.0;
 
-        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'), 'round' => self::digits($s['round'] ?? null),
+        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'), 'round' => self::digits($s['round'] ?? null), 'fx' => self::postedFx($s['fx'] ?? null),
             'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate']))];
     }
 

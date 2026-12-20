@@ -67,6 +67,26 @@ class DocumentSheetTest extends TestCase
         $this->assertNull($this->doc($admin, 'commercial')->sheet);
     }
 
+    public function test_the_three_steps_are_on_the_document_and_belong_to_it(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $ci = $this->doc($admin, 'commercial');
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('Hesablama addımları')->assertSee('EUR → RUB konvertasiya')->assertSee('CB EUR')->assertSee('Proq RUB')->assertSee("askRound('N'", false);
+        $config = fn () => $this->inTenant($admin, fn () => DocumentSheet::config(SalesDocument::find($ci->id)));
+        $this->assertSame(['source' => 'forecast', 'date' => today()->addDays(5)->toDateString(), 'base' => '2,0005', 'target' => '0,0211'], $config()['fx']);
+
+        $sheet = ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 95, 'round' => ['N' => 1, 'Q' => 0, 'X' => 3],
+            'fx' => ['source' => 'forecast', 'date' => today()->toDateString(), 'base' => 1.9, 'target' => 0.02]];
+        $this->save($ci, $ci->lines, $sheet)->assertSessionHasNoErrors();
+        $this->assertEquals(['N' => 1, 'Q' => 0], (array) $config()['round']);
+        $this->assertSame(['source' => 'forecast', 'date' => today()->toDateString(), 'base' => '1,9000', 'target' => '0,0200'], $config()['fx']);
+        $line = $this->doc($admin, 'commercial')->lines[0];
+        $this->assertEquals(round($line['quantity'] * $line['unit_price']), $line['total']);
+        $this->assertEqualsWithDelta(2.0005, (float) $this->inTenant($admin, fn () => Invoice::find($inv->id))->fx_base_azn, 1e-9, 'the seller\'s invoice is not touched');
+        $this->get(route('sales-documents.show', $ci))->assertOk();
+    }
+
     public function test_a_change_shows_what_was_changed(): void
     {
         [$admin, $inv] = $this->calculated();

@@ -37,3 +37,6 @@ headers.txt
 /AGENTS.md
 
 /PRODUCTION-SECRETS.local.json
+
+# from Ubuntu's package, see deploy/fonts.sh
+/resources/fonts

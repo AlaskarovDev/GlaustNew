@@ -17,8 +17,10 @@ const roundTo = (v, d) => Math.round(Number((v * 10 ** d).toPrecision(15))) / 10
 const round2 = (v) => roundTo(v, 2);
 
 export default (cfg, fmt) => ({
-    rows: [], rnd: cfg.round || {}, auto: cfg.auto, at: null, seq: 0,
+    rows: [], rnd: { ...(cfg.round || {}) }, auto: cfg.auto, at: null, seq: 0,
     par: { logistics: '', commission: '', rate: '' },
+    // step 3: where the rate comes from — the day's CBAR rates or a forecast (AZN per unit), as on the seller's invoice
+    fx: { source: 'forecast', date: '', base: '', target: '', ...(cfg.fx || {}) }, cb: null, cbLoading: false, cbError: '', ask: null,
     freight: cfg.freight, insurance: cfg.insurance, proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
 
     init() {
@@ -33,6 +35,7 @@ export default (cfg, fmt) => ({
         }
         this.rows.forEach((r) => { r.s = { ...r.n }; });   // as the page was opened: what a save changed
         this.paint();
+        this.loadRates(false);
     },
     row(r) {
         const n = {}, t = {};
@@ -92,6 +95,40 @@ export default (cfg, fmt) => ({
         this.rows.forEach((r) => this.release(r, k));
         this.refresh();
     },
+    askRound(k, label) { this.ask = { k, label }; },
+    /** «Round» on a column; null: without it. A figure typed by hand is rounded too. */
+    setRound(k, d) {
+        if (d === null) delete this.rnd[k]; else this.rnd[k] = d;
+        this.rows.forEach((r) => { if (r.t[k] && d !== null) r.n[k] = roundTo(r.n[k], d); this.release(r, k); });
+        this.refresh();
+    },
+    roundTo,
+    rf(v) { return this.trim(v, 8, 4); },
+    dmy() { const [y, m, d] = (this.fx.date || '').split('-'); return d ? `${d}.${m}.${y}` : '—'; },
+    ratio() {
+        if (this.fx.source === 'cbar') return this.cb ? this.cb.rate : null;
+        const a = this.num(this.fx.base), b = this.num(this.fx.target);
+        return a > 0 && b > 0 ? a / b : null;
+    },
+    /** The CBAR rates of the date; `apply`: the rate follows them when CBAR is the chosen source. */
+    async loadRates(apply = true) {
+        const date = this.fx.date;
+        this.cb = null; this.cbError = '';
+        if (!date || !cfg.from || typeof glaustApi === 'undefined') return;
+        this.cbLoading = true;
+        try {
+            const d = await glaustApi(`/ajax/cross-rate?from=${cfg.from}&to=${cfg.to}&date=${encodeURIComponent(date)}`);
+            if (date !== this.fx.date) return;   // another date was chosen meanwhile
+            if (d.ok) this.cb = d; else this.cbError = d.message;
+        } catch (e) { this.cbError = e.message; }
+        this.cbLoading = false;
+        if (apply && this.fx.source === 'cbar') this.applyRates();
+    },
+    applyRates() { const v = this.ratio(); if (v && this.auto) { this.par.rate = this.trim(v, 8, 0); this.param('rate'); } },
+    roundRate(d) {
+        const v = roundTo(this.ratio() ?? this.num(this.par.rate), d);
+        if (v > 0) { this.par.rate = this.trim(v, 8, 0); this.param('rate'); }
+    },
     leave() { this.at = null; this.refresh(); },
     toggle() { this.auto = !this.auto; this.refresh(); },
     typed() { return this.rows.reduce((s, r) => s + ALL.filter((k) => r.t[k]).length, 0); },
@@ -111,7 +148,7 @@ export default (cfg, fmt) => ({
         'GHIJKLMNO'.split('').forEach((k) => { n[k] = r.n[k]; if (r.s && Math.abs(r.n[k] - r.s[k]) >= 0.00005) b[k] = r.s[k]; });
         return JSON.stringify({ n, t: ALL.filter((k) => r.t[k]), b });
     },
-    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd }); },
+    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd, fx: { source: this.fx.source, date: this.fx.date, base: this.num(this.fx.base), target: this.num(this.fx.target) } }); },
     sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
     subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
     total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance)); },

@@ -8,9 +8,6 @@
         'M' => ['Total Price CCL '.$cur, 'L × E', 'min-w-[96px]'], 'N' => ['Unit Price '.$doc->currency, 'L × '.$cur.'/'.$doc->currency, 'min-w-[84px]'],
         'O' => ['Total Price '.$doc->currency, 'N × E', 'min-w-[116px]'], 'P' => ['Unit Price '.$doc->currency, 'ROUND(N; 2)', 'min-w-[84px]'], 'Q' => ['Total Price '.$doc->currency, 'P × E', 'min-w-[120px]'],
     ];
-    foreach ((array) ($sheet['round'] ?? []) as $k => $d) {   // «Round» of the invoice's column
-        $cols[$k][1] = $k === 'P' ? 'ROUND(N; '.$d.')' : 'ROUND('.$cols[$k][1].'; '.$d.')';
-    }
     $tint = ['I' => 'bg-saffron-soft/40', 'K' => 'bg-brand-soft/40', 'P' => 'bg-saffron-soft/40', 'Q' => 'bg-saffron-soft/40'];
     $headTint = ['I' => '!bg-saffron-soft', 'K' => '!bg-brand-soft', 'P' => '!bg-saffron-soft !text-ink', 'Q' => '!bg-saffron-soft !text-ink'];
 @endphp
@@ -30,13 +27,7 @@
             </div>
         @endif
     </header>
-    <div class="flex flex-wrap items-end gap-4 px-5 py-3 border-b border-line bg-surface-2">
-        @foreach(['logistics' => __('Logistika xərci').', '.$cur, 'commission' => __('Komissiya faizi').', %', 'rate' => __('Məzənnə').': 1 '.$cur.' = … '.$doc->currency] as $k => $label)
-            <label class="block text-xs text-muted">{{ $label }}
-                <input x-model="par.{{ $k }}" @input="param('{{ $k }}')" :disabled="!auto" inputmode="decimal" autocomplete="off" class="input !h-9 mt-1 !w-40 font-mono text-right"></label>
-        @endforeach
-        <p class="text-[11px] text-muted pb-2" x-show="typed() > 0" x-cloak><span class="inline-block size-2 rounded-full bg-saffron align-middle"></span> {{ __('— əl ilə yazılıb; xananı boşaltsanız, düstura qayıdır.') }}</p>
-    </div>
+    @include('sales-documents._sheet_steps')
     @error('lines')<p class="field-error px-5 pt-3">{{ $message }}</p>@enderror
     @foreach($errors->get('lines.*') as $msgs)<p class="field-error px-5 pt-1">{{ $msgs[0] }}</p>@endforeach
     <div class="overflow-x-auto">
@@ -47,7 +38,9 @@
                 <th class="min-w-[84px] !text-right">Quantity</th><th class="min-w-[54px]">UOM</th>
                 @foreach($cols as $k => [$label, $formula, $w])
                     <th class="{{ $w }} !text-right {{ $headTint[$k] ?? '' }}">{{ $label }}@if($k === 'K') <span x-text="par.commission + '%'"></span>@endif
-                        @if($formula)<span class="block mt-0.5 font-mono text-[10px] font-normal opacity-70">{{ $formula }}</span>@endif</th>
+                        @if($formula)<span class="block mt-0.5 font-mono text-[10px] font-normal opacity-70" x-text="rnd.{{ $k }} === undefined ? {{ \Illuminate\Support\Js::from($formula) }} : 'ROUND({{ $k === 'P' ? 'N' : $formula }}; ' + rnd.{{ $k }} + ')'">{{ $formula }}</span>@endif
+                        @if($canEdit && ! in_array($k, ['G', 'H'], true))<button type="button" class="btn btn-sm mt-1 !h-6 !px-2 !text-[11px]" :class="rnd.{{ $k }} === undefined ? 'btn-secondary' : 'btn-primary'" :disabled="!auto" aria-haspopup="dialog"
+                            @click="askRound('{{ $k }}', {{ \Illuminate\Support\Js::from($label) }})" x-text="rnd.{{ $k }} === undefined ? 'Round' : 'Round: ' + rnd.{{ $k }}">Round</button>@endif</th>
                 @endforeach
                 <th><span class="sr-only">{{ __('Əməliyyat') }}</span></th>
             </tr>
@@ -95,5 +88,24 @@
             </tr>
             </tfoot>
         </table>
+    </div>
+    {{-- «Round» of a column: how many digits after the comma --}}
+    <div x-cloak x-show="ask" class="fixed inset-0 z-[80] grid place-items-center p-4 bg-night/50" role="dialog" aria-modal="true" aria-labelledby="sheet-round-title" @click.self="ask = null" @keydown.escape.window="ask = null">
+        <div class="card !shadow-[var(--shadow-pop)] w-full max-w-sm p-5 space-y-4">
+            <div>
+                <h2 id="sheet-round-title" class="text-base font-semibold">Round · <span lang="en" x-text="ask?.label"></span></h2>
+                <p class="text-sm text-muted">{{ __('Vergüldən sonra neçə rəqəm olsun?') }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                @foreach([0, 1, 2, 3, 4] as $dg)
+                    <button type="button" class="btn btn-sm min-w-10" :class="ask && rnd[ask.k] === {{ $dg }} ? 'btn-primary' : 'btn-secondary'" @click="setRound(ask.k, {{ $dg }}); ask = null">{{ $dg }}</button>
+                @endforeach
+            </div>
+            <p class="text-[11px] text-muted">{{ __('Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.') }}</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" x-show="ask && rnd[ask.k] !== undefined" @click="setRound(ask.k, null); ask = null">{{ __('Yuvarlaqlaşdırmanı ləğv et') }}</button>
+                <button type="button" class="btn btn-ghost btn-sm" @click="ask = null">{{ __('Bağla') }}</button>
+            </div>
+        </div>
     </div>
 </section>

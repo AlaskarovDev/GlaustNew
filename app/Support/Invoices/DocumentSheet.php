@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Support\Invoices;
+
+use App\Models\InvoiceItem;
+use App\Models\SalesDocument;
+
+/**
+ * The whole calculation table (the seller's price … TOTAL PRICE RUR) on the proforma's and the commercial invoice's own
+ * page. It belongs to the document: the seller's invoice is only where it starts from. Columns by the sheet's letters:
+ * E quantity, G unit price, H total, I logistics, J unit+log, K commission, L unit CCL, M total CCL, N unit RUR,
+ * O total RUR, P unit RUR rounded (the document's price), Q its total.
+ * Worked out live in the browser (resources/js/doc-sheet.js); a line keeps its figures in `calc`: n — the figures,
+ * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, base (what it started from).
+ */
+class DocumentSheet
+{
+    /** Letter => the invoice sheet's column. */
+    public const COLUMNS = ['G' => 'unit_price', 'H' => 'total', 'I' => 'logistics', 'J' => 'unit_price_log', 'K' => 'fee', 'L' => 'unit_price_ccl_eur', 'M' => 'total_ccl_eur',
+        'N' => 'unit_price_rur', 'O' => 'total_rur', 'P' => 'unit_price_rur_rounded', 'Q' => 'total_rur_rounded'];
+
+    public static function available(SalesDocument $doc): bool
+    {
+        $inv = $doc->sourceInvoice;
+
+        return in_array($doc->kind, ['proforma', 'commercial'], true) && $inv && $inv->type === 'supplier' && ! $inv->isManual() && $inv->rubReady();
+    }
+
+    /** What the page starts with; $oldLines / $oldSheet: the form as it was refused by the validation. */
+    public static function config(SalesDocument $doc, ?array $oldLines = null, mixed $oldSheet = null): array
+    {
+        $inv = $doc->sourceInvoice->loadMissing('items');
+        $inv->items->each->setRelation('invoice', $inv);
+        $items = $inv->items->keyBy(fn ($it) => (int) $it->line_no);
+        $sheet = self::decode($oldSheet) ?? $doc->sheet;
+        $rows = [];
+        foreach (array_values($oldLines ?? $doc->lines ?? []) as $i => $l) {
+            $calc = $sheet ? self::decode($l['calc'] ?? null) : null;
+            $qty = parse_number($l['quantity'] ?? null);
+            $rows[] = [
+                'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
+                'E' => $qty, 'P' => parse_number($l['unit_price'] ?? null), 'Q' => parse_number($l['total'] ?? null),
+            ] + (isset($calc['n']) ? ['n' => (object) $calc['n'], 't' => array_values((array) ($calc['t'] ?? []))]
+                : self::fromItem($items->get((int) ($l['n'] ?? $i + 1)), $qty, (string) ($l['uom'] ?? ''), $inv->logistics_method === 'per_item'));
+        }
+
+        return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true)]
+            + array_map('floatval', array_intersect_key($sheet ?? [], array_flip(['logistics', 'commission', 'rate']))) + self::params($doc);
+    }
+
+    /** The invoice's own inputs of the calculation. @return array{logistics: float, commission: float, rate: float} */
+    public static function params(SalesDocument $doc): array
+    {
+        $inv = $doc->sourceInvoice;
+
+        return ['logistics' => (float) $inv->logistics_total, 'commission' => (float) $inv->commission_rate, 'rate' => (float) $inv->fx_rate];
+    }
+
+    private static function fromItem(?InvoiceItem $it, ?float $qty, string $uom, bool $perItem): array
+    {
+        if (! $it) {
+            return ['n' => (object) [], 't' => []];
+        }
+        $unit = fn (string $u) => app(SalesDocumentBuilder::class)->ruUnit($u);
+        $n = ['G' => (float) $it->unit_price];
+        $t = [];
+        if ($unit($uom) !== $unit((string) $it->uom) && $qty > 0) {   // sold in another unit: the same goods, their price per that unit
+            $n = ['G' => (float) $it->total / $qty, 'H' => (float) $it->total];
+            $t[] = 'H';
+        } elseif (abs((float) $qty - (float) $it->quantity) < 0.0005 && abs((float) $it->total - round($n['G'] * (float) $qty, 2)) >= 0.005) {
+            $n['H'] = (float) $it->total;   // the seller's own total
+            $t[] = 'H';
+        }
+        if ($perItem) {
+            $n['I'] = (float) $it->logisticsExact();
+            $t[] = 'I';
+        }
+        foreach (self::COLUMNS as $letter => $key) {
+            if (in_array($key, InvoiceItem::OVERRIDABLE, true) && ($v = $it->override($key)) !== null) {
+                $n[$letter] = $v;
+                $t[] = $letter;
+            }
+        }
+
+        return ['n' => (object) $n, 't' => array_values(array_unique($t))];
+    }
+
+    /** The posted `sheet`, checked; null: the form came without the table. */
+    public static function posted(SalesDocument $doc, mixed $raw): ?array
+    {
+        $s = self::decode($raw);
+        if (! $s || ! self::available($doc)) {
+            return null;
+        }
+        $num = fn ($k) => is_numeric($s[$k] ?? null) && $s[$k] >= 0 && $s[$k] < 1e12 ? (float) $s[$k] : 0.0;
+
+        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'),
+            'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate']))];
+    }
+
+    /** A posted line's `calc`, checked. @return array{n: array<string, float>, t: list<string>, b?: array<string, float>} */
+    public static function postedCalc(mixed $raw): array
+    {
+        $c = self::decode($raw) ?? [];
+        $figures = fn ($k) => array_map(fn ($v) => round((float) $v, 8), array_filter(
+            array_intersect_key((array) ($c[$k] ?? []), array_diff_key(self::COLUMNS, ['P' => 1, 'Q' => 1])), fn ($v) => is_numeric($v) && abs((float) $v) < 1e13));
+
+        return array_filter(['b' => $figures('b')]) + ['n' => $figures('n'), 't' => array_values(array_intersect(array_keys(self::COLUMNS), array_filter((array) ($c['t'] ?? []), 'is_string')))];
+    }
+
+    private static function decode(mixed $v): ?array
+    {
+        $v = is_string($v) ? json_decode($v, true) : $v;
+
+        return is_array($v) ? $v : null;
+    }
+}

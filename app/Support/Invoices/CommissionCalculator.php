@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Our commission on a seller's invoice: line commission = line Total × rate / 100 (the sheet's
- * =H*0.035, with the rate chosen per invoice instead of a fixed 3.5%). Stored per line, rounded
- * to cents, so the column and its total always agree.
+ * =H*0.035, with the rate chosen per invoice instead of a fixed 3.5%). The line keeps it rounded to
+ * cents; the invoice's commission is the sum of the unrounded ones, rounded once: Total × %.
  */
 class CommissionCalculator
 {
@@ -19,7 +19,7 @@ class CommissionCalculator
             foreach ($invoice->items()->get() as $item) {
                 $fee = round((float) $item->total * $rate / 100, 2);
                 $item->update(['commission' => $fee]);
-                $sum += $item->override('fee') ?? $fee;   // a commission typed on the line stands
+                $sum += $item->override('fee') ?? (float) $item->total * $rate / 100;   // a commission typed on the line stands
             }
             $invoice->update(['commission_rate' => $rate, 'commission_total' => round($sum, 2), 'commission_updated_at' => now()]);
         });

@@ -139,7 +139,7 @@
                 <td class="px-4 py-3 text-right font-mono">{{ num($invoice->items->sum('total')) }}</td>
                 @foreach($later as $k => $c)
                     @if(($liveCols[$k] ?? false) && in_array($k, $summable, true))
-                        <td @class(['px-4 py-3 text-right font-mono', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>{{ num($invoice->items->sum(fn ($it) => (float) $cell($it, $k))) }}</td>
+                        <td @class(['px-4 py-3 text-right font-mono', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>{{ num($invoice->items->sum(fn ($it) => (float) ($k === 'fee' ? $it->commissionExact() : $cell($it, $k)))) }}</td>
                     @else
                         <td></td>
                     @endif

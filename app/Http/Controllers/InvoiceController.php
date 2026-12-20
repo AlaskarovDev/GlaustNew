@@ -634,7 +634,7 @@ class InvoiceController extends Controller
                 }
             }
             if ($invoice->hasCommission()) {
-                $invoice->update(['commission_total' => round((float) $invoice->items()->get()->sum(fn ($it) => (float) $it->commissionValue()), 2)]);
+                $invoice->update(['commission_total' => round((float) $invoice->items()->get()->sum(fn ($it) => (float) $it->setRelation('invoice', $invoice)->commissionExact()), 2)]);
             }
         });
 
@@ -696,7 +696,7 @@ class InvoiceController extends Controller
             $computed = $invoice->isManual() ? null : match (true) {   // a manual entry's figure is entered, not computed
                 $key === 'logistics' && $invoice->hasLogistics() => Column::make($label.' ('.$invoice->currency.')', fn ($it) => $it->logisticsValue(), 'money', total: true),
                 $key === 'unit_price_log' && $invoice->hasLogistics() => Column::make($label, fn ($it) => $it->unitPriceLog(), 'money'),
-                $key === 'fee' && $invoice->hasCommission() => Column::make('Commission '.$invoice->commissionLabel().'%', fn ($it) => $it->commissionValue(), 'money', total: true),
+                $key === 'fee' && $invoice->hasCommission() => Column::make('Commission '.$invoice->commissionLabel().'%', fn ($it) => $it->commissionExact(), 'money', total: true),
                 $key === 'unit_price_ccl_eur' && $both => Column::make($label, fn ($it) => $it->unitPriceCcl(), 'money'),
                 $key === 'total_ccl_eur' && $both => Column::make($label, fn ($it) => $it->totalCcl(), 'money', total: true),
                 $key === 'unit_price_rur' && $rub => Column::make($label, fn ($it) => $it->unitPriceRub(), 'money'),

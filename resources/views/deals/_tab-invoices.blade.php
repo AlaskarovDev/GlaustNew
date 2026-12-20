@@ -253,14 +253,17 @@
                 </div>
             @endif
             @if($revisions->isNotEmpty())
+                @php $details = \App\Support\Invoices\RevisionDetails::for($revisions); @endphp
                 <ol x-show="history" x-cloak class="border-t border-line divide-y divide-line text-sm">
                     @foreach($revisions as $rv)
-                        <li class="px-5 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <li class="px-5 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1" x-data="{ more: false }">
                             <span class="font-medium">{{ $rv->document?->title() }} {{ $rv->document?->number }}</span>
                             <span class="font-mono text-xs text-muted">{{ money($rv->total_before, $rv->currency) }} → {{ money($rv->total_after, $rv->currency) }}</span>
                             <span @class(['font-mono text-xs font-semibold', 'text-success' => $rv->difference > 0, 'text-danger' => $rv->difference < 0])>{{ $rv->difference > 0 ? '+' : '−' }}{{ money(abs($rv->difference), $rv->currency) }}</span>
                             <span class="text-xs text-faint ml-auto">{{ $rv->user?->name ?? __('Sistem') }} · {{ azdate($rv->created_at, true) }}</span>
-                            <span class="w-full text-xs text-muted">{{ $rv->reason ?: __('Əl ilə düzəliş') }}</span>
+                            <span class="flex-1 text-xs text-muted">{{ $rv->reason ?: __('Əl ilə düzəliş') }}</span>
+                            <button type="button" class="btn btn-secondary btn-sm" @click="more = !more" :aria-expanded="more"><x-icon name="eye" class="size-3.5"/> <span x-text="more ? {{ \Illuminate\Support\Js::from(__('Bağla')) }} : {{ \Illuminate\Support\Js::from(__('Ətraflı bax')) }}">{{ __('Ətraflı bax') }}</span></button>
+                            <div x-show="more" x-cloak class="w-full mt-2 rounded-xl bg-surface-2 p-4 space-y-4">@include('deals._revision-details', ['detail' => $details[$rv->id] ?? null])</div>
                         </li>
                     @endforeach
                 </ol>

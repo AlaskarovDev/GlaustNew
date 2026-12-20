@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import focus from '@alpinejs/focus';
+import docSheet from './doc-sheet';
 
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
@@ -890,6 +891,9 @@ Alpine.data('assistant', (cfg) => ({
         this.busy = false; this.scroll();
     },
 }));
+
+// the calculation table on a proforma / commercial invoice
+Alpine.data('docSheet', (cfg) => docSheet(cfg, fmt));
 
 // every Alpine.data above: components registered after start are unknown to the page
 Alpine.start();

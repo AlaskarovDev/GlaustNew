@@ -72,7 +72,7 @@ class SalesDocument extends Model
 
     protected function casts(): array
     {
-        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'sheet' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
     }
 
     public function deal(): BelongsTo

@@ -1,0 +1,108 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Invoice;
+use App\Models\SalesDocument;
+use App\Models\SalesDocumentRevision;
+use App\Support\Invoices\DocumentSheet;
+use App\Support\Invoices\RevisionDetails;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Concerns\CalculatedInvoice;
+use Tests\TestCase;
+
+/** The calculation table on the proforma / commercial invoice, and what a change of their total consists of. */
+class DocumentSheetTest extends TestCase
+{
+    use CalculatedInvoice, RefreshDatabase;
+
+    private function doc($admin, string $kind): SalesDocument
+    {
+        return $this->inTenant($admin, fn () => SalesDocument::where('kind', $kind)->firstOrFail());
+    }
+
+    private function save(SalesDocument $doc, array $lines, array $sheet, array $more = [])
+    {
+        return $this->put(route('sales-documents.update', $doc), ['number' => $doc->number, 'doc_date' => $doc->doc_date->toDateString(), 'lines' => $lines, 'sheet' => json_encode($sheet)] + $more);
+    }
+
+    public function test_the_whole_calculation_is_on_the_commercial_invoice_and_is_saved_on_it(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $ci = $this->doc($admin, 'commercial');
+        foreach (['proforma', 'commercial'] as $kind) {
+            $this->get(route('sales-documents.show', $this->doc($admin, $kind)))->assertOk()->assertSee('docSheet(', false)->assertSee('Avtomatik hesablamanı dayandır')->assertSee('Unit Price CCL EUR');
+        }
+        $this->get(route('sales-documents.show', $this->doc($admin, 'specification')))->assertOk()->assertDontSee('docSheet(', false);
+
+        $cfg = $this->inTenant($admin, fn () => DocumentSheet::config(SalesDocument::find($ci->id)));
+        $this->assertSame([true, 10200.0, 3.5], [$cfg['auto'], $cfg['logistics'], $cfg['commission']]);
+        $this->assertSame([3200.0, 504.49, 1614368.0], [$cfg['rows'][0]['E'], $cfg['rows'][0]['P'], $cfg['rows'][0]['Q']]);
+
+        $lines = array_map(fn ($l) => ['calc' => json_encode(['n' => ['G' => 4.89, 'I' => 800], 't' => ['I', 'X'], 'b' => ['I' => 831.63]])] + $l, $ci->lines);
+        $lines[0]['quantity'] = '3000';
+        $lines[0]['total'] = '1';   // the formula's, not typed: quantity × price
+        $lines[1]['total'] = '3657000';
+        $lines[1]['calc'] = json_encode(['n' => ['G' => 11.08], 't' => ['Q']]);
+        $this->save($ci, $lines, ['auto' => true, 'logistics' => 9600, 'commission' => 3.5, 'rate' => 94.8])->assertSessionHasNoErrors();
+        $ci = $this->doc($admin, 'commercial');
+        $this->assertEquals([1513470, 3657000], [$ci->lines[0]['total'], $ci->lines[1]['total']]);
+        $this->assertEquals(['I'], $ci->lines[0]['calc']['t']);
+        $this->assertEquals([9600, 10200], [$ci->sheet['logistics'], $ci->sheet['base']['logistics']]);
+        $this->assertSame('10200.00', $this->inTenant($admin, fn () => Invoice::find($inv->id))->logistics_amount, 'the seller\'s invoice is not touched');
+        $this->get(route('sales-documents.show', $ci))->assertOk();
+        $this->assertStringStartsWith('%PDF', $this->get(route('sales-documents.pdf', $ci))->getContent());
+
+        // stopped: the totals stand as they are in the table
+        $lines = array_map(fn ($l) => ['calc' => json_encode($l['calc'])] + $l, $ci->lines);
+        $lines[2]['total'] = '5';
+        $this->save($ci, $lines, ['auto' => false, 'logistics' => 9600, 'commission' => 3.5, 'rate' => 94.8])->assertSessionHasNoErrors();
+        $ci = $this->doc($admin, 'commercial');
+        $this->assertEquals(5, $ci->lines[2]['total']);
+        $this->assertFalse($ci->sheet['auto']);
+
+        // the lines taken again from the specification: the document's own calculation is gone with them
+        $this->post(route('sales-documents.refresh', $ci))->assertSessionHas('success');
+        $this->assertNull($this->doc($admin, 'commercial')->sheet);
+    }
+
+    public function test_a_change_shows_what_was_changed(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $this->travel(5)->minutes();
+        $this->post(route('invoices.logistics', $inv), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '9600', 'logistics_currency' => 'EUR']);
+        $pf = $this->doc($admin, 'proforma');
+        $this->post(route('sales-documents.refresh', $pf));
+        $this->travel(5)->minutes();
+        $ci = $this->doc($admin, 'commercial');
+        $lines = array_map(fn ($l) => ['calc' => json_encode(['n' => ['I' => 700], 't' => ['I'], 'b' => ['I' => 831.63]])] + $l, $ci->lines);
+        $lines[0]['quantity'] = 3000;
+        unset($lines[8]);
+        $this->save($ci, $lines, ['auto' => true, 'logistics' => 10200, 'commission' => 4, 'rate' => 94.8], ['freight' => '100'])->assertSessionHasNoErrors();
+
+        [$a, $b] = $this->inTenant($admin, function () {
+            $all = SalesDocumentRevision::with('document')->orderBy('id')->get();
+            $d = RevisionDetails::for($all);
+
+            return [$d[$all[0]->id], $d[$all[1]->id]];
+        });
+        $this->assertSame(['10'."\u{00A0}".'200,00', '9'."\u{00A0}".'600,00'], [$a['source'][0]['before'], $a['source'][0]['after']], 'the logistics cost changed in the calculation');
+        $this->assertContains('Unit Price RUB', array_column($a['lines'][0]['changes'], 'label'));
+        $this->assertSame(['3,50', '4,00'], [collect($b['inputs'])->firstWhere('label', 'Komissiya faizi (%)')['before'], collect($b['inputs'])->firstWhere('label', 'Komissiya faizi (%)')['after']]);
+        $this->assertSame(['Quantity', 'Logistics', 'Total Price RUB'], array_column($b['lines'][0]['changes'], 'label'));
+        $this->assertSame('removed', collect($b['lines'])->last()['state']);
+
+        $this->get(route('deals.show', [$inv->deal_id, 'tab' => 'invoices']))->assertOk()->assertSee('Ətraflı bax')->assertSee('Hesablamada dəyişən rəqəmlər')->assertSee('Dəyişən sətirlər');
+    }
+
+    public function test_the_commission_total_is_the_total_times_the_percent(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        foreach (['2,5', '3,3333', '1,0007', '0,0071'] as $rate) {
+            $this->post(route('invoices.commission', $inv), ['commission_rate' => $rate])->assertSessionHasNoErrors();
+            $this->assertEqualsWithDelta(round(191922 * (float) str_replace(',', '.', $rate) / 100, 2), (float) $this->inTenant($admin, fn () => Invoice::find($inv->id)->commission_total), 0.001, $rate);
+        }
+    }
+}

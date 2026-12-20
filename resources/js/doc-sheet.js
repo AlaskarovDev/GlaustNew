@@ -1,0 +1,116 @@
+/* ---------- the calculation table on a proforma / commercial invoice ----------
+ * Columns by the sheet's letters (see App\Support\Invoices\DocumentSheet):
+ *   H = E × G · I = H × logistics / ΣH · J = (H + I) / E · K = H × commission % · M = H + I + K · L = M / E
+ *   N = L × rate · O = N × E · P = ROUND(N; 2) · Q = P × E
+ * A figure typed by hand stands instead of its formula (dot). Typing a figure puts the later columns back on their
+ * formulas, so they follow it; a new quantity does so only with the amounts — a price typed by hand stays. With the
+ * automatic calculation stopped nothing moves but the cell being typed.
+ */
+const ALL = ['E', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+// which hand-typed columns return to the formula when this one is typed
+const AFTER = {
+    E: 'HIKMOQ', G: 'HIJKLMNOPQ', H: 'IJKLMNOPQ', I: 'JLMNOPQ', J: 'LMNOPQ', K: 'LMNOPQ', L: 'MNOPQ', M: 'LNOPQ', N: 'OPQ', O: 'NPQ', P: 'Q', Q: '',
+    logistics: 'IJLMNOPQ', commission: 'KLMNOPQ', rate: 'NOPQ',
+};
+const round2 = (v) => Math.round(Number((v * 100).toPrecision(15))) / 100;   // as PHP's round(): 1.005 → 1.01
+
+export default (cfg, fmt) => ({
+    rows: [], auto: cfg.auto, at: null, seq: 0,
+    par: { logistics: '', commission: '', rate: '' },
+    freight: cfg.freight, insurance: cfg.insurance, proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
+
+    init() {
+        for (const k of Object.keys(this.par)) this.par[k] = this.trim(cfg[k], k === 'rate' ? 8 : 4, 0);
+        this.rows = cfg.rows.map((r) => this.row(r));
+        if (this.auto) {
+            this.compute();
+            // what the document says stands: a price or a total the formulas do not give is kept as typed by hand
+            this.rows.forEach((r, i) => { const p = cfg.rows[i].P; if (p !== null && Math.abs(r.n.P - p) > 0.00005) { r.t.P = true; r.n.P = p; } });
+            this.compute();
+            this.rows.forEach((r, i) => { const q = cfg.rows[i].Q; if (q !== null && Math.abs(r.n.Q - q) >= 0.005) { r.t.Q = true; r.n.Q = q; } });
+        }
+        this.rows.forEach((r) => { r.s = { ...r.n }; });   // as the page was opened: what a save changed
+        this.paint();
+    },
+    row(r) {
+        const n = {}, t = {};
+        ALL.forEach((k) => { n[k] = Number(r.n?.[k] ?? 0); t[k] = (r.t || []).includes(k); });
+        n.E = Number(r.E ?? 0);
+        if (r.P !== null) n.P = Number(r.P);
+        if (r.Q !== null) n.Q = Number(r.Q);
+        return { key: ++this.seq, description: r.description, hs_code: r.hs_code, uom: r.uom, n, t, v: {}, blank: !!r.blank };
+    },
+    num(v) { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; },
+    trim(v, max, min) {
+        let [i, f = ''] = fmt(Number(v) || 0, max).split(',');
+        f = f.replace(/0+$/, '').padEnd(min, '0');
+        return f ? i + ',' + f : i;
+    },
+    show(r, k) {
+        if (r.blank && !r.t[k]) return '';
+        if (k === 'E') return this.trim(r.n.E, 3, 0);
+        return k === 'G' || k === 'P' || r.t[k] ? this.trim(r.n[k], 4, 2) : fmt(r.n[k], 2);
+    },
+
+    compute() {
+        const log = this.num(this.par.logistics), fee = this.num(this.par.commission), rate = this.num(this.par.rate);
+        this.rows.forEach(({ n, t }) => { if (!t.H) n.H = round2(n.E * n.G); });
+        const goods = this.rows.reduce((s, r) => s + r.n.H, 0);
+        this.rows.forEach(({ n, t }) => {
+            const per = (v) => (n.E > 0 ? v / n.E : 0);
+            if (!t.I) n.I = goods > 0 ? n.H * log / goods : 0;
+            if (!t.J) n.J = per(n.H + n.I);
+            if (!t.K) n.K = n.H * fee / 100;
+            if (!t.M) n.M = t.L ? n.L * n.E : (t.J ? n.J * n.E : n.H + n.I) + n.K;
+            if (!t.L) n.L = per(n.M);
+            if (!t.N) n.N = t.O ? per(n.O) : n.L * rate;
+            if (!t.O) n.O = n.N * n.E;
+            if (!t.P) n.P = round2(n.N);
+            if (!t.Q) n.Q = round2(n.P * n.E);
+        });
+    },
+    /** The figures into the cells; the one being typed is left alone. */
+    paint() { this.rows.forEach((r) => ALL.forEach((k) => { if (this.at !== r.key + k) r.v[k] = this.show(r, k); })); },
+    refresh() { if (this.auto) this.compute(); this.paint(); },
+    release(r, k) { for (const c of AFTER[k]) r.t[c] = false; },
+
+    edit(r, k, value) {
+        const empty = value.trim() === '';
+        r.v[k] = value; r.n[k] = this.num(value);
+        if (k !== 'E' && k !== 'G') r.t[k] = !empty;   // emptied: its formula again
+        if (!empty) r.blank = false;
+        if (!this.auto) return;
+        if (!empty) this.release(r, k);
+        this.refresh();
+    },
+    param(k) {
+        if (!this.auto) return;
+        this.rows.forEach((r) => this.release(r, k));
+        this.refresh();
+    },
+    leave() { this.at = null; this.refresh(); },
+    toggle() { this.auto = !this.auto; this.refresh(); },
+    typed() { return this.rows.reduce((s, r) => s + ALL.filter((k) => r.t[k]).length, 0); },
+    formulas() { this.rows.forEach((r) => ALL.forEach((k) => { r.t[k] = false; })); this.auto = true; this.refresh(); },
+
+    add() {
+        const last = this.rows.at(-1);
+        this.rows.push(this.row({ description: '', hs_code: last?.hs_code || '', uom: last?.uom || '', E: 0, P: null, Q: null, blank: true }));
+        this.refresh();
+        this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus());
+    },
+    remove(i) { if (this.rows.length > 1) { this.rows.splice(i, 1); this.refresh(); } },
+    move(i, d) { const j = i + d; if (j >= 0 && j < this.rows.length) [this.rows[i], this.rows[j]] = [this.rows[j], this.rows[i]]; },
+
+    calc(r) {
+        const n = {}, b = {};
+        'GHIJKLMNO'.split('').forEach((k) => { n[k] = r.n[k]; if (r.s && Math.abs(r.n[k] - r.s[k]) >= 0.00005) b[k] = r.s[k]; });
+        return JSON.stringify({ n, t: ALL.filter((k) => r.t[k]), b });
+    },
+    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate) }); },
+    sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
+    subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
+    total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance)); },
+    diff() { return this.proformaTotal === null ? null : round2(this.total() - this.proformaTotal); },
+    fmt: (v) => fmt(v, 2),
+});

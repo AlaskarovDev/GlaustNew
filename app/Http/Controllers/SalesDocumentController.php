@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\SalesDocument;
 use App\Support\Export\PdfExporter;
+use App\Support\Invoices\DocumentSheet;
 use App\Support\Invoices\SalesDocumentBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class SalesDocumentController extends Controller
             'history' => $history,
             'sibling' => $sibling,
             'stale' => $builder->isStale($document),
+            'sheet' => DocumentSheet::available($document) ? DocumentSheet::config($document, old('lines'), old('sheet')) : null,
         ]);
     }
 
@@ -53,6 +55,7 @@ class SalesDocumentController extends Controller
         foreach ($lines as &$l) {
             $l['quantity'] = parse_number($l['quantity'] ?? null);
             $l['unit_price'] = parse_number($l['unit_price'] ?? null);
+            $l['total'] = parse_number($l['total'] ?? null);
         }
         unset($l);
         $request->merge(['lines' => $lines, 'freight' => parse_number($request->input('freight')), 'insurance' => parse_number($request->input('insurance'))]);
@@ -79,10 +82,17 @@ class SalesDocumentController extends Controller
             'lines.*.uom' => ['nullable', 'string', 'max:16'],
             'lines.*.quantity' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'lines.*.total' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'lines.*.calc' => ['nullable', 'string', 'max:3000'],
+            'sheet' => ['nullable', 'string', 'max:1000'],
         ], ['lines.min' => __('Sənəddə ən azı bir sətir olmalıdır.')], [
             'number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'lines.*.description' => __('Təsvir'), 'lines.*.quantity' => __('Miqdar'), 'lines.*.unit_price' => __('Qiymət'),
         ]);
 
+        // the calculation table: a total typed by hand (or any, with the automatic calculation stopped) stands as it is
+        $data['sheet'] = DocumentSheet::posted($document, $data['sheet'] ?? null);
+        $calc = $data['sheet'] ? array_map(fn ($l) => DocumentSheet::postedCalc($l['calc'] ?? null), $data['lines']) : [];
+        $typed = fn ($l, $i) => $calc && isset($l['total']) && (! $data['sheet']['auto'] || in_array('Q', $calc[$i]['t'], true));
         $data['lines'] = array_map(fn ($l, $i) => [
             'n' => $i + 1,
             'description' => trim($l['description']),
@@ -90,8 +100,8 @@ class SalesDocumentController extends Controller
             'uom' => trim((string) ($l['uom'] ?? '')),
             'quantity' => (float) $l['quantity'],
             'unit_price' => (float) $l['unit_price'],
-            'total' => round((float) $l['quantity'] * (float) $l['unit_price'], 2),
-        ], $data['lines'], array_keys($data['lines']));
+            'total' => round($typed($l, $i) ? (float) $l['total'] : (float) $l['quantity'] * (float) $l['unit_price'], 2),
+        ] + ($calc ? ['calc' => $calc[$i]] : []), $data['lines'], array_keys($data['lines']));
         $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null);
         $data['updated_by'] = $request->user()->id;
 

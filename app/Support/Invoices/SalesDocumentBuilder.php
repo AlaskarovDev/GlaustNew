@@ -87,7 +87,7 @@ class SalesDocumentBuilder
             throw new \RuntimeException(__('Mənbə fakturanın hesablaması tam deyil.'));
         }
         $lines = $this->computedLines($invoice, $doc->kind);
-        $doc->update(['lines' => $lines, 'total' => $this->total($lines, $doc->freight, $doc->insurance), 'updated_by' => auth()->id()]);
+        $doc->update(['lines' => $lines, 'sheet' => null, 'total' => $this->total($lines, $doc->freight, $doc->insurance), 'updated_by' => auth()->id()]);
     }
 
     /** True when the stored lines no longer match what the calculation gives now. */
@@ -227,7 +227,7 @@ class SalesDocumentBuilder
             throw new \RuntimeException(__('Proforma faktura tapılmadı.'));
         }
         $commercial->update([
-            'lines' => $lines, 'freight' => $proforma->freight, 'insurance' => $proforma->insurance,
+            'lines' => $lines, 'sheet' => null, 'freight' => $proforma->freight, 'insurance' => $proforma->insurance,
             'total' => $this->total($lines, $proforma->freight, $proforma->insurance), 'updated_by' => auth()->id(),
         ]);
     }

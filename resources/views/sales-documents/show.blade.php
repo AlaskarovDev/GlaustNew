@@ -49,7 +49,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('sales-documents.update', $doc) }}" class="space-y-6" x-data="{
+    <form method="POST" action="{{ route('sales-documents.update', $doc) }}" class="space-y-6" x-data="@if($sheet) docSheet({{ \Illuminate\Support\Js::from($sheet + ['freight' => (string) old('freight', (float) $doc->freight ?: ''), 'insurance' => (string) old('insurance', (float) $doc->insurance ?: ''), 'proformaTotal' => $proformaTotal, 'savedTotal' => $doc->grandTotal()]) }}) @else {
             lines: @js($linesData),
             freight: @js((string) old('freight', (float) $doc->freight ?: '')),
             insurance: @js((string) old('insurance', (float) $doc->insurance ?: '')),
@@ -64,7 +64,7 @@
             remove(i) { if (this.lines.length > 1) this.lines.splice(i, 1); },
             move(i, d) { const j = i + d; if (j < 0 || j >= this.lines.length) return; [this.lines[i], this.lines[j]] = [this.lines[j], this.lines[i]]; },
             fmt: (v) => glaustFmt.fmt(v, 2),
-         }">
+         } @endif">
         @csrf @method('PUT')
         <fieldset @disabled(! $canEdit) class="space-y-6 min-w-0">
             <div class="grid lg:grid-cols-2 gap-6">
@@ -117,6 +117,9 @@
                 </section>
             </div>
 
+            @if($sheet)
+                @include('sales-documents._sheet')
+            @else
             <section class="card overflow-hidden">
                 <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
                     <div>
@@ -171,6 +174,7 @@
                     </table>
                 </div>
             </section>
+            @endif
 
             <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
                 <section class="card p-5 space-y-4">

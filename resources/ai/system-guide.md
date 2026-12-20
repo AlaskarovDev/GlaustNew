@@ -269,6 +269,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF».
 - **Section «Proforma və Commercial Invoice məbləğləri»:**
   - «İlk məbləğ», «Cari məbləğ», «Dəyişiklik», and «Fərq (CI − proforma)».
+  - «Dəyişikliklər» lists every change of the totals. «Ətraflı bax» on a change shows exactly which figures changed: the inputs of the calculation (logistics, commission, rate) and every changed line, before and after with the difference.
   - The buyer's position: «Alıcı bizə borcludur», «Alıcıya qaytarmalıyıq» or «Hesablaşma bağlanıb».
 - **Seller-side adjustments, «Satıcı fakturasına düzəliş əlavə et»:**
   1. Fill the amount and «Səbəb (məs: satıcı az göndərdi)».
@@ -412,7 +413,12 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Rekvizitlər»: number, date, contract and so on. «Başlıqdakı şirkət adı» appears in capitals at the top left of the PDF.
   - «Tərəflər»: «SELLER» and «CUSTOMER» text blocks (each line is a PDF line), and «Signature». The signature comes automatically from the director in the company settings and the CRM card.
   - «İmzalar»: Russian signature blocks on the specification.
-  - «Sətirlər»: description, customs code, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move with «Yuxarı», remove with «Sətri sil».
+  - «Sətirlər və hesablama» (Proforma Invoice and Commercial Invoice): the whole calculation table, from the seller's price to TOTAL PRICE in the sale currency. Every cell can be typed: quantity, price, logistics, commission and all computed columns.
+    - While a figure is typed, the columns that depend on it are recalculated at once. «Logistika xərci», «Komissiya faizi» and «Məzənnə» above the table recalculate all lines.
+    - «Avtomatik hesablamanı dayandır» stops this: only the typed cell changes. «Avtomatik hesablamanı davam etdir» switches it on again. The choice is saved with the document.
+    - A cell typed by hand has a dot. Emptying it, or «Düsturlara qaytar», brings the formula back.
+    - Only this document changes; the seller's invoice and its calculation stay as they are.
+  - «Sətirlər» (Спецификация): description, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move with «Yuxarı», remove with «Sətri sil».
   - Totals: «Freight», «Insurance», «Əlavə qeyd (PDF-də görünür)», and the amount in words «Sözlə:».
   - Click «Yadda saxla». Changes are kept in the history below.
 - **Refreshing from the calculation:**

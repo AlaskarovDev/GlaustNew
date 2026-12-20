@@ -90,10 +90,13 @@ class SalesDocumentBuilder
         $doc->update(['lines' => $lines, 'sheet' => null, 'total' => $this->total($lines, $doc->freight, $doc->insurance), 'updated_by' => auth()->id()]);
     }
 
-    /** True when the stored lines no longer match what the calculation gives now. */
+    /**
+     * True when the stored lines no longer match what the calculation gives now: quantities and prices, in order.
+     * The line number is not compared — the seller's may be 10, 20, … while the document's own page counts 1, 2, …
+     */
     public function isStale(SalesDocument $doc): bool
     {
-        $key = fn (array $lines) => array_map(fn ($l) => [(int) ($l['n'] ?? 0), round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 4)], $lines);
+        $key = fn (array $lines) => array_map(fn ($l) => [round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 4)], array_values($lines));
         if ($doc->kind === 'commercial') {
             $base = $this->commercialLines($doc->source_invoice_id);
 

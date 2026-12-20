@@ -87,6 +87,23 @@ class DocumentSheetTest extends TestCase
         $this->get(route('sales-documents.show', $ci))->assertOk();
     }
 
+    public function test_another_line_number_alone_does_not_ask_for_an_update(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $pf = $this->doc($admin, 'proforma');
+        $stale = fn (array $lines) => $this->inTenant($admin, function () use ($pf, $lines) {
+            $doc = SalesDocument::find($pf->id);
+            $doc->lines = $lines;
+
+            return app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($doc);
+        });
+        $this->assertFalse($stale($pf->lines));
+        $this->assertFalse($stale(array_map(fn ($l) => ['n' => $l['n'] * 10] + $l, $pf->lines)));
+        $this->assertTrue($stale(array_map(fn ($l) => ['unit_price' => $l['unit_price'] + 1] + $l, $pf->lines)));
+        $this->assertTrue($stale(array_slice($pf->lines, 1)));
+    }
+
     public function test_a_change_shows_what_was_changed(): void
     {
         [$admin, $inv] = $this->calculated();

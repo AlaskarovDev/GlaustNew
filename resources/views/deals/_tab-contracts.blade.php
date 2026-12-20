@@ -1,4 +1,5 @@
 {{-- The deal's two contracts: purchase (with the seller) and sale (with the buyer). --}}
+    @include('partials.doc-preview')
     <div class="grid xl:grid-cols-2 gap-6 mb-6">
         @foreach([[__('Alqı-satqı müqaviləsi'), __('satıcı ilə'), $deal->purchaseContract, 'bg-saffron', 'purchase'], [__('Alqı-satqı müqaviləsi'), __('alıcı ilə'), $deal->saleContract, 'bg-brand', 'sale']] as [$title, $with, $c, $bar, $kind])
             @php $own = $deal->attachments->where('side', $kind); @endphp
@@ -22,6 +23,7 @@
                             @forelse($c->attachments as $f)
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
+                                    @if($f->isViewable())<button type="button" class="btn btn-secondary btn-sm shrink-0" @click="$dispatch('open-doc', {{ \Illuminate\Support\Js::from($f->previewData()) }})"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>@endif
                                     @can('contracts.update')
                                         <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
                                     @endcan
@@ -41,6 +43,7 @@
                         @foreach($own as $f)
                             <div class="flex items-center gap-2">
                                 <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
+                                @if($f->isViewable())<button type="button" class="btn btn-secondary btn-sm shrink-0" @click="$dispatch('open-doc', {{ \Illuminate\Support\Js::from($f->previewData()) }})"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>@endif
                                 @can('projects.update')
                                     <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
                                 @endcan

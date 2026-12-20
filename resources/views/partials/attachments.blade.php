@@ -1,4 +1,5 @@
 {{-- $model (HasAttachments), $type (morph alias), $ability (permission to upload/delete) --}}
+@include('partials.doc-preview')
 <section class="card p-5" x-data="{ name: '' }">
     <div class="flex items-center justify-between mb-3">
         <h2 class="text-sm font-semibold flex items-center gap-2"><x-icon name="paperclip" class="size-4 text-muted"/> {{ __('Fayllar') }} <span class="text-muted font-mono font-normal">{{ $model->attachments->count() }}</span></h2>
@@ -11,6 +12,7 @@
                     <span class="block text-sm truncate group-hover:text-brand-ink">{{ $file->original_name }}</span>
                     <span class="block text-[11px] text-muted">{{ $file->humanSize() }} · {{ azdate($file->created_at) }} · {{ $file->uploader?->name }}</span>
                 </a>
+                @if($file->isViewable())<button type="button" class="btn btn-secondary btn-sm shrink-0" @click="$dispatch('open-doc', {{ \Illuminate\Support\Js::from($file->previewData()) }})"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>@endif
                 @can($ability)
                     <x-delete-form :action="route('attachments.destroy', $file)" label="" :message="'«'.$file->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
                 @endcan

@@ -1,5 +1,6 @@
-{{-- A document looked at, not edited: its PDF in a window over the page. Opened by $dispatch('open-doc', {title, url, edit, download}). --}}
-<div x-data="{ doc: null }" @open-doc.window="doc = $event.detail" @keydown.escape.window="doc = null">
+{{-- A document looked at, not edited: its PDF in a window over the page. Opened by $dispatch('open-doc', {title, url, edit, download, label}). --}}
+@once
+<div class="hidden" x-data="{ doc: null }" @open-doc.window="doc = $event.detail" @keydown.escape.window="doc = null">
     <template x-teleport="body">
         <div x-cloak x-show="doc" class="fixed inset-0 z-50 flex items-stretch justify-center p-2 sm:p-6" role="dialog" aria-modal="true" :aria-label="doc?.title">
             <div class="absolute inset-0 bg-night/60 backdrop-blur-[2px]" x-show="doc" x-transition.opacity @click="doc = null"></div>
@@ -10,7 +11,7 @@
                     <span class="badge badge-slate !h-5 !text-[10px]">{{ __('Yalnız baxış') }}</span>
                     <div class="ml-auto flex items-center gap-1">
                         <a :href="doc?.url" target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><x-icon name="external" class="size-4"/> <span class="hidden sm:inline">{{ __('Yeni tabda') }}</span></a>
-                        <a :href="doc?.download" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
+                        <a :href="doc?.download" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> <span x-text="doc?.label || 'PDF'">PDF</span></a>
                         <a x-show="doc?.edit" :href="doc?.edit" class="btn btn-secondary btn-sm"><x-icon name="pencil" class="size-3.5"/> <span class="hidden sm:inline">{{ __('Redaktə et') }}</span></a>
                         <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="doc = null" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-5"/></button>
                     </div>
@@ -23,3 +24,4 @@
         </div>
     </template>
 </div>
+@endonce

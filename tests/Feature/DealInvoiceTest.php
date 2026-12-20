@@ -110,6 +110,16 @@ class DealInvoiceTest extends TestCase
         // Opens on the invoices tab; the contracts (and their signed PDFs) are one tab away.
         $this->get(route('deals.show', $deal))->assertOk()->assertSee('Məhsul qiyməti formalaşdırma mərhələsi')->assertDontSee('alis-imzali.pdf');
         $this->get(route('deals.show', [$deal, 'tab' => 'contracts']))->assertOk()->assertSee('alis-imzali.pdf')->assertSee('Alqı-satqı müqaviləsi')->assertDontSee('Satış müqaviləsi')->assertDontSee('Məhsul qiyməti formalaşdırma mərhələsi');
+        // «Bax»: the contract is read in the browser; without it the same file is downloaded
+        $file = $this->inTenant($admin, fn () => $d['purchase']->attachments()->firstOrFail());
+        $this->assertTrue($file->isViewable());
+        $this->get(route('deals.show', [$deal, 'tab' => 'contracts']))->assertSee('open-doc')->assertSee('Yalnız baxış');
+        $shown = $this->get(route('attachments.download', ['attachment' => $file, 'view' => 1]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('inline', $shown->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('attachment', $this->get(route('attachments.download', $file))->assertOk()->headers->get('Content-Disposition'));
+        // a page with scripts in it is never shown, and a slash in the name breaks nothing
+        $this->inTenant($admin, fn () => $file->update(['mime' => 'text/html', 'original_name' => 'P/1.pdf']));
+        $this->assertStringStartsWith('attachment', $this->get(route('attachments.download', ['attachment' => $file, 'view' => 1]))->assertOk()->headers->get('Content-Disposition'));
         $this->get(route('projects.show', [$d['project'], 'tab' => 'deals']))->assertOk()->assertSee('Oktyabr partiyası')
             ->assertSee('Yaradan:')->assertSee($admin->name)->assertDontSee('Tamamlanan sifarişlər');
         // a completed Trade is hidden until the button shows it

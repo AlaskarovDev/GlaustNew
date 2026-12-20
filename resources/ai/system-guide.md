@@ -510,6 +510,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ### 3.12 Tab «Müqavilələr»
 - Shows two cards, both named «Alqı-satqı müqaviləsi»: «satıcı ilə» (with the seller) and «alıcı ilə» (with the buyer): amount, AZN, date, attached documents, and «Müqavilə kartı (PDF)».
+- **To read a contract:** click «Bax» beside its file — it opens in a window over the page, nothing is downloaded. Clicking the file name downloads it. «Bax» is there for PDFs and pictures in every «Fayllar» list too; Word and Excel files can only be downloaded.
 - If none is chosen it says «Seçilməyib.» Use «Müqavilə seçin», or the Trade's «Redaktə».
 
 ### 3.13 Profit of a Trade

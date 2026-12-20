@@ -60,12 +60,18 @@ class AttachmentController extends Controller
         return back()->with('success', __('Fayl yükləndi.'));
     }
 
-    public function download(Attachment $attachment): StreamedResponse
+    /** Downloaded, or with ?view=1 shown in the browser — only the types it shows safely (never HTML or SVG). */
+    public function download(Request $request, Attachment $attachment): StreamedResponse
     {
         $this->authorize(self::ABILITIES[$attachment->attachable_type][0] ?? 'settings.view');
         abort_unless(Storage::disk('local')->exists($attachment->path), 404);
 
-        return Storage::disk('local')->download($attachment->path, $attachment->original_name);
+        $name = str_replace(['/', '\\'], '-', $attachment->original_name);   // not allowed in the header
+        if ($request->boolean('view') && $attachment->isViewable()) {
+            return Storage::disk('local')->response($attachment->path, $name, ['Content-Type' => $attachment->mime]);
+        }
+
+        return Storage::disk('local')->download($attachment->path, $name);
     }
 
     public function destroy(Attachment $attachment): RedirectResponse

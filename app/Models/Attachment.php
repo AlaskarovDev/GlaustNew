@@ -29,6 +29,23 @@ class Attachment extends Model
         return $this->belongsTo(User::class, 'uploaded_by');
     }
 
+    /** Can be looked at in the browser without downloading: a PDF or a picture. */
+    public function isViewable(): bool
+    {
+        return in_array($this->mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'], true);
+    }
+
+    /** What the preview window (partials/doc-preview) is opened with. */
+    public function previewData(): array
+    {
+        return [
+            'title' => $this->original_name,
+            'url' => route('attachments.download', ['attachment' => $this, 'view' => 1]),
+            'download' => route('attachments.download', $this),
+            'label' => __('Faylı yüklə'),
+        ];
+    }
+
     public function humanSize(): string
     {
         $size = (float) $this->size;

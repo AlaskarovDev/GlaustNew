@@ -162,8 +162,8 @@ class SalesDocumentController extends Controller
 
         $wide = $document->hasTable() && count($document->packing_table['columns']) > 8;   // the manufacturer's many columns: landscape
 
-        if ($own = DocumentDesign::view($company, $document->kind)) {   // the company's own sheet, on Letter like its Excel
-            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, false, $request->boolean('inline'), 'letter');
+        if ($own = DocumentDesign::view($company, $document->kind)) {   // the company's own sheet
+            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, false, $request->boolean('inline'), DocumentDesign::paper($document->kind));
         }
 
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));

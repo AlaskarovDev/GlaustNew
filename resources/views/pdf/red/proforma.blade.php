@@ -1,11 +1,23 @@
-{{-- Proforma Invoice, the red Excel sheet (Letter), also used by the commercial invoice: chosen per company with the setting documents.design = red.
-     Measured from the company's own PDF; Arial = Helvetica here, letters it has not (ə, Cyrillic) come from DejaVu Sans. --}}
+{{-- Proforma Invoice in the red design (A4), also used by the commercial invoice: chosen per company with the setting documents.design = red.
+     Measured from the company's own draft PDF; Helvetica, letters it has not (ə, Cyrillic) come from DejaVu Sans.
+     Freight and insurance are printed only when they have an amount. --}}
 @php
     $docTitle ??= 'PROFORMA INVOICE';
     $cur = $doc->currency;
     $num = fn ($v, int $max = 2) => \App\Support\Invoices\DocumentDesign::num($v, $max);
-    $block = fn ($text) => collect(preg_split('/\R/', trim((string) $text)))->map(fn ($l) => filter_var(trim($l), FILTER_VALIDATE_EMAIL) ? '<span class="mail">'.e(trim($l)).'</span>' : e($l))->implode('<br>');
+    $block = fn ($text) => collect(preg_split('/\R/', trim((string) $text)))->map(fn ($l) => e(trim($l)))->implode('<br>');
     $date = $doc->doc_date->format('d.m.Y');
+    $meta = array_filter(['Inv. Number:' => $doc->number, 'Inv. Date:' => $date, 'Contract N:' => $doc->contract_number, 'Cont. Date:' => $doc->contract_date]);
+    $sums = [['Subtotal ('.$cur.'):', $num($doc->linesTotal())]];
+    foreach (['Freight:' => $doc->freight, 'Insurance:' => $doc->insurance] as $label => $v) {
+        if ((float) $v) {
+            $sums[] = [$label, $num($v)];
+        }
+    }
+    foreach ($doc->extra_rows ?? [] as $x) {
+        $sums[] = [$x['label'].':', (float) $x['amount'] ? $num($x['amount']) : '-'];
+    }
+    $terms = array_filter([$doc->payment_terms ? 'Payment Terms: '.$doc->payment_terms : null, $doc->delivery_terms ? 'Delivery  Terms: '.$doc->delivery_terms : null, $doc->notes]);
 @endphp
 <!doctype html>
 <html lang="en">
@@ -13,83 +25,95 @@
 <meta charset="utf-8">
 <title>{{ $docTitle }} {{ $doc->number }}</title>
 <style>
-    @page { margin: 56pt 50.28pt 36pt 49.29pt; }
+    @page { margin: 40pt 51pt 36pt 51pt; }
     * { font-family: Helvetica, 'DejaVu Sans', sans-serif; }
-    body { margin: 0; font-size: 9.3pt; line-height: 12.09pt; color: #000; }
-    table { border-collapse: collapse; border-spacing: 0; width: 512.43pt; }
-    td, th { padding: 0; }
-    .head { position: relative; height: 135.58pt; }
-    .head div { position: absolute; white-space: nowrap; }
-    .title { top: 2pt; font-size: 18.6pt; line-height: 22pt; font-weight: bold; color: #404040; }
-    .meta { font-size: 7.44pt; line-height: 11.16pt; font-weight: bold; font-style: italic; text-align: right; }
-    .bar { position: relative; height: 15.81pt; width: 510.57pt; background: #c0504d; border: .93pt solid #808080; }
-    .bar div { position: absolute; top: 2.1pt; color: #fff; font-size: 8.37pt; line-height: 10pt; font-weight: bold; }
-    .parties td { height: 106.95pt; vertical-align: top; }
-    .parties div { position: relative; top: -1.2pt; }
-    .mail { color: #336887; text-decoration: underline; }
-    .items th { height: 21.9pt; background: #c0504d; color: #fff; font-size: 8.37pt; line-height: 10pt; font-weight: bold; text-align: center; vertical-align: middle; border: .93pt solid #808080; border-bottom-color: #000; }
-    .items td { height: 31.1pt; font-size: 8.37pt; line-height: 10pt; text-align: center; vertical-align: middle; border: .93pt solid #000; padding: 0 3pt; }
-    .items td.r { text-align: right; padding-right: 4.4pt; }
+    body { margin: 0; font-size: 8.5pt; line-height: 12pt; color: #000; }
+    table { border-collapse: collapse; border-spacing: 0; }
+    td, th { padding: 0; vertical-align: middle; }
+    .title { position: relative; height: 28pt; border-bottom: 1.4pt solid #c0504d; }
+    .title div { position: absolute; top: 2pt; font-size: 18pt; line-height: 20pt; font-weight: bold; white-space: nowrap; }
+    .meta { margin: 18.3pt 0 0 319.3pt; }
+    .meta td { height: 14.4pt; border: .6pt solid #404040; line-height: 10pt; }
+    .meta .k { width: 75.4pt; padding-left: 6pt; font-size: 8pt; }
+    .meta .v { width: 85.4pt; padding-right: 6pt; text-align: right; font-weight: bold; }
+    .red { background: #c0504d; color: #fff; font-weight: bold; }
+    .parties { margin-top: 26pt; }
+    .parties td { border: .6pt solid #404040; }
+    .parties .red, .terms .red { height: 15.4pt; padding-left: 8pt; line-height: 10pt; }
+    .parties .b { height: 79.2pt; vertical-align: top; padding: 2.4pt 4pt 0 8pt; }
+    .parties .gap { border-top: 0; border-bottom: 0; }
+    .items { margin-top: 28pt; }
+    .items th { height: 21.4pt; font-size: 8pt; line-height: 10pt; text-align: center; border: .6pt solid #404040; }
+    .items td { height: 23.4pt; line-height: 10.2pt; text-align: center; border: .6pt solid #404040; }
+    .items td.l { text-align: left; padding: 2pt 6pt; height: 19.4pt; }
+    .items td.r { text-align: right; padding-right: 6pt; }
     .items tr, .keep { page-break-inside: avoid; }
-    .bottom { margin-top: 35.8pt; }
-    .bottom td { height: 15.81pt; line-height: 12pt; vertical-align: middle; }
-    .bottom .b { border-left: .93pt solid #b2b2b2; border-right: .93pt solid #b2b2b2; font-weight: bold; padding-left: 10.2pt; }
-    .bottom .h { background: #c0504d; color: #fff; border: .93pt solid #b2b2b2; }
-    .bottom .last { border-bottom: .93pt solid #b2b2b2; }
-    .bottom .v { border: .93pt solid #b2b2b2; text-align: right; padding-right: 4.6pt; }
-    .sign { margin-top: 61.4pt; }
-    .sign td { height: 34.2pt; border: .93pt solid #b2b2b2; font-size: 7.44pt; line-height: 9pt; vertical-align: top; }
-    .marks { position: relative; height: 146pt; }
-    .marks img { position: absolute; }
+    .bottom { margin-top: 24pt; width: 493.3pt; }
+    .bottom > tbody > tr > td, .bottom > tr > td { vertical-align: top; }
+    .terms td, .sums td { border: .6pt solid #404040; }
+    .terms .t { height: 35.4pt; padding: 1.5pt 8pt 3pt; font-weight: bold; line-height: 15pt; vertical-align: top; }
+    .sums td { height: 19.4pt; line-height: 10.2pt; }
+    .sums .k { width: 63.4pt; padding-left: 6pt; }
+    .sums .v { width: 73.4pt; padding-right: 6pt; text-align: right; }
+    .sums .total td { font-weight: bold; }
+    .sums .total .v { background: #f2dcdb; }
+    .sign { position: relative; height: 112pt; margin-top: 34pt; }
+    .sign div, .sign img { position: absolute; }
+    .sign .box { top: 0; height: 111.4pt; border: .6pt solid #404040; }
+    .sign .s { top: 5pt; font-size: 7pt; line-height: 8.4pt; }
 </style>
 </head>
 <body>
-<div class="head">
-    <div class="title" style="left: 3.7pt;">{{ $doc->heading }}</div>
-    <div class="title" style="right: 3.4pt;">{{ $docTitle }}</div>
-    @foreach(array_filter(['Inv. Number:' => $doc->number, 'Inv. Date:' => $date, 'Contract N:' => $doc->contract_number, 'Cont. Date:' => $doc->contract_date]) as $label => $v)
-        <div class="meta" style="top: {{ 42.8 + 11.16 * $loop->index }}pt; right: 80.2pt;">{{ $label }}</div>
-        <div class="meta" style="top: {{ 42.8 + 11.16 * $loop->index }}pt; right: 2.2pt;">{{ $v }}</div>
+<div class="title"><div style="left: 0;">{{ $doc->heading }}</div><div style="right: 0;">{{ $docTitle }}</div></div>
+<table class="meta">
+    @foreach($meta as $label => $v)
+        <tr><td class="k">{{ $label }}</td><td class="v">{{ $v }}</td></tr>
     @endforeach
-</div>
-<div class="bar"><div style="left: 10.23pt;">SELLER:</div><div style="left: 362.7pt;">CUSTOMER:</div></div>
-<table class="parties"><tr><td style="width: 352.47pt; padding-left: 11.16pt;"><div>{!! $block($doc->seller_block) !!}</div></td><td><div>{!! $block($doc->customer_block) !!}</div></td></tr></table>
+</table>
+
+<table class="parties">
+    <tr><td class="red" style="width: 231pt;">SELLER:</td><td class="gap" style="width: 13.4pt;"></td><td class="red" style="width: 231pt;">CUSTOMER:</td></tr>
+    <tr><td class="b">{!! $block($doc->seller_block) !!}</td><td class="gap"></td><td class="b">{!! $block($doc->customer_block) !!}</td></tr>
+</table>
 
 <table class="items">
     <thead><tr>
-        <th style="width: 41.85pt;">Item #</th><th style="width: 218.55pt;">Description</th><th style="width: 48.36pt;">QTY</th><th style="width: 48.36pt;">UOM</th>
-        <th style="width: 72.54pt;">Unit Price {{ $cur }}</th><th style="width: 76.26pt;">Total Price {{ $cur }}</th>
+        <th class="red" style="width: 33.4pt;">Item #</th><th class="red" style="width: 224.7pt;">Description</th><th class="red" style="width: 47.4pt;">QTY</th><th class="red" style="width: 35.4pt;">UOM</th>
+        <th class="red" style="width: 69.4pt;">Unit Price {{ $cur }}</th><th class="red" style="width: 79.4pt;">Total Price {{ $cur }}</th>
     </tr></thead>
     <tbody>
     @foreach($doc->lines as $l)
-        <tr><td>{{ $l['n'] }}</td><td>{{ $l['description'] }}</td><td class="r">{{ $num($l['quantity'], 3) }}</td><td>{{ $l['uom'] ?? '' }}</td><td class="r">{{ $num($l['unit_price'], 4) }}</td><td class="r">{{ $num($l['total']) }}</td></tr>
+        <tr><td>{{ $l['n'] }}</td><td class="l">{{ $l['description'] }}</td><td class="r">{{ $num($l['quantity'], 3) }}</td><td>{{ $l['uom'] ?? '' }}</td><td class="r">{{ $num($l['unit_price'], 4) }}</td><td class="r">{{ $num($l['total']) }}</td></tr>
     @endforeach
     </tbody>
 </table>
 
-@php
-    $terms = array_filter([$doc->payment_terms ? 'Payment Terms: '.$doc->payment_terms : null, $doc->delivery_terms ? 'Delivery  Terms: '.$doc->delivery_terms : null, $doc->notes]);
-@endphp
 <div class="keep">
-<table class="bottom">
-    <tr><td class="b h" style="width: 300.7pt;">Special Notes, Terms of Sale</td><td style="width: 51.15pt;"></td><td style="width: 70.68pt;">Subtotal ({{ $cur }}):</td><td class="v">{{ $num($doc->linesTotal()) }}</td></tr>
-    <tr><td class="b last" rowspan="{{ 3 + count($doc->extra_rows ?? []) }}" style="vertical-align: top; line-height: 16.74pt; padding-top: 0;">{!! collect($terms)->map(fn ($t) => str_replace('  ', '&nbsp; ', nl2br(e($t))))->implode('<br>') !!}</td><td></td><td>Freight:</td><td class="v">{{ (float) $doc->freight ? $num($doc->freight) : '-' }}</td></tr>
-    <tr><td></td><td>Insurance:</td><td class="v">{{ (float) $doc->insurance ? $num($doc->insurance) : '-' }}</td></tr>
-    @foreach($doc->extra_rows ?? [] as $x)
-        <tr><td></td><td>{{ $x['label'] }}:</td><td class="v">{{ (float) $x['amount'] ? $num($x['amount']) : '-' }}</td></tr>
-    @endforeach
-    <tr><td></td><td>TOTAL ({{ $cur }}):</td><td class="v">{{ $num($doc->grandTotal()) }}</td></tr>
-</table>
-<table class="sign"><tr>
-    <td style="width: 310.1pt; padding: .4pt 0 0 1.4pt;">Signature</td>
-    <td style="padding: .4pt 0 0 16.3pt;">Date<div style="padding: 15.2pt 0 0 52.2pt;">{{ $date }}</div></td>
+<table class="bottom"><tr>
+    <td style="width: 343.3pt;">
+        <table class="terms">
+            <tr><td class="red" style="width: 320.7pt;">Special Notes, Terms of Sale</td></tr>
+            <tr><td class="t">{!! collect($terms)->map(fn ($t) => str_replace('  ', '&nbsp; ', nl2br(e($t))))->implode('<br>') !!}</td></tr>
+        </table>
+    </td>
+    <td>
+        <table class="sums">
+            @foreach($sums as [$label, $v])
+                <tr><td class="k">{{ $label }}</td><td class="v">{{ $v }}</td></tr>
+            @endforeach
+            <tr class="total"><td class="k">TOTAL ({{ $cur }}):</td><td class="v">{{ $num($doc->grandTotal()) }}</td></tr>
+        </table>
+    </td>
 </tr></table>
-@if($marks['signature'] ?? $marks['stamp'] ?? null)
-<div class="marks">
-    @if($marks['signature'] ?? null)<img src="{{ $marks['signature'] }}" alt="" style="left: 42.3pt; top: 18.1pt; max-width: 110pt; height: 41.57pt;">@endif
-    @if($marks['stamp'] ?? null)<img src="{{ $marks['stamp'] }}" alt="" style="left: 282.5pt; top: 11.5pt; height: 134.2pt;">@endif
+<div class="sign">
+    <div class="box" style="left: 0; width: 305.2pt;"></div>
+    <div class="box" style="left: 305.8pt; width: 186.8pt;"></div>
+    <div class="s" style="left: 6pt;">Signature</div>
+    <div class="s" style="left: 311.8pt;">Date</div>
+    <div style="left: 305.8pt; width: 187.4pt; top: 53.5pt; text-align: center; font-size: 9pt; line-height: 10.8pt;">{{ $date }}</div>
+    @if($marks['signature'] ?? null)<img src="{{ $marks['signature'] }}" alt="" style="left: 36pt; top: 23pt; height: 67pt; max-width: 100pt;">@endif
+    @if($marks['stamp'] ?? null)<img src="{{ $marks['stamp'] }}" alt="" style="left: 150pt; top: 7pt; height: 99pt;">@endif
 </div>
-@endif
 </div>
 </body>
 </html>

@@ -40,7 +40,7 @@ class DocumentDesignTest extends TestCase
             $this->assertSame($kind === 'specification' ? ['50% предоплата', null] : ['100% advance payment', 'DAP Test, 2 weeks'], [$doc->payment_terms, $doc->delivery_terms], $kind);
             $pdf = $this->get(route('sales-documents.pdf', $doc))->assertOk()->getContent();
             $this->assertStringStartsWith('%PDF', $pdf);
-            $this->assertMatchesRegularExpression('/MediaBox \\[0\\.000 0\\.000 612\\.000 792\\.000\\]/', $pdf, $kind);
+            $this->assertSame($kind === 'specification', str_contains($pdf, 'MediaBox [0.000 0.000 612.000 792.000]'), $kind);
         }
         $doc = $this->inTenant($admin, fn () => SalesDocument::where('kind', 'proforma')->firstOrFail());
         $html = view('pdf.red.proforma', ['doc' => $doc, 'marks' => \App\Support\Invoices\DocumentDesign::marks($company)])->render();
@@ -50,6 +50,14 @@ class DocumentDesignTest extends TestCase
         $html = view('pdf.red.commercial', ['doc' => $doc, 'marks' => []])->render();
         $this->assertStringContainsString('COMMERCIAL INVOICE', $html);
         $this->assertStringNotContainsString('PROFORMA INVOICE', $html);
+
+        // freight and insurance only when they have an amount; the added rows always
+        $this->assertStringNotContainsString('Freight:', $html);
+        $doc->forceFill(['freight' => 100, 'extra_rows' => [['label' => 'Discount', 'amount' => -50]]]);
+        $html = view('pdf.red.proforma', ['doc' => $doc, 'marks' => []])->render();
+        $this->assertStringContainsString('Freight:', $html);
+        $this->assertStringContainsString('Discount:', $html);
+        $this->assertStringNotContainsString('Insurance:', $html);
 
         // taken off again
         $this->put(route('settings.company'), ['name' => $company->name, 'remove_stamp' => '1'])->assertSessionHasNoErrors();

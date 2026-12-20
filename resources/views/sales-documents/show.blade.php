@@ -229,7 +229,7 @@
         </fieldset>
 
         @if($canEdit)
-            <div class="sticky bottom-4 z-20 flex justify-end">
+            <div class="sticky bottom-4 z-20 flex justify-end pr-16">
                 <div class="card !shadow-[var(--shadow-pop)] flex items-center gap-3 px-4 py-3">
                     <span class="text-sm text-muted hidden sm:inline">{{ __('Cəmi:') }} <span class="font-mono text-ink" x-text="fmt(total()) + ' {{ $doc->currency }}'"></span></span>
                     <button class="btn btn-primary"><x-icon name="check" class="size-4"/> {{ __('Yadda saxla') }}</button>

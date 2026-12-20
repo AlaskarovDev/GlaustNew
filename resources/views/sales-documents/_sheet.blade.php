@@ -40,7 +40,7 @@
         <table class="table-g text-xs [&_th]:!px-1.5 [&_th]:!whitespace-normal [&_th]:!normal-case [&_th]:!tracking-normal [&_th]:!text-[11px] [&_th]:align-bottom [&_tbody_td]:!px-1 [&_tbody_td]:!py-1.5">
             <thead lang="en">
             <tr>
-                <th>№</th><th class="min-w-[190px]">Description</th><th class="min-w-[92px]">Custom Code</th>
+                <th>№</th><th class="min-w-[170px]">Description</th><th class="min-w-[76px]">Custom Code</th>
                 <th class="min-w-[84px] !text-right">Quantity</th><th class="min-w-[54px]">UOM</th>
                 @foreach($cols as $k => [$label, $formula, $w])
                     <th class="{{ $w }} !text-right {{ $headTint[$k] ?? '' }}">{{ $label }}@if($k === 'K') <span x-text="par.commission + '%'"></span>@endif
@@ -57,7 +57,7 @@
                         <input type="hidden" :name="`lines[${i}][unit_price]`" :value="r.blank ? '' : r.n.P">
                         <input type="hidden" :name="`lines[${i}][total]`" :value="r.blank ? '' : r.n.Q">
                         <input type="hidden" :name="`lines[${i}][calc]`" :value="calc(r)"></td>
-                    <td><textarea :name="`lines[${i}][description]`" x-model="r.description" rows="1" class="input !h-auto min-h-8 !px-2 py-1 text-xs resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea></td>
+                    <td><textarea :name="`lines[${i}][description]`" x-model="r.description" rows="2" class="input !h-auto min-h-8 !px-2 py-1 text-xs resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea></td>
                     <td><input :name="`lines[${i}][hs_code]`" x-model="r.hs_code" class="input !h-8 !px-2 font-mono text-xs" :aria-label="{{ \Illuminate\Support\Js::from(__('Gömrük kodu, sətir ')) }} + (i + 1)"></td>
                     <td><input :value="r.v.E" @focus="at = r.key + 'E'" @input="edit(r, 'E', $event.target.value)" @blur="leave()" inputmode="decimal" autocomplete="off" class="input !h-8 !px-2 font-mono text-right text-xs" :aria-label="{{ \Illuminate\Support\Js::from(__('Miqdar, sətir ')) }} + (i + 1)"></td>
                     <td><input :name="`lines[${i}][uom]`" x-model="r.uom" class="input !h-8 !px-2 text-xs" :aria-label="{{ \Illuminate\Support\Js::from(__('Ölçü vahidi, sətir ')) }} + (i + 1)"></td>

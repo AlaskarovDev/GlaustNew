@@ -3827,5 +3827,11 @@
     "Nizamnamə kapitalı (borc deyil)": "Charter capital (not a loan)",
     "Borcun qaytarılması": "Return of the loan",
     "Dividend (borca aid deyil)": "Dividend (not part of the loan)",
-    "Dividend": "Dividend"
+    "Dividend": "Dividend",
+    "Sütun vergüldən sonra :n rəqəmə yuvarlaqlaşdırıldı.": "The column is rounded to :n decimal places.",
+    "Sütunun yuvarlaqlaşdırılması ləğv edildi.": "The rounding of the column is removed.",
+    "Vergüldən sonra neçə rəqəm olsun?": "How many digits after the decimal point?",
+    "1-ci sətir:": "Line 1:",
+    "Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.": "Applies to all lines; the later columns are calculated from the rounded figures.",
+    "Yuvarlaqlaşdırmanı ləğv et": "Remove the rounding"
 }

@@ -387,6 +387,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Rounded «UNIT PRICE RUR» (ROUND(N; 2)) and «TOTAL PRICE RUR» (P × E), shown in yellow.
   - The formula is printed under each calculated header.
 - **Click for the formula:** click any number to see how it was calculated, with the formula and the figures. The text reads «Hər hansı rəqəmin üstünə klikləyin — onun necə hesablandığı (düstur və rəqəmlər) göstəriləcək.»
+- **Round a column:** each calculated column has its own «Round» button in the header. Click it, choose how many digits after the comma (0–4) under «Vergüldən sonra neçə rəqəm olsun?», then click «Tətbiq et». All lines of the column are rounded and the later columns are calculated from the rounded figures. The button then shows the digits (e.g. «Round: 2»). To undo, open it again and click «Yuvarlaqlaşdırmanı ləğv et». The seller's own «Unit Price» and «Total» are not rounded.
 - **Hand overrides:**
   1. Click «Hesablanan sütunları redaktə et».
   2. Type over a cell. Only cells you change count as typed by hand. Later columns are calculated from your figure.

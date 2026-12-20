@@ -1,6 +1,7 @@
 {{-- Спецификация к Контракту (RU), laid out like the company's SP sheet. Rendered from the document's current state. --}}
 @php
     $fmt = fn ($v) => number_format((float) $v, 2, ',', ' ');
+    $price = fn ($v) => number_format((float) $v, abs((float) $v - round((float) $v, 2)) < 1e-9 ? 2 : 4, ',', ' ');   // «Round» with 3–4 digits
     $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ' '), '0'), ',');
     $total = $doc->grandTotal();
 @endphp
@@ -49,7 +50,7 @@
     @foreach($doc->lines as $l)
         <tr>
             <td class="c">{{ $l['n'] }}</td><td>{{ $l['description'] }}</td><td class="c">{{ $l['uom'] ?? '' }}</td>
-            <td class="r">{{ $qty($l['quantity']) }}</td><td class="r">{{ $fmt($l['unit_price']) }}</td><td class="r">{{ $fmt($l['total']) }}</td>
+            <td class="r">{{ $qty($l['quantity']) }}</td><td class="r">{{ $price($l['unit_price']) }}</td><td class="r">{{ $fmt($l['total']) }}</td>
         </tr>
     @endforeach
     @if((float) $doc->freight)<tr><td colspan="5">Фрахт</td><td class="r">{{ $fmt($doc->freight) }}</td></tr>@endif

@@ -641,12 +641,39 @@ class InvoiceController extends Controller
                     $changed++;
                 }
             }
-            if ($invoice->hasCommission()) {
-                $invoice->update(['commission_total' => round((float) $invoice->items()->get()->sum(fn ($it) => (float) $it->setRelation('invoice', $invoice)->commissionExact()), 2)]);
-            }
+            $this->sumCommission($invoice);
         });
 
         return back()->with('success', $changed ? __(':n sətir yeniləndi. Boş xana düsturla hesablanır.', ['n' => $changed]) : __('Dəyişiklik yoxdur.'));
+    }
+
+    private function sumCommission(Invoice $invoice): void
+    {
+        if ($invoice->hasCommission()) {
+            $invoice->update(['commission_total' => round((float) $invoice->items()->get()->sum(fn ($it) => (float) $it->setRelation('invoice', $invoice)->commissionExact()), 2)]);
+        }
+    }
+
+    /** «Round» on a computed column: as many digits after the comma as asked, for every line; empty digits — without it again. */
+    public function roundColumn(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
+            return back()->with('error', __('Yalnız import olunmuş satıcı fakturasının sətirləri redaktə olunur.'));
+        }
+        $data = $request->validate(['column' => ['required', Rule::in(\App\Models\InvoiceItem::OVERRIDABLE)], 'digits' => ['nullable', 'integer', 'min:0', 'max:4']],
+            [], ['digits' => __('Rəqəm sayı')]);
+        $rounding = $invoice->column_rounding ?? [];
+        unset($rounding[$data['column']]);
+        if (isset($data['digits'])) {
+            $rounding[$data['column']] = (int) $data['digits'];
+        }
+        DB::transaction(function () use ($invoice, $rounding) {
+            $invoice->update(['column_rounding' => $rounding ?: null]);
+            $this->sumCommission($invoice);
+        });
+
+        return back()->with('success', isset($data['digits']) ? __('Sütun vergüldən sonra :n rəqəmə yuvarlaqlaşdırıldı.', ['n' => (int) $data['digits']]) : __('Sütunun yuvarlaqlaşdırılması ləğv edildi.'));
     }
 
     public function clearRub(Invoice $invoice, \App\Support\Invoices\RubConverter $converter): RedirectResponse

@@ -41,6 +41,12 @@
         'unit_price_rur' => 'L × '.$invoice->currency.'/'.\App\Support\Invoices\RubConverter::target($invoice).($invoice->fx_source === 'forecast' ? ' (proqnoz)' : ''), 'total_rur' => 'N × E',
         'unit_price_rur_rounded' => 'ROUND(N; 2)', 'total_rur_rounded' => 'P × E',
     ];
+    foreach ($formulas as $k => $f) {   // «Round» on the column
+        if (($d = $invoice->roundingOf($k)) !== null) {
+            $formulas[$k] = $k === 'unit_price_rur_rounded' ? 'ROUND(N; '.$d.')' : 'ROUND('.$f.'; '.$d.')';
+        }
+    }
+    $show = fn ($k, $v) => $v === null ? '—' : num($v, $invoice->roundingOf($k) ?? 2);
     $label = fn ($k, $l) => $k === 'fee' && $invoice->hasCommission() ? 'Commission '.$invoice->commissionLabel().'%' : $l;
     if ($manual) {   // its figure is entered, not computed: only the entered columns
         $columns = array_filter($columns, fn ($c) => $c[1]);
@@ -59,6 +65,16 @@
             if ($x = \App\Support\Invoices\CellExplainer::explain($it, $k)) {
                 $explain[$it->id.'-'.$k] = $x;
             }
+        }
+    }
+    // the «Round» popup of a column: its name, digits now, the first line's figure before rounding (for the preview)
+    $roundCols = [];
+    if ($canOverride) {
+        foreach (array_keys(array_filter($liveCols)) as $k) {
+            $probe = clone $invoice;
+            $probe->column_rounding = array_diff_key($invoice->column_rounding ?? [], [$k => 1]) + (str_ends_with($k, '_rounded') ? [$k => 8] : []);
+            $roundCols[$k] = ['label' => $label($k, $columns[$k][0]), 'digits' => $invoice->roundingOf($k),
+                'value' => $cell((clone $invoice->items->first())->setRelation('invoice', $probe), $k)];
         }
     }
     $edit4 = fn ($v) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, 4, ',', ''), '0'), ',');
@@ -81,7 +97,10 @@
     </div>
     @if($ovrFailed)<p class="field-error mb-2">{{ collect($errors->getMessages())->filter(fn ($v, $k) => str_starts_with($k, 'parsed.'))->flatten()->first() }}</p>@endif
 @endif
-<section class="card overflow-hidden mb-6" x-data="{ ex: null, explain: @js($explain) }" @keydown.escape.window="ex = null">
+<section class="card overflow-hidden mb-6" x-data="{ ex: null, explain: @js($explain), rc: @js($roundCols), rk: @js($errors->has('digits') && isset($roundCols[old('column')]) ? old('column') : null), digits: @js((string) old('digits', '2')),
+        askRound(k) { this.ex = null; this.rk = k; this.digits = String(this.rc[k].digits ?? 2); this.$nextTick(() => document.getElementById('round-digits')?.select()); },
+        roundOk() { return /^[0-4]$/.test(String(this.digits)); },
+        roundPreview() { const v = this.rc[this.rk]?.value; if (v === null || v === undefined || !this.roundOk()) return '—'; const d = +this.digits; return glaustFmt.fmt(Math.round(Number((v * 10 ** d).toPrecision(15))) / 10 ** d, d); } }" @keydown.escape.window="ex = null; rk = null">
     <p class="px-5 py-2 border-b border-line text-[11px] text-muted"><x-icon name="info" class="size-3.5 inline -mt-0.5"/> {{ __('Hər hansı rəqəmin üstünə klikləyin — onun necə hesablandığı (düstur və rəqəmlər) göstəriləcək.') }}</p>
     <div class="overflow-x-auto">
         <table class="table-g text-[13px]">
@@ -90,7 +109,8 @@
                 @foreach($columns as $key => [$colLabel, $fillable])
                     @php $live = $fillable || ($liveCols[$key] ?? false); @endphp
                     <th @class(['!text-right' => in_array($key, ['quantity', 'unit_price', 'total']) || ! $fillable, '!bg-surface-2 !text-faint' => ! $live, '!bg-saffron-soft' => $key === 'logistics' && $live, '!bg-brand-soft' => $key === 'fee' && $live, '!bg-saffron-soft !text-ink' => in_array($key, $yellow, true) && $live])
-                        title="{{ $fillable ? '' : ($hints[$key] ?? '') }}">{{ $label($key, $colLabel) }}@isset($formulas[$key])<span class="block mt-0.5 font-mono text-[10px] font-normal normal-case tracking-normal opacity-70">{{ $formulas[$key] }}</span>@endisset</th>
+                        title="{{ $fillable ? '' : ($hints[$key] ?? '') }}">{{ $label($key, $colLabel) }}@isset($formulas[$key])<span class="block mt-0.5 font-mono text-[10px] font-normal normal-case tracking-normal opacity-70">{{ $formulas[$key] }}</span>@endisset
+                        @isset($roundCols[$key])<button type="button" @class(['btn btn-sm mt-1 !h-6 !px-2 !text-[11px] normal-case tracking-normal', 'btn-primary' => $roundCols[$key]['digits'] !== null, 'btn-secondary' => $roundCols[$key]['digits'] === null]) aria-haspopup="dialog" @click="askRound('{{ $key }}')">Round{{ $roundCols[$key]['digits'] !== null ? ': '.$roundCols[$key]['digits'] : '' }}</button>@endisset</th>
                 @endforeach
             </tr>
             </thead>
@@ -115,12 +135,12 @@
                             <td @class(['num font-medium text-ink cursor-help hover:bg-brand-soft/50', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])
                                 :class="ex === '{{ $it->id }}-{{ $k }}' && 'ring-2 ring-brand ring-inset'" @click="if (!$event.target.closest('input')) ex = ex === '{{ $it->id }}-{{ $k }}' ? null : '{{ $it->id }}-{{ $k }}'">
                                 @if($canOverride)
-                                    <span x-show="!ovr">@if($typed !== null)<span class="inline-block size-1.5 rounded-full bg-saffron align-middle mr-1" title="{{ __('Əl ilə yazılıb') }}"></span>@endif{{ $v === null ? '—' : num($v) }}</span>
+                                    <span x-show="!ovr">@if($typed !== null)<span class="inline-block size-1.5 rounded-full bg-saffron align-middle mr-1" title="{{ __('Əl ilə yazılıb') }}"></span>@endif{{ $show($k, $v) }}</span>
                                     <input x-show="ovr" x-cloak name="ovr[{{ $it->id }}][{{ $k }}]" value="{{ old('ovr.'.$it->id.'.'.$k, $edit4($typed ?? $v)) }}"
                                            @if($typed === null) data-orig="{{ $edit4($v) }}" @endif inputmode="decimal" aria-label="{{ $k }}"
                                            @class(['input !h-8 font-mono text-right min-w-[110px]', 'is-invalid' => $errors->has('parsed.'.$it->id.'.'.$k)])>
                                 @else
-                                    {{ $v === null ? '—' : num($v) }}
+                                    {{ $show($k, $v) }}
                                 @endif
                                 @if($k === 'logistics' && $invoice->logistics_currency !== $invoice->currency)<div class="text-[11px] text-faint">{{ num($it->logistics_original) }} {{ $invoice->logistics_currency }}</div>@endif
                             </td>
@@ -139,7 +159,7 @@
                 <td class="px-4 py-3 text-right font-mono">{{ num($invoice->items->sum('total')) }}</td>
                 @foreach($later as $k => $c)
                     @if(($liveCols[$k] ?? false) && in_array($k, $summable, true))
-                        <td @class(['px-4 py-3 text-right font-mono', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>{{ num($invoice->items->sum(fn ($it) => (float) ($k === 'fee' ? $it->commissionExact() : $cell($it, $k)))) }}</td>
+                        <td @class(['px-4 py-3 text-right font-mono', 'bg-saffron-soft/40' => $k === 'logistics' || in_array($k, $yellow, true), 'bg-brand-soft/40' => $k === 'fee'])>{{ num($invoice->items->sum(fn ($it) => (float) ($k === 'fee' ? $it->commissionExact() : $cell($it, $k))), $invoice->roundingOf($k) ?? 2) }}</td>
                     @else
                         <td></td>
                     @endif
@@ -148,6 +168,35 @@
             </tfoot>
         </table>
     </div>
+    @if($roundCols)
+    {{-- «Round» of a column: how many digits after the comma --}}
+    <template x-teleport="body">
+        <div x-cloak x-show="rk" class="fixed inset-0 z-[80] grid place-items-center p-4 bg-night/50" role="dialog" aria-modal="true" aria-labelledby="round-title" @click.self="rk = null">
+            <form method="POST" action="{{ route('invoices.items.rounding', $invoice) }}" class="card !shadow-[var(--shadow-pop)] w-full max-w-sm p-5 space-y-4">
+                @csrf @method('PATCH')
+                <input type="hidden" name="column" :value="rk">
+                <div>
+                    <h2 id="round-title" class="text-base font-semibold">Round · <span lang="en" x-text="rc[rk]?.label"></span></h2>
+                    <label for="round-digits" class="text-sm text-muted">{{ __('Vergüldən sonra neçə rəqəm olsun?') }}</label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach([0, 1, 2, 3, 4] as $dg)
+                        <button type="button" class="btn btn-sm" :class="String(digits) === '{{ $dg }}' ? 'btn-primary' : 'btn-secondary'" @click="digits = '{{ $dg }}'">{{ $dg }}</button>
+                    @endforeach
+                    <input id="round-digits" name="digits" x-model="digits" type="number" min="0" max="4" class="input !h-9 font-mono text-right w-16">
+                </div>
+                @error('digits')<p class="field-error">{{ $message }}</p>@enderror
+                <p class="text-xs text-muted">{{ __('1-ci sətir:') }} <span class="font-mono" x-text="rc[rk]?.value == null ? '—' : glaustFmt.fmt(rc[rk].value, 4)"></span> → <span class="font-mono font-semibold text-ink" x-text="roundPreview()"></span></p>
+                <p class="text-[11px] text-muted">{{ __('Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.') }}</p>
+                <div class="flex flex-wrap gap-2">
+                    <button class="btn btn-primary btn-sm" :disabled="!roundOk()"><x-icon name="check" class="size-4"/> {{ __('Tətbiq et') }}</button>
+                    <button type="submit" class="btn btn-secondary btn-sm" x-show="rc[rk]?.digits != null" @click="digits = ''; document.getElementById('round-digits').value = ''">{{ __('Yuvarlaqlaşdırmanı ləğv et') }}</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @click="rk = null">{{ __('Bağla') }}</button>
+                </div>
+            </form>
+        </div>
+    </template>
+    @endif
     {{-- the explanation of the clicked figure --}}
     <template x-teleport="body">
         <div x-cloak x-show="ex && explain[ex]" x-transition.opacity class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] w-[min(640px,calc(100vw-2rem))] card !shadow-[var(--shadow-pop)] p-4" role="dialog" aria-live="polite">

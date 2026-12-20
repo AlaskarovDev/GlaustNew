@@ -75,9 +75,11 @@ class CellExplainer
                 $title = 'M — Total Price CCL '.$cur;
                 $i = $it->logisticsExact();
                 $k = $it->commissionExact();
-                if (($l = $it->override('unit_price_ccl_eur')) !== null) {
-                    $formula = $l * $e;
-                    $lines[] = 'M = L × E = '.$n4($l).' × '.$n4($e).' = '.$n2($formula).' ('.__('L əl ilə yazılıb').')';
+                $typedL = $it->override('unit_price_ccl_eur') !== null;
+                if ($typedL || $inv->roundingOf('unit_price_ccl_eur') !== null) {
+                    $l = $it->unitPriceCcl();
+                    $formula = $l === null ? null : $l * $e;
+                    $lines[] = 'M = L × E = '.$n4($l).' × '.$n4($e).' = '.$n2($formula).($typedL ? ' ('.__('L əl ilə yazılıb').')' : '');
                 } else {
                     $formula = $i === null || $k === null ? null : $h + $i + $k;
                     $lines[] = 'M = H + I + K = '.$n2($h).' + '.$n4($i).' + '.$n4($k).' = '.$n2($formula).'  (= L × E)';
@@ -104,19 +106,26 @@ class CellExplainer
             case 'unit_price_rur_rounded':
                 $title = 'P — Unit Price RUR ('.__('yuvarlaq').')';
                 $nv = $it->unitPriceRub();
-                $formula = $nv === null ? null : round($nv, 2);
-                $lines[] = 'P = ROUND(N; 2) = ROUND('.$n4($nv).'; 2) = '.$n2($formula);
+                $d = $inv->roundingOf($key) ?? 2;
+                $formula = $nv === null ? null : round($nv, $d);
+                $lines[] = 'P = ROUND(N; '.$d.') = ROUND('.$n4($nv).'; '.$d.') = '.$n4($formula);
                 break;
             case 'total_rur_rounded':
                 $title = 'Q — Total Price RUR';
                 $p = $it->unitPriceRubRounded();
-                $formula = $p === null ? null : round($p * $e, 2);
-                $lines[] = 'Q = P × E = '.$n2($p).' × '.$n4($e).' = '.$n2($formula);
+                $formula = $p === null ? null : round($p * $e, max(2, $inv->roundingOf($key) ?? 2));
+                $lines[] = 'Q = P × E = '.$n4($p).' × '.$n4($e).' = '.$n2($formula);
                 break;
             default:
                 return null;
         }
 
+        $digits = $key === 'unit_price_rur_rounded' ? null : $inv->roundingOf($key);   // P shows its own ROUND
+        if ($digits !== null && $formula !== null) {
+            $exact = $formula;
+            $formula = round($exact, $digits);
+            $lines[] = 'ROUND('.$n4($exact).'; '.$digits.') = '.$n4($formula);
+        }
         $typed = in_array($key, InvoiceItem::OVERRIDABLE, true) ? $it->override($key) : null;
         if ($typed !== null) {
             $lines[] = __('Bu xanaya rəqəm əl ilə yazılıb: :v — düsturun nəticəsi əvəzinə o götürülür; sonrakı sütunlar ondan hesablanır.', ['v' => $n4($typed)]);

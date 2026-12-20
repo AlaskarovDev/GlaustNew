@@ -100,7 +100,7 @@ class SalesDocumentController extends Controller
             'uom' => trim((string) ($l['uom'] ?? '')),
             'quantity' => (float) $l['quantity'],
             'unit_price' => (float) $l['unit_price'],
-            'total' => round($typed($l, $i) ? (float) $l['total'] : (float) $l['quantity'] * (float) $l['unit_price'], 2),
+            'total' => round($typed($l, $i) ? (float) $l['total'] : round((float) $l['quantity'] * (float) $l['unit_price'], $data['sheet']['round']['Q'] ?? 2), 2),
         ] + ($calc ? ['calc' => $calc[$i]] : []), $data['lines'], array_keys($data['lines']));
         $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null);
         $data['updated_by'] = $request->user()->id;

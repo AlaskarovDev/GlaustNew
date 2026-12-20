@@ -4,7 +4,8 @@
  *   N = L × rate · O = N × E · P = ROUND(N; 2) · Q = P × E
  * A figure typed by hand stands instead of its formula (dot). Typing a figure puts the later columns back on their
  * formulas, so they follow it; a new quantity does so only with the amounts — a price typed by hand stays. With the
- * automatic calculation stopped nothing moves but the cell being typed.
+ * automatic calculation stopped nothing moves but the cell being typed. cfg.round: «Round» of the invoice's columns
+ * (letter → digits): ROUND(formula; digits); with a rounded L, M = L × E.
  */
 const ALL = ['E', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'];
 // which hand-typed columns return to the formula when this one is typed
@@ -12,10 +13,11 @@ const AFTER = {
     E: 'HIKMOQ', G: 'HIJKLMNOPQ', H: 'IJKLMNOPQ', I: 'JLMNOPQ', J: 'LMNOPQ', K: 'LMNOPQ', L: 'MNOPQ', M: 'LNOPQ', N: 'OPQ', O: 'NPQ', P: 'Q', Q: '',
     logistics: 'IJLMNOPQ', commission: 'KLMNOPQ', rate: 'NOPQ',
 };
-const round2 = (v) => Math.round(Number((v * 100).toPrecision(15))) / 100;   // as PHP's round(): 1.005 → 1.01
+const roundTo = (v, d) => Math.round(Number((v * 10 ** d).toPrecision(15))) / 10 ** d;   // as PHP's round(): 1.005 → 1.01
+const round2 = (v) => roundTo(v, 2);
 
 export default (cfg, fmt) => ({
-    rows: [], auto: cfg.auto, at: null, seq: 0,
+    rows: [], rnd: cfg.round || {}, auto: cfg.auto, at: null, seq: 0,
     par: { logistics: '', commission: '', rate: '' },
     freight: cfg.freight, insurance: cfg.insurance, proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
 
@@ -49,24 +51,26 @@ export default (cfg, fmt) => ({
     show(r, k) {
         if (r.blank && !r.t[k]) return '';
         if (k === 'E') return this.trim(r.n.E, 3, 0);
-        return k === 'G' || k === 'P' || r.t[k] ? this.trim(r.n[k], 4, 2) : fmt(r.n[k], 2);
+        return k === 'G' || k === 'P' || r.t[k] ? this.trim(r.n[k], 4, 2) : fmt(r.n[k], this.rnd[k] ?? 2);
     },
 
     compute() {
         const log = this.num(this.par.logistics), fee = this.num(this.par.commission), rate = this.num(this.par.rate);
         this.rows.forEach(({ n, t }) => { if (!t.H) n.H = round2(n.E * n.G); });
         const goods = this.rows.reduce((s, r) => s + r.n.H, 0);
+        const R = (k, v, d) => { const g = this.rnd[k] ?? d; return g === undefined ? v : roundTo(v, g); };
         this.rows.forEach(({ n, t }) => {
             const per = (v) => (n.E > 0 ? v / n.E : 0);
-            if (!t.I) n.I = goods > 0 ? n.H * log / goods : 0;
-            if (!t.J) n.J = per(n.H + n.I);
-            if (!t.K) n.K = n.H * fee / 100;
-            if (!t.M) n.M = t.L ? n.L * n.E : (t.J ? n.J * n.E : n.H + n.I) + n.K;
-            if (!t.L) n.L = per(n.M);
-            if (!t.N) n.N = t.O ? per(n.O) : n.L * rate;
-            if (!t.O) n.O = n.N * n.E;
-            if (!t.P) n.P = round2(n.N);
-            if (!t.Q) n.Q = round2(n.P * n.E);
+            if (!t.I) n.I = R('I', goods > 0 ? n.H * log / goods : 0);
+            if (!t.J) n.J = R('J', per(n.H + n.I));
+            if (!t.K) n.K = R('K', n.H * fee / 100);
+            const sum = (t.J ? n.J * n.E : n.H + n.I) + n.K;
+            if (!t.L) n.L = R('L', per(t.M ? n.M : sum));
+            if (!t.M) n.M = R('M', t.L || (this.rnd.L !== undefined && n.E > 0) ? n.L * n.E : sum);
+            if (!t.N) n.N = R('N', t.O ? per(n.O) : n.L * rate);
+            if (!t.O) n.O = R('O', n.N * n.E);
+            if (!t.P) n.P = R('P', n.N, 2);
+            if (!t.Q) n.Q = R('Q', n.P * n.E, 2);
         });
     },
     /** The figures into the cells; the one being typed is left alone. */
@@ -107,7 +111,7 @@ export default (cfg, fmt) => ({
         'GHIJKLMNO'.split('').forEach((k) => { n[k] = r.n[k]; if (r.s && Math.abs(r.n[k] - r.s[k]) >= 0.00005) b[k] = r.s[k]; });
         return JSON.stringify({ n, t: ALL.filter((k) => r.t[k]), b });
     },
-    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate) }); },
+    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd }); },
     sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
     subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
     total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance)); },

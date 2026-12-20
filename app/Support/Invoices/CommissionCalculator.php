@@ -16,10 +16,12 @@ class CommissionCalculator
     {
         DB::transaction(function () use ($invoice, $rate) {
             $sum = 0.0;
+            $digits = $invoice->roundingOf('fee');
             foreach ($invoice->items()->get() as $item) {
                 $fee = round((float) $item->total * $rate / 100, 2);
                 $item->update(['commission' => $fee]);
-                $sum += $item->override('fee') ?? (float) $item->total * $rate / 100;   // a commission typed on the line stands
+                $exact = (float) $item->total * $rate / 100;
+                $sum += $item->setRelation('invoice', $invoice)->override('fee') ?? ($digits === null ? $exact : round($exact, $digits));   // a commission typed on the line stands
             }
             $invoice->update(['commission_rate' => $rate, 'commission_total' => round($sum, 2), 'commission_updated_at' => now()]);
         });

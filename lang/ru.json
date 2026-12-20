@@ -3827,5 +3827,11 @@
     "Nizamnamə kapitalı (borc deyil)": "Уставный капитал (не заём)",
     "Borcun qaytarılması": "Возврат займа",
     "Dividend (borca aid deyil)": "Дивиденд (не относится к займу)",
-    "Dividend": "Дивиденд"
+    "Dividend": "Дивиденд",
+    "Sütun vergüldən sonra :n rəqəmə yuvarlaqlaşdırıldı.": "Столбец округлён до :n знаков после запятой.",
+    "Sütunun yuvarlaqlaşdırılması ləğv edildi.": "Округление столбца отменено.",
+    "Vergüldən sonra neçə rəqəm olsun?": "Сколько знаков после запятой?",
+    "1-ci sətir:": "1-я строка:",
+    "Bütün sətirlərə tətbiq olunur; sonrakı sütunlar yuvarlaq rəqəmdən hesablanır.": "Применяется ко всем строкам; следующие столбцы считаются от округлённых чисел.",
+    "Yuvarlaqlaşdırmanı ləğv et": "Отменить округление"
 }

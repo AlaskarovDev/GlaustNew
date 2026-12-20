@@ -4,7 +4,7 @@
     $prefix ??= 'Proforma Inv.';
     $fmt = fn ($v) => number_format((float) $v, 2, '.', ',');
     $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.');
-    $price = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+    $price = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
     $cur = $doc->currency;
     $block = fn ($text) => collect(preg_split('/\R/', (string) $text))->map(fn ($l) => e($l))
         ->map(fn ($l) => filter_var(trim(html_entity_decode($l)), FILTER_VALIDATE_EMAIL) ? '<span class="mail">'.$l.'</span>' : $l)->implode('<br>');

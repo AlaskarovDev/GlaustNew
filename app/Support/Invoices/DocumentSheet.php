@@ -11,7 +11,7 @@ use App\Models\SalesDocument;
  * E quantity, G unit price, H total, I logistics, J unit+log, K commission, L unit CCL, M total CCL, N unit RUR,
  * O total RUR, P unit RUR rounded (the document's price), Q its total.
  * Worked out live in the browser (resources/js/doc-sheet.js); a line keeps its figures in `calc`: n — the figures,
- * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, base (what it started from).
+ * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, round (letter => digits), base (what it started from).
  */
 class DocumentSheet
 {
@@ -44,7 +44,7 @@ class DocumentSheet
                 : self::fromItem($items->get((int) ($l['n'] ?? $i + 1)), $qty, (string) ($l['uom'] ?? ''), $inv->logistics_method === 'per_item'));
         }
 
-        return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true)]
+        return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true), 'round' => (object) ($sheet ? self::digits($sheet['round'] ?? null) : self::rounding($inv))]
             + array_map('floatval', array_intersect_key($sheet ?? [], array_flip(['logistics', 'commission', 'rate']))) + self::params($doc);
     }
 
@@ -54,6 +54,18 @@ class DocumentSheet
         $inv = $doc->sourceInvoice;
 
         return ['logistics' => (float) $inv->logistics_total, 'commission' => (float) $inv->commission_rate, 'rate' => (float) $inv->fx_rate];
+    }
+
+    /** «Round» of the invoice's columns by letter. @return array<string, int> */
+    private static function rounding(\App\Models\Invoice $inv): array
+    {
+        return self::digits(array_filter(array_map(fn ($key) => $inv->roundingOf($key), self::COLUMNS), fn ($d) => $d !== null));
+    }
+
+    /** @return array<string, int> */
+    private static function digits(mixed $round): array
+    {
+        return array_map('intval', array_filter(array_intersect_key((array) $round, self::COLUMNS), fn ($d) => is_numeric($d) && $d >= 0 && $d <= 4));
     }
 
     private static function fromItem(?InvoiceItem $it, ?float $qty, string $uom, bool $perItem): array
@@ -94,7 +106,7 @@ class DocumentSheet
         }
         $num = fn ($k) => is_numeric($s[$k] ?? null) && $s[$k] >= 0 && $s[$k] < 1e12 ? (float) $s[$k] : 0.0;
 
-        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'),
+        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'), 'round' => self::digits($s['round'] ?? null),
             'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate']))];
     }
 

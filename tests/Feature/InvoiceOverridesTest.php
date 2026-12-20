@@ -40,6 +40,52 @@ class InvoiceOverridesTest extends TestCase
         $this->get(route('invoices.show', $inv))->assertOk()->assertSee('= 95 ', false);
     }
 
+    public function test_round_of_a_column_is_used_by_the_later_columns_and_the_document(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $item = fn () => $this->inTenant($admin, function () use ($inv) {
+            $i = Invoice::with('items')->findOrFail($inv->id);
+
+            return $i->items->first()->setRelation('invoice', $i);
+        });
+        $round = fn (string $column, string $digits) => $this->patch(route('invoices.items.rounding', $inv), ['column' => $column, 'digits' => $digits]);
+        $exact = $item()->unitPriceCcl();
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Vergüldən sonra neçə rəqəm olsun?')->assertSee("askRound('total_rur_rounded')", false);
+
+        $round('unit_price_ccl_eur', '1')->assertSessionHasNoErrors();
+        $it = $item();
+        $l = round($exact, 1);
+        $this->assertEqualsWithDelta($l, $it->unitPriceCcl(), 1e-9);
+        $this->assertEqualsWithDelta($l * 3200, $it->totalCcl(), 1e-6);
+        $this->assertEqualsWithDelta(round($l * (float) $it->invoice->fx_rate, 2), $it->unitPriceRubRounded(), 1e-9);
+
+        $round('total_rur_rounded', '0')->assertSessionHasNoErrors();
+        $round('unit_price_rur_rounded', '0')->assertSessionHasNoErrors();
+        $it = $item();
+        $this->assertEqualsWithDelta(round($l * (float) $it->invoice->fx_rate), $it->unitPriceRubRounded(), 1e-9);
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Round: 1')->assertSee('ROUND(N; 0)');
+        $doc = $this->inTenant($admin, fn () => \App\Models\SalesDocument::where('kind', 'proforma')->firstOrFail());
+        $cfg = $this->inTenant($admin, fn () => \App\Support\Invoices\DocumentSheet::config(\App\Models\SalesDocument::find($doc->id)));
+        $this->assertEquals(['L' => 1, 'P' => 0, 'Q' => 0], (array) $cfg['round']);
+        $this->get(route('sales-documents.show', $doc))->assertOk();
+
+        // the commission's total follows its rounded lines
+        $round('fee', '0')->assertSessionHasNoErrors();
+        $sum = array_sum(array_map(fn ($t) => round($t * 0.035), self::TOTALS));
+        $this->assertEqualsWithDelta($sum, (float) $item()->invoice->commission_total, 0.001);
+        $this->post(route('invoices.commission', $inv), ['commission_rate' => '3,5'])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta($sum, (float) $item()->invoice->commission_total, 0.001);
+
+        foreach (['fee', 'unit_price_ccl_eur', 'unit_price_rur_rounded', 'total_rur_rounded'] as $c) {
+            $round($c, '')->assertSessionHasNoErrors();
+        }
+        $this->assertNull($item()->invoice->column_rounding);
+        $this->assertEqualsWithDelta($exact, $item()->unitPriceCcl(), 1e-9);
+        $round('fee', '9')->assertSessionHasErrors('digits');
+        $round('quantity', '1')->assertSessionHasErrors('column');
+    }
+
     public function test_a_typed_computed_figure_replaces_the_formula_and_the_later_columns_follow(): void
     {
         [$admin, $inv] = $this->calculated();

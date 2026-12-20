@@ -31,7 +31,15 @@ class Invoice extends Model
             'commission_rate' => 'decimal:4', 'commission_total' => 'decimal:2', 'commission_updated_at' => 'datetime',
             'freight_amount' => 'decimal:2', 'discount_percent' => 'decimal:4', 'discount_amount' => 'decimal:2',
             'fx_date' => 'date', 'final_amount' => 'decimal:2', 'sale_date' => 'date', 'fx_bulletin_date' => 'date', 'fx_base_azn' => 'decimal:8', 'fx_target_azn' => 'decimal:8', 'fx_rate' => 'decimal:12', 'fx_updated_at' => 'datetime',
-            'approval_flow' => 'array', 'submitted_at' => 'datetime', 'approved_at' => 'datetime'];
+            'column_rounding' => 'array', 'approval_flow' => 'array', 'submitted_at' => 'datetime', 'approved_at' => 'datetime'];
+    }
+
+    /** «Round» on a computed column of the calculation: digits after the comma, null — not asked for. */
+    public function roundingOf(string $key): ?int
+    {
+        $d = ($this->column_rounding ?? [])[$key] ?? null;
+
+        return $d === null ? null : (int) $d;
     }
 
     public function deal(): BelongsTo

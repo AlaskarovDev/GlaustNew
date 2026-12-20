@@ -93,7 +93,7 @@ class SalesDocumentBuilder
     /** True when the stored lines no longer match what the calculation gives now. */
     public function isStale(SalesDocument $doc): bool
     {
-        $key = fn (array $lines) => array_map(fn ($l) => [(int) ($l['n'] ?? 0), round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 2)], $lines);
+        $key = fn (array $lines) => array_map(fn ($l) => [(int) ($l['n'] ?? 0), round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 4)], $lines);
         if ($doc->kind === 'commercial') {
             $base = $this->commercialLines($doc->source_invoice_id);
 

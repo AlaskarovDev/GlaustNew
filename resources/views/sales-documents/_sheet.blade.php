@@ -8,6 +8,9 @@
         'M' => ['Total Price CCL '.$cur, 'L × E', 'min-w-[96px]'], 'N' => ['Unit Price '.$doc->currency, 'L × '.$cur.'/'.$doc->currency, 'min-w-[84px]'],
         'O' => ['Total Price '.$doc->currency, 'N × E', 'min-w-[116px]'], 'P' => ['Unit Price '.$doc->currency, 'ROUND(N; 2)', 'min-w-[84px]'], 'Q' => ['Total Price '.$doc->currency, 'P × E', 'min-w-[120px]'],
     ];
+    foreach ((array) ($sheet['round'] ?? []) as $k => $d) {   // «Round» of the invoice's column
+        $cols[$k][1] = $k === 'P' ? 'ROUND(N; '.$d.')' : 'ROUND('.$cols[$k][1].'; '.$d.')';
+    }
     $tint = ['I' => 'bg-saffron-soft/40', 'K' => 'bg-brand-soft/40', 'P' => 'bg-saffron-soft/40', 'Q' => 'bg-saffron-soft/40'];
     $headTint = ['I' => '!bg-saffron-soft', 'K' => '!bg-brand-soft', 'P' => '!bg-saffron-soft !text-ink', 'Q' => '!bg-saffron-soft !text-ink'];
 @endphp

@@ -12,7 +12,7 @@
             <p class="text-xs text-muted">{{ __('Sifarişin ödəməli olduğu, onun üçün alınan və xərclənən valyuta — nə qədər daha lazımdır, nə qədər artıq alınıb') }}</p>
         </div>
         @can('bank.create')
-            <a href="{{ route('bank.exchanges.index') }}" class="btn btn-secondary btn-sm"><x-icon name="transfer" class="size-4"/> {{ __('Valyuta alış-satışı') }}</a>
+            <button type="button" x-data class="btn btn-secondary btn-sm" aria-haspopup="dialog" @click="$dispatch('exchange-popup')"><x-icon name="transfer" class="size-4"/> {{ __('Valyuta alış-satışı') }}</button>
         @endcan
     </header>
     @if($fx)

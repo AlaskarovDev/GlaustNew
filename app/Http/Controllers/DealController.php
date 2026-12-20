@@ -102,7 +102,10 @@ class DealController extends Controller
             ? \App\Models\BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(['id', 'name', 'bank_name', 'currency'])
             : collect();
 
-        return view('deals.show', compact('deal', 'history', 'tab', 'accounts'));
+        $exchangeAccounts = $accounts->isEmpty() ? $accounts   // the currency exchange popup, as on its own page
+            : \App\Models\BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get();
+
+        return view('deals.show', compact('deal', 'history', 'tab', 'accounts', 'exchangeAccounts'));
     }
 
     public function edit(Deal $deal): View

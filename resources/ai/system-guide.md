@@ -495,7 +495,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Profit:** the date of the last logistics act is the «Akt tarixinə» stage of the profit calculation.
 
 ### 3.11 Tab «₼ Maliyyə icmalı»
-- **«Valyuta üzrə vəziyyət»:** per currency, «Ödəməliyik», «Sifariş üçün alınıb», «Xərclənib», «Əldə qalıb», and «Daha alınmalı» or «Artıq alınıb». It is linked to «Valyuta alış-satışı» when a Trade is chosen there.
+- **«Valyuta üzrə vəziyyət»:** per currency, «Ödəməliyik», «Sifariş üçün alınıb», «Xərclənib», «Əldə qalıb», and «Daha alınmalı» or «Artıq alınıb». It is linked to «Valyuta alış-satışı» when a Trade is chosen there; the button «Valyuta alış-satışı» opens the popup (see 9.3).
 - Exchange-rate results of the Trade.
 - **«Maliyyə əməliyyatları»:** all incoming payments, seller and logistics payments, bank fees, expenses and currency exchanges by date («Daxil» / «Çıxış»).
 
@@ -764,6 +764,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   5. Type «Bankın kursu».
   6. Optionally choose «Layihə (istəyə bağlı)» and «Sifariş (istəyə bağlı)». With a Trade, the panel «Sifarişin valyuta ehtiyacı» appears, and the CBAR difference goes to that Trade's profit.
   7. Click «Əməliyyatı icra et».
+- **From a Trade:** the button «Valyuta alış-satışı» beside the Trade's tabs opens the same form in a popup, with the project and the Trade already chosen. It closes only with «Bağla» (✕): a click outside does not close it. After «Əməliyyatı icra et» you stay on the Trade page. Needs bank create.
 - Edit with «Redaktə et», or cancel with «Ləğv et» (both bank movements are removed).
 
 ### 9.4 «Bank hesabları auditi» (/bank/audits)

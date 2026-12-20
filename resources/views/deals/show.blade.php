@@ -64,7 +64,8 @@
     @endphp
     @include('deals._obligations')
 
-    <nav class="deal-steps mb-6" aria-label="{{ __('Sifariş bölmələri') }}">
+    <div class="flex flex-wrap items-center gap-3 mb-6">
+    <nav class="deal-steps min-w-0" aria-label="{{ __('Sifariş bölmələri') }}">
         @foreach($tabs as $key => [$no, $label, $count])
             <a href="{{ route('deals.show', [$deal, 'tab' => $key]) }}" @class(['deal-step', 'is-active' => $tab === $key]) @if($tab === $key) aria-current="page" @endif>
                 <span class="deal-step-no">@if($no){{ $no }}@else<x-icon name="signature" class="size-4"/>@endif</span>
@@ -74,6 +75,8 @@
             @if($key === 'logistics')<span class="mx-1 h-6 w-px bg-line shrink-0" aria-hidden="true"></span>@elseif(! $loop->last)<x-icon name="chevron-right" class="size-4 text-faint shrink-0 hidden sm:block"/>@endif
         @endforeach
     </nav>
+    @can('bank.create') @include('deals._exchange-popup') @endcan
+    </div>
 
     @if($tab === 'invoices')
         @include('deals._tab-invoices')

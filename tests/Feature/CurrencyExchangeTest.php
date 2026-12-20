@@ -45,6 +45,35 @@ class CurrencyExchangeTest extends TestCase
         $this->assertSame(1, $this->inTenant($admin, fn () => \App\Models\Deal::find($deal->id)->currencyExchanges()->count()));
     }
 
+    /** The same form in a popup of the Trade page: a refusal answers 200 {ok:false}, a success leaves its message for the reloaded page. */
+    public function test_exchange_from_the_trade_popup(): void
+    {
+        $this->fakeCbar();
+        $admin = $this->makeCompany();
+        [$azn, $eur, $deal] = $this->inTenant($admin, function () {
+            $p = \App\Models\Project::create(['code' => 'P-1', 'name' => 'Boya', 'status' => 'active', 'priority' => 'medium', 'currency' => 'EUR']);
+
+            return [
+                BankAccount::create(['name' => 'AZN', 'bank_name' => 'Kapital Bank', 'currency' => 'AZN', 'opening_balance' => 50000, 'is_active' => true]),
+                BankAccount::create(['name' => 'EUR', 'bank_name' => 'ABB', 'currency' => 'EUR', 'is_active' => true]),
+                \App\Models\Deal::create(['project_id' => $p->id, 'code' => 'TR-9', 'title' => 'Partiya', 'deal_date' => today(), 'currency' => 'EUR', 'status' => 'active']),
+            ];
+        });
+        $this->actingAs($admin);
+        foreach (['invoices', 'income', 'logistics', 'finance', 'contracts'] as $tab) {
+            $this->get(route('deals.show', [$deal, 'tab' => $tab]))->assertOk()->assertSee('exchange-popup-title', false)->assertSee(route('bank.exchanges.store'), false)->assertSee('Əməliyyatı icra et');
+        }
+        $data = ['exchange_date' => today()->subDay()->toDateString(), 'direction' => 'buy', 'currency' => 'EUR', 'counter_currency' => 'AZN', 'amount' => '1000', 'bank_rate' => '2,10',
+            'from_account_id' => (string) $azn->id, 'to_account_id' => (string) $eur->id, 'project_id' => (string) $deal->project_id, 'deal_id' => (string) $deal->id, 'reference' => '', 'notes' => ''];
+        $this->postJson(route('bank.exchanges.store'), ['amount' => ''] + $data)->assertOk()->assertJsonPath('ok', false);
+        $this->postJson(route('bank.exchanges.store'), ['from_account_id' => $eur->id, 'to_account_id' => $azn->id] + $data)->assertOk()->assertJsonPath('ok', false);
+        $this->assertSame(0, $this->inTenant($admin, fn () => CurrencyExchange::count()));
+
+        $this->postJson(route('bank.exchanges.store'), $data)->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame($deal->id, (int) $this->inTenant($admin, fn () => CurrencyExchange::sole()->deal_id));
+        $this->get(route('deals.show', [$deal, 'tab' => 'income']))->assertOk()->assertSee('icra edildi');
+    }
+
     public function test_rub_sold_below_cbar_shows_as_rub_exchange_expense_in_trade_project_and_report(): void
     {
         $this->fakeCbar();

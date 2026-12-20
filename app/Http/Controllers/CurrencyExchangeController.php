@@ -6,9 +6,11 @@ use App\Models\BankAccount;
 use App\Models\CurrencyExchange;
 use App\Rules\TenantExists;
 use App\Services\CurrencyExchangeService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** Valyuta alış-satışı: buy or sell a currency through our bank accounts, CBAR vs bank rate kept. */
@@ -73,7 +75,7 @@ class CurrencyExchangeController extends Controller
         if (! empty($data['deal_id'])) {
             $dealProject = \App\Models\Deal::findOrFail($data['deal_id'])->project_id;
             if (! empty($data['project_id']) && (int) $data['project_id'] !== $dealProject) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['deal_id' => __('Seçilən sifariş bu layihəyə aid deyil.')]);
+                throw ValidationException::withMessages(['deal_id' => __('Seçilən sifariş bu layihəyə aid deyil.')]);
             }
             $data['project_id'] = $dealProject;
         }
@@ -81,14 +83,27 @@ class CurrencyExchangeController extends Controller
         return $data;
     }
 
-    public function store(Request $request): RedirectResponse
+    /** From the page: back to its list. From the popup of a Trade (JSON): the Trade page reloads and shows the message. */
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $this->authorize('bank.create');
-        $data = $this->validated($request);
-        $x = $this->exchanges->execute($data);
+        try {
+            $x = $this->exchanges->execute($this->validated($request));
+        } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => collect($e->errors())->flatten()->first()]);
+            }
+            throw $e;
+        }
+        $done = __(CurrencyExchange::DIRECTIONS[$x->direction]).' icra edildi: '.money($x->amount, $x->currency)
+            .' ↔ '.money($x->counter_amount, $x->counter_currency).__('. CBAR ilə fərq: ').money($x->difference, $x->counter_currency).'.';
+        if ($request->expectsJson()) {
+            session()->flash('success', $done);
 
-        return redirect()->route('bank.exchanges.index')->with('success', __(CurrencyExchange::DIRECTIONS[$x->direction]).' icra edildi: '.money($x->amount, $x->currency)
-            .' ↔ '.money($x->counter_amount, $x->counter_currency).__('. CBAR ilə fərq: ').money($x->difference, $x->counter_currency).'.');
+            return response()->json(['ok' => true]);
+        }
+
+        return redirect()->route('bank.exchanges.index')->with('success', $done);
     }
 
     /** The same form, filled with this conversion. */

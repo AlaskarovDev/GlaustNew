@@ -31,6 +31,15 @@ class InvoiceOverridesTest extends TestCase
         $this->get(route('invoices.show', $inv))->assertOk()->assertSee('Round');
     }
 
+    public function test_round_can_be_chosen_while_the_rate_is_applied(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->post(route('invoices.rub', $inv), ['fx_source' => 'forecast', 'fx_date' => today()->toDateString(), 'fx_base_azn' => '2,0005', 'fx_target_azn' => '0,0211', 'round_digits' => '0'])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(95.0, (float) $this->inTenant($admin, fn () => Invoice::findOrFail($inv->id))->fx_rate, 1e-9);
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('= 95 ', false);
+    }
+
     public function test_a_typed_computed_figure_replaces_the_formula_and_the_later_columns_follow(): void
     {
         [$admin, $inv] = $this->calculated();

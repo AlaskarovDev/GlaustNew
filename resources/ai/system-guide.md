@@ -371,7 +371,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
      - «Proqnoz»: type «Proq EUR» and «Proq RUB» (AZN per 1 unit). The ratio is shown.
   4. Click «Tətbiq et».
 - **Override the rate by hand:** click the pencil «Kursu dəyiş», type «Yeni kurs», then click «Saxla». The card then shows «Əl ilə düzəldilib, hesablanan: …». This rate is used in all RUB amounts and reports.
-- **Round the rate:** click «Round», choose the number of decimal digits, then click «Tətbiq et».
+- **Round the rate:** click «Round», choose the number of decimal digits, then click «Tətbiq et». The digits can also be chosen in the conversion form itself, before the rate is applied.
 - **Remove it:** the trash icon, «Konvertasiyanı sil».
 
 #### 3.5.5 The calculation table

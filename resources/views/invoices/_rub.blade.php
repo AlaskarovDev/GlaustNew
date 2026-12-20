@@ -23,6 +23,12 @@
         rateEdit: {{ $errors->has('fx_rate') ? 'true' : 'false' }},
         roundOpen: {{ $errors->has('round_digits') ? 'true' : 'false' }}, digits: @js((string) old('round_digits', '2')),
         roundPreview(base) { const d = parseInt(this.digits, 10); return isNaN(d) || d < 0 || d > 8 ? '—' : glaustFmt.fmt(Math.round(base * 10 ** d) / 10 ** d, Math.max(d, 0)); },
+        rd: '',
+        result() {
+            const v = this.source === 'cbar' ? (this.cbar ? this.cbar.rate : null) : this.ratio();
+            if (!v) return '—';
+            return this.rd === '' ? this.f4(v) : glaustFmt.fmt(Math.round(v * 10 ** +this.rd) / 10 ** +this.rd, +this.rd);
+        },
         cbar: null, loading: false, error: '',
         future() { return this.date > this.today; },
         async load() {
@@ -66,7 +72,7 @@
         @endphp
         <div class="step-summary">
             <div class="flex items-center gap-2">
-                <div class="step-value">1 {{ $cur }} = {{ rate_fmt(round((float) $invoice->fx_rate, 4)) }} {{ currency_symbol($to) }}</div>
+                <div class="step-value">1 {{ $cur }} = {{ rtrim(rtrim(rate_fmt(round((float) $invoice->fx_rate, 4)), '0'), ',') }} {{ currency_symbol($to) }}</div>
                 @if($canEdit)
                     <button type="button" class="btn btn-ghost btn-icon btn-sm ml-auto" x-show="!rateEdit" @click="rateEdit = true; $nextTick(() => $refs.rate.select())"
                             aria-label="{{ __('Kursu dəyiş') }}" title="{{ __('Kursu dəyiş') }}"><x-icon name="pencil" class="size-4"/></button>
@@ -176,7 +182,14 @@
 
             <div class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
                 <span class="text-muted">1 {{ $cur }} =</span>
-                <span class="font-mono font-semibold" x-text="(source === 'cbar' ? (cbar ? f4(cbar.rate) : '—') : (ratio() ? f4(ratio()) : '—')) + ' ₽'"></span>
+                <span class="font-mono font-semibold" x-text="result() + ' {{ currency_symbol($to) }}'"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="{{ __('Kurs vergüldən sonra neçə rəqəmə yuvarlaqlaşdırılsın?') }}" title="{{ __('Kurs vergüldən sonra neçə rəqəmə yuvarlaqlaşdırılsın?') }}">
+                <span class="text-sm font-medium mr-1">Round</span>
+                <input type="hidden" name="round_digits" :value="rd">
+                @foreach(['' => '—', 0 => '0', 1 => '1', 2 => '2', 3 => '3', 4 => '4'] as $dg => $label)
+                    <button type="button" class="btn btn-sm" :class="rd === '{{ $dg }}' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="rd === '{{ $dg }}'" @click="rd = '{{ $dg }}'">{{ $label }}</button>
+                @endforeach
             </div>
 
             <button class="btn btn-primary w-full" :disabled="!canApply()"><x-icon name="check" class="size-4"/> {{ __('Tətbiq et') }}</button>

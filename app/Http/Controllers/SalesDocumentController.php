@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\InvoiceAdjustment;
 use App\Models\SalesDocument;
 use App\Support\Export\PdfExporter;
 use App\Support\Invoices\DocumentDesign;
 use App\Support\Invoices\DocumentSheet;
 use App\Support\Invoices\SalesDocumentBuilder;
+use App\Support\Invoices\SellerDebt;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -116,11 +119,19 @@ class SalesDocumentController extends Controller
         // a change of the total is kept with its difference and this reason; on request the seller's invoice
         // is corrected by the same share (the commercial invoice was wrong because the seller's invoice was)
         $document->revisionReason = trim((string) ($data['revision_reason'] ?? '')) ?: ($document->kind === 'commercial' ? __('Commercial Invoice əl ilə düzəldildi') : null);
-        $document->adjustSeller = $document->kind === 'commercial' && $request->boolean('adjust_seller');
         unset($data['revision_reason']);
-        $document->update($data);
+        // the purchase side corrected (quantity, purchase price): our debt to the seller follows it exactly, so not by the share
+        // (only with the calculation table: without it the lines do not say at what price they were bought)
+        $before = $data['sheet'] ? SellerDebt::goods($document) : null;
+        $after = $data['sheet'] ? SellerDebt::goods((clone $document)->fill($data)) : null;
+        $document->adjustSeller = $document->kind === 'commercial' && $request->boolean('adjust_seller') && ($before === null || $after === null || abs($after - $before) < 0.005);
+        $adjusted = DB::transaction(function () use ($document, $data, $before, $after) {
+            $document->update($data);
 
-        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.'));
+            return SellerDebt::follow($document, $before, $after);
+        });
+
+        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.').self::debtNote($adjusted));
     }
 
     /** Replace the lines with the current calculation — for the commercial invoice, with the specification (header fields are kept). */
@@ -133,17 +144,33 @@ class SalesDocumentController extends Controller
         try {
             if ($document->kind === 'commercial') {
                 $document->revisionReason = __('Spesifikasiyadan yeniləndi');
-                $builder->refreshCommercial($document);
+                $adjusted = self::refreshed($document, fn () => $builder->refreshCommercial($document));
 
-                return back()->with('success', __('Commercial Invoice spesifikasiyadan yeniləndi.'));
+                return back()->with('success', __('Commercial Invoice spesifikasiyadan yeniləndi.').self::debtNote($adjusted));
             }
             $document->revisionReason = __('Fakturanın hesablamasından yeniləndi');
-            $builder->refreshLines($document);
+            $adjusted = self::refreshed($document, fn () => $builder->refreshLines($document));
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', __('Sətirlər hesablamadan yeniləndi.'));
+        return back()->with('success', __('Sətirlər hesablamadan yeniləndi.').self::debtNote($adjusted));
+    }
+
+    /** The lines taken again: the debt to the seller follows their purchase amount too. */
+    private static function refreshed(SalesDocument $document, \Closure $refresh): ?InvoiceAdjustment
+    {
+        return DB::transaction(function () use ($document, $refresh) {
+            $before = $document->sheet ? SellerDebt::goods($document) : null;   // without a table of its own nothing was corrected on it
+            $refresh();
+
+            return SellerDebt::follow($document, $before, SellerDebt::goods($document));
+        });
+    }
+
+    private static function debtNote(?InvoiceAdjustment $a): string
+    {
+        return $a ? ' '.__('Satıcıya borc da dəyişdi: :v1.', ['v1' => ($a->amount > 0 ? '+' : '−').money(abs((float) $a->amount), $a->currency)]) : '';
     }
 
     public function pdf(Request $request, SalesDocument $document, PdfExporter $pdf, SalesDocumentBuilder $builder): Response

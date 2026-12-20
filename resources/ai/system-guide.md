@@ -421,6 +421,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
     - «Avtomatik hesablamanı dayandır» stops this: only the typed cell changes. «Avtomatik hesablamanı davam etdir» switches it on again. The choice is saved with the document.
     - A cell typed by hand has a dot. Emptying it, or «Düsturlara qaytar», brings the formula back.
     - Only this document changes; the seller's invoice and its calculation stay as they are.
+    - **The debt to the seller follows it:** when the quantity or the purchase price (unit price / total in the seller's currency) is corrected on the proforma or the Commercial Invoice, the same difference is written as a correction of the seller's invoice and our debt to the seller changes. The same correction on both documents counts once. Changing only our selling price (rate, commission, «Round») does not change the debt to the seller.
   - «Sətirlər» (Спецификация): description, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move with «Yuxarı», remove with «Sətri sil».
   - Totals: «Freight», «Insurance», own rows with «Sətir əlavə et» (a name and an amount, negative for a discount; on the PDF between Insurance and TOTAL, up to 10), «Əlavə qeyd (PDF-də görünür)», and the amount in words «Sözlə:».
   - Click «Yadda saxla». Changes are kept in the history below.

@@ -17,7 +17,7 @@ const roundTo = (v, d) => Math.round(Number((v * 10 ** d).toPrecision(15))) / 10
 const round2 = (v) => roundTo(v, 2);
 
 export default (cfg, fmt) => ({
-    rows: [], rnd: { ...(cfg.round || {}) }, auto: cfg.auto, at: null, seq: 0,
+    rows: [], savedGoods: 0, rnd: { ...(cfg.round || {}) }, auto: cfg.auto, at: null, seq: 0,
     par: { logistics: '', commission: '', rate: '' },
     // step 3: where the rate comes from — the day's CBAR rates or a forecast (AZN per unit), as on the seller's invoice
     fx: { source: 'forecast', date: '', base: '', target: '', ...(cfg.fx || {}) }, cb: null, cbLoading: false, cbError: '', ask: null,
@@ -34,6 +34,7 @@ export default (cfg, fmt) => ({
             this.rows.forEach((r, i) => { const q = cfg.rows[i].Q; if (q !== null && Math.abs(r.n.Q - q) >= 0.005) { r.t.Q = true; r.n.Q = q; } });
         }
         this.rows.forEach((r) => { r.s = { ...r.n }; });   // as the page was opened: what a save changed
+        this.savedGoods = this.sum('H');
         this.paint();
         this.loadRates(false);
     },
@@ -150,6 +151,8 @@ export default (cfg, fmt) => ({
     },
     sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd, fx: { source: this.fx.source, date: this.fx.date, base: this.num(this.fx.base), target: this.num(this.fx.target) } }); },
     sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
+    /** The change of the purchase amount: our debt to the seller follows it. */
+    goodsDiff() { return round2(this.sum('H') - this.savedGoods); },
     subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
     total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)); },
     diff() { return this.proformaTotal === null ? null : round2(this.total() - this.proformaTotal); },

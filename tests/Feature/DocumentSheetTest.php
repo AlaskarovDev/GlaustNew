@@ -67,6 +67,52 @@ class DocumentSheetTest extends TestCase
         $this->assertNull($this->doc($admin, 'commercial')->sheet);
     }
 
+    /** Our debt to the seller follows the quantity and the purchase price corrected on the proforma or the commercial invoice — once. */
+    public function test_the_debt_to_the_seller_follows_the_purchase_side(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $due = fn () => $this->inTenant($admin, fn () => \App\Support\DealObligations::for(\App\Models\Deal::find($inv->deal_id))['seller']['due']['EUR']);
+        $this->assertSame(191922.0, $due());
+        $sheet = ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 94.8];
+        $post = fn (SalesDocument $doc) => array_map(function ($l, $r) {
+            $n = (array) $r['n'];
+
+            return ['calc' => json_encode(['n' => ['G' => $n['G'], 'H' => $n['H'] ?? round($n['G'] * $r['E'], 2)], 't' => array_values(array_intersect($r['t'], ['H']))])] + $l;
+        }, $doc->lines, $this->inTenant($admin, fn () => DocumentSheet::config(SalesDocument::find($doc->id)))['rows']);
+        $first = $post($pf = $this->doc($admin, 'proforma'));
+        $g = json_decode($first[0]['calc'], true)['n']['G'];
+
+        // our own price alone is not the seller's
+        $lines = $first;
+        $lines[0]['unit_price'] = $lines[0]['unit_price'] + 1;
+        $this->save($pf, $lines, $sheet)->assertSessionHasNoErrors();
+        $this->assertSame(191922.0, $due());
+
+        // 200 fewer on the proforma, then the same on the commercial invoice: once
+        $lines[0]['quantity'] = $lines[0]['quantity'] - 200;
+        $less = round(200 * $g, 2);
+        $this->save($pf, $lines, $sheet)->assertSessionHasNoErrors()->assertSessionHas('success', fn ($m) => str_contains($m, 'Satıcıya borc da dəyişdi'));
+        $this->assertEqualsWithDelta(191922 - $less, $due(), 0.011);
+        $lines = $post($ci = $this->doc($admin, 'commercial'));
+        $lines[0]['quantity'] = $lines[0]['quantity'] - 200;
+        $this->save($ci, $lines, $sheet, ['adjust_seller' => '1'])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(191922 - $less, $due(), 0.011, 'not twice, and not by the share either');
+
+        // the purchase price corrected on the commercial invoice
+        $lines = $post($this->doc($admin, 'commercial'));
+        $c = json_decode($lines[0]['calc'], true);
+        $c['n']['G'] += 0.5;
+        $lines[0]['calc'] = json_encode($c);
+        $this->save($ci, $lines, $sheet)->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(191922 - $less + 0.5 * $lines[0]['quantity'], $due(), 0.011);
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('satıcıya olan borc da buna uyğun dəyişəcək');
+
+        // taken again from the specification: as the seller's invoice has it
+        $this->post(route('sales-documents.refresh', $ci))->assertSessionHas('success');
+        $this->assertEqualsWithDelta(191922, $due(), 0.011);
+    }
+
     public function test_the_three_steps_are_on_the_document_and_belong_to_it(): void
     {
         [$admin, $inv] = $this->calculated();

@@ -223,12 +223,18 @@
                             <span x-text="diff() === 0 ? 'eynidir' : {{ \Illuminate\Support\Js::from(__('fərq: ')) }} + (diff() > 0 ? '+' : '') + fmt(diff())"></span>
                         </div>
                     </template>
+                    @if($sheet && $canEdit)
+                        <div x-cloak x-show="Math.abs(goodsDiff()) >= 0.01" class="rounded-lg border border-brand/30 bg-brand-soft/40 p-3 text-xs">
+                            {{ __('Alış məbləği dəyişir:') }} <span class="font-mono" x-text="fmt(savedGoods)"></span> → <span class="font-mono" x-text="fmt(sum('H'))"></span> {{ $doc->sourceInvoice?->currency }}
+                            (<span class="font-mono" x-text="(goodsDiff() > 0 ? '+' : '') + fmt(goodsDiff())"></span>) — {{ __('satıcıya olan borc da buna uyğun dəyişəcək.') }}
+                        </div>
+                    @endif
                     @if($doc->kind === 'commercial' && $canEdit)
                         <div x-cloak x-show="Math.abs(total() - savedTotal) >= 0.01" class="rounded-lg border border-saffron/40 bg-saffron-soft/40 p-3 space-y-2">
                             <div class="text-xs">{{ __('Məbləğ dəyişir:') }} <span class="font-mono" x-text="fmt(savedTotal)"></span> → <span class="font-mono" x-text="fmt(total())"></span>
                                 (<span class="font-mono" x-text="(total() - savedTotal > 0 ? '+' : '') + fmt(Math.round((total() - savedTotal) * 100) / 100)"></span>) — {{ __('fərq tarixçədə qeyd olunacaq.') }}</div>
                             <input name="revision_reason" maxlength="255" class="input" value="{{ old('revision_reason') }}" placeholder="{{ __('Səbəb (məs: alıcı miqdarı dəyişdi)') }}">
-                            <label class="flex items-start gap-2 text-xs">
+                            <label class="flex items-start gap-2 text-xs" @if($sheet) x-show="Math.abs(goodsDiff()) < 0.01" @endif>
                                 <input type="checkbox" name="adjust_seller" value="1" class="mt-0.5" @checked(old('adjust_seller'))>
                                 <span>{{ __('Satıcının fakturasına da eyni nisbətdə düzəliş yaz') }} <span class="text-muted">{{ __('(satıcının fakturası səhv olubsa; fakturanın özü artıq dəyişdirilibsə, işarələməyin)') }}</span></span>
                             </label>

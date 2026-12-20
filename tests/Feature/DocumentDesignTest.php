@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Concerns\CalculatedInvoice;
 use Tests\TestCase;
 
-/** A company's own look of the proforma and the specification, with its stamp and signature. */
+/** A company's own look of the proforma, the specification and the commercial invoice, with its stamp and signature. */
 class DocumentDesignTest extends TestCase
 {
     use CalculatedInvoice, RefreshDatabase;
 
-    public function test_the_company_design_is_used_for_its_proforma_and_specification(): void
+    public function test_the_company_design_is_used_for_its_documents(): void
     {
         Storage::fake('local');
         [$admin, $inv] = $this->calculated();
@@ -37,12 +37,16 @@ class DocumentDesignTest extends TestCase
             $this->assertSame(['TEST LLC', "Test LLC\ninfo@example.com"], [$doc->heading, $doc->seller_block]);
             $pdf = $this->get(route('sales-documents.pdf', $doc))->assertOk()->getContent();
             $this->assertStringStartsWith('%PDF', $pdf);
-            $this->assertSame($kind !== 'commercial', (bool) preg_match('/MediaBox \\[0\\.000 0\\.000 612\\.000 792\\.000\\]/', $pdf), $kind);
+            $this->assertMatchesRegularExpression('/MediaBox \\[0\\.000 0\\.000 612\\.000 792\\.000\\]/', $pdf, $kind);
         }
         $doc = $this->inTenant($admin, fn () => SalesDocument::where('kind', 'proforma')->firstOrFail());
         $html = view('pdf.red.proforma', ['doc' => $doc, 'marks' => \App\Support\Invoices\DocumentDesign::marks($company)])->render();
         $this->assertStringContainsString('1.614.368,00', $html);
         $this->assertSame(2, substr_count($html, 'src="data:image/png;base64,'));
+
+        $html = view('pdf.red.commercial', ['doc' => $doc, 'marks' => []])->render();
+        $this->assertStringContainsString('COMMERCIAL INVOICE', $html);
+        $this->assertStringNotContainsString('PROFORMA INVOICE', $html);
 
         // taken off again
         $this->put(route('settings.company'), ['name' => $company->name, 'remove_stamp' => '1'])->assertSessionHasNoErrors();

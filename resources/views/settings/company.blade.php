@@ -19,7 +19,7 @@
             </x-field>
             @if($company->setting('documents.design'))
                 @foreach(['stamp' => __('Möhür'), 'signature' => __('İmza')] as $mark => $label)
-                    <x-field :label="$label" :name="$mark" :hint="__('PNG/JPG, 1 MB-a qədər. Proforma və spesifikasiyanın PDF-inə qoyulur.')">
+                    <x-field :label="$label" :name="$mark" :hint="__('PNG/JPG, 1 MB-a qədər. Proforma, spesifikasiya və Commercial Invoice PDF-lərinə qoyulur.')">
                         <input type="file" name="{{ $mark }}" accept="image/png,image/jpeg" class="input !h-auto py-2 text-sm">
                         @if($company->setting('documents.'.$mark))
                             <label class="flex items-center gap-2 text-sm mt-1.5"><input type="checkbox" name="remove_{{ $mark }}" value="1"> {{ __('Yüklənib — PDF-dən çıxar') }}</label>

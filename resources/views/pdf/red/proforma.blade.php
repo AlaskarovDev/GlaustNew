@@ -1,6 +1,7 @@
-{{-- Proforma Invoice, the red Excel sheet (Letter): chosen per company with the setting documents.design = red.
+{{-- Proforma Invoice, the red Excel sheet (Letter), also used by the commercial invoice: chosen per company with the setting documents.design = red.
      Measured from the company's own PDF; Arial = Helvetica here, letters it has not (ə, Cyrillic) come from DejaVu Sans. --}}
 @php
+    $docTitle ??= 'PROFORMA INVOICE';
     $cur = $doc->currency;
     $num = fn ($v, int $max = 2) => \App\Support\Invoices\DocumentDesign::num($v, $max);
     $block = fn ($text) => collect(preg_split('/\R/', trim((string) $text)))->map(fn ($l) => filter_var(trim($l), FILTER_VALIDATE_EMAIL) ? '<span class="mail">'.e(trim($l)).'</span>' : e($l))->implode('<br>');
@@ -10,7 +11,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PROFORMA INVOICE {{ $doc->number }}</title>
+<title>{{ $docTitle }} {{ $doc->number }}</title>
 <style>
     @page { margin: 56pt 50.28pt 36pt 49.29pt; }
     * { font-family: Helvetica, 'DejaVu Sans', sans-serif; }
@@ -45,7 +46,7 @@
 <body>
 <div class="head">
     <div class="title" style="left: 3.7pt;">{{ $doc->heading }}</div>
-    <div class="title" style="right: 3.4pt;">PROFORMA INVOICE</div>
+    <div class="title" style="right: 3.4pt;">{{ $docTitle }}</div>
     @foreach(array_filter(['Inv. Number:' => $doc->number, 'Inv. Date:' => $date, 'Contract N:' => $doc->contract_number, 'Cont. Date:' => $doc->contract_date]) as $label => $v)
         <div class="meta" style="top: {{ 42.8 + 11.16 * $loop->index }}pt; right: 80.2pt;">{{ $label }}</div>
         <div class="meta" style="top: {{ 42.8 + 11.16 * $loop->index }}pt; right: 2.2pt;">{{ $v }}</div>

@@ -13,6 +13,9 @@
         'balance' => round($a->currentBalance() + ($editing && (int) $editing->bank_account_id === $a->id ? (float) $editing->account_amount : 0)
             + ($editing && (int) ($editing->fee_account_id ?? $editing->bank_account_id) === $a->id ? (float) $editing->fee_account_amount : 0), 2)])->values();
     $autoPurpose = $editing && str_starts_with((string) $editing->purpose, 'Sifariş '.$deal->code.' üzrə satıcıya ödəniş: ');
+    // the fee as the bank took it, in its account's currency (when that differs from the payment's): the way it is typed unless a bank rate was given
+    $feeOwnVal = $mine ? old('fee_account_amount') : ($editing && ! $editing->fee_bank_rate && $editing->feeCurrency() !== $editing->currency ? (string) (float) $editing->fee_account_amount : null);
+    $feeOwn = $mine ? old('fee_account_amount') !== null || ! old('fee_bank_rate') : ! $editing?->fee_bank_rate;
     $ed = fn (string $k, $v) => $mine ? old($k, '') : ($editing ? $v : '');
 @endphp
 @canany(['bank.create', 'bank.update'])
@@ -39,6 +42,7 @@
             feeAccount: @js((string) $ed('fee_account_id', $editing?->fee_account_id)), feeAccountTouched: {{ ($mine && old('fee_account_id')) || (! $mine && $editing?->feeFromOtherAccount()) ? 'true' : 'false' }},
             bankRate: @js((string) $ed('bank_rate', $editing && $editing->currency !== $editing->account_currency ? (float) $editing->bank_rate : '')),
             fee: @js((string) $ed('fee_amount', $editing ? (float) $editing->fee_amount : '')), feeTouched: {{ ($mine && old('fee_amount') !== null) || (! $mine && $editing) ? 'true' : 'false' }},
+            feeOwn: @js($feeOwn), feeOwnVal: @js((string) $feeOwnVal), feeOwnTouched: @js($feeOwnVal !== null),
             fees: @js($fees),
             feeByBank: {{ ($mine && old('fee_bank_rate')) || (! $mine && $editing?->fee_bank_rate) ? 'true' : 'false' }}, feeRate: @js((string) $ed('fee_bank_rate', $editing?->fee_bank_rate ? (float) $editing->fee_bank_rate : '')),
             rate: { cur: null, acc: null, fee: null }, loading: false, error: '',
@@ -64,23 +68,37 @@
             diff() { return this.accCbar() !== null && this.accBank() !== null ? Math.round((this.accBank() - this.accCbar()) * 100) / 100 : null; },
             rule() { return glaustFeeRule(this.fees, this.cur, this.date, this.acc()?.bank); },
             ruleFee() { const r = this.rule(); if (!r) return 0; return Math.round(Math.min(Math.max(this.num(this.amount) * r.percent / 100, r.minimum), r.maximum ?? Infinity) * 100) / 100; },
-            feeValue() { return this.feeTouched ? this.num(this.fee) : this.ruleFee(); },
+            // typed in the fee account's own currency (the manats the bank took), when it differs from the payment's
+            feeOwnMode() { return this.feeOwn && !!this.feeCur() && this.feeCur() !== this.cur; },
+            feeOwnTyped() { return this.feeOwnMode() && this.feeOwnTouched; },
+            feeConv() { return this.feeSeparate() ? (this.rate.cur && this.rate.fee ? this.rate.cur / this.rate.fee : null) : (this.appliedRate() || null); },
+            feeValue() {
+                if (this.feeOwnTyped()) return this.feeConv() ? Math.round(this.num(this.feeOwnVal) / this.feeConv() * 100) / 100 : 0;
+                return this.feeTouched ? this.num(this.fee) : this.ruleFee();
+            },
+            feeReset() { this.feeTouched = false; this.fee = ''; this.feeOwnTouched = false; this.feeOwnVal = ''; },
+            feeIn(own) {   // switching the currency it is typed in takes the figure along
+                if (own === this.feeOwn) return;
+                if (!own && this.feeOwnTouched) { this.fee = String(this.feeValue()); this.feeTouched = true; }
+                this.feeOwnTouched = false; this.feeOwnVal = ''; this.feeByBank = false; this.feeOwn = own;
+            },
             // the fee in the currency of the account it comes off: the payment account at the bank's rate, another one at CBAR
             feeAcc() {
+                if (this.feeOwnTyped()) return this.num(this.feeOwnVal);
                 if (!this.feeSeparate()) return this.appliedRate() ? Math.round(this.feeValue() * this.appliedRate() * 100) / 100 : null;
                 if (this.feeBankMode()) return this.num(this.feeRate) ? Math.round(this.feeValue() * this.num(this.feeRate) * 100) / 100 : null;
                 return this.feeCbar();
             },
             feeCbar() { return this.rate.cur && this.rate.fee ? Math.round(this.feeValue() * this.rate.cur / this.rate.fee * 100) / 100 : null; },
             feeConvertible() { return this.feeSeparate() && this.feeCur() !== this.cur; },
-            feeBankMode() { return this.feeConvertible() && this.feeByBank; },
+            feeBankMode() { return this.feeConvertible() && this.feeByBank && !this.feeOwnMode(); },
             feeDiff() {   // + paid more than at CBAR, in the fee account's currency
                 if (!this.feeBankMode() || this.feeAcc() === null || this.feeCbar() === null) return null;
                 return Math.round((this.feeAcc() - this.feeCbar()) * 100) / 100;
             },
             total() { if (this.accBank() === null) return null; if (this.feeSeparate()) return this.accBank(); return this.feeAcc() !== null ? Math.round((this.accBank() + this.feeAcc()) * 100) / 100 : null; },
             fmt: (v) => glaustFmt.fmt(v, 2), rf: (v) => glaustFmt.fmtRate(v),
-          }" x-init="if (!account && accounts.length) { const m = accounts.find(a => a.currency === cur); account = String((m || accounts[0]).id); } load(); $watch('date', () => load()); $watch('cur', () => load()); $watch('account', () => { if (!feeAccountTouched) feeAccount = account; load(); }); $watch('feeAccount', () => load()); if (!feeAccount) feeAccount = account; $watch('amount', () => { if (!feeTouched) fee = ''; })">
+          }" x-init="if (!account && accounts.length) { const m = accounts.find(a => a.currency === cur); account = String((m || accounts[0]).id); } load(); $watch('date', () => load()); $watch('cur', () => load()); $watch('account', () => { if (!feeAccountTouched) feeAccount = account; load(); }); $watch('feeAccount', () => load()); if (!feeAccount) feeAccount = account; $watch('amount', () => { if (!feeTouched) fee = ''; }); $watch('feeCur()', () => { feeOwnTouched = false; feeOwnVal = ''; })">
         @csrf @if($editing) @method('PUT') @endif
         <input type="hidden" name="direction" value="out">
         <div class="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
@@ -138,17 +156,25 @@
                         <dd class="font-mono" :class="diff() > 0 ? 'text-danger' : (diff() < 0 ? 'text-success' : '')" x-text="(diff() > 0 ? '−' : (diff() < 0 ? '+' : '')) + fmt(Math.abs(diff())) + ' ' + accCur()"></dd></div>
                 </dl>
                 <div class="px-4 py-3 border-t border-line space-y-1.5">
-                    <label class="field-label" for="sp-fee">{{ __('Bank komissiyası (') }}<span x-text="cur"></span>)</label>
-                    <input id="sp-fee" name="fee_amount" :value="feeTouched ? fee : (ruleFee() || '')" @input="fee = $event.target.value; feeTouched = true" inputmode="decimal" class="input font-mono text-right">
+                    <div class="flex items-end justify-between gap-3">
+                        <label class="field-label" :for="feeOwnMode() ? 'sp-fee-own' : 'sp-fee'">{{ __('Bank komissiyası (') }}<span x-text="feeOwnMode() ? feeCur() : cur"></span>)</label>
+                        {{-- the fee's account is in another currency: typed in either of the two --}}
+                        <div class="flex gap-0.5 p-0.5 mb-1 rounded-lg bg-surface-2 border border-line" x-show="feeCur() && feeCur() !== cur" role="radiogroup" aria-label="{{ __('Komissiyanın yazıldığı valyuta') }}" data-testid="fee-currency">
+                            <button type="button" class="h-7 px-2.5 rounded-md text-xs font-medium" :class="!feeOwn ? 'bg-surface shadow-sm text-ink' : 'text-muted'" :aria-pressed="!feeOwn" @click="feeIn(false)" x-text="cur"></button>
+                            <button type="button" class="h-7 px-2.5 rounded-md text-xs font-medium" :class="feeOwn ? 'bg-surface shadow-sm text-ink' : 'text-muted'" :aria-pressed="feeOwn" @click="feeIn(true)" x-text="feeCur()"></button>
+                        </div>
+                    </div>
+                    <input id="sp-fee" name="fee_amount" x-show="!feeOwnMode()" :value="feeOwnTyped() ? feeValue() : (feeTouched ? fee : (ruleFee() || ''))" @input="fee = $event.target.value; feeTouched = true" inputmode="decimal" class="input font-mono text-right">
+                    <input id="sp-fee-own" x-show="feeOwnMode()" :name="feeOwnTyped() ? 'fee_account_amount' : null" :value="feeOwnTouched ? feeOwnVal : (feeAcc() || '')" @input="feeOwnVal = $event.target.value; feeOwnTouched = true" inputmode="decimal" class="input font-mono text-right @error('fee_account_amount') is-invalid @enderror">
                     <p class="text-[11px] text-muted" x-show="rule()">{{ __('Qayda:') }} <span x-text="rule() && String(rule().percent).replace('.', ',')"></span>{{ __('% — ən az') }} <span x-text="rule() && rule().minimum"></span>{{ __(', ən çox') }} <span x-text="rule() && (rule().maximum ?? '—')"></span> <span x-text="cur"></span>
-                        <button type="button" class="underline ml-1" x-show="feeTouched" @click="feeTouched = false; fee = ''">{{ __('qaydaya qaytar') }}</button></p>
+                        <button type="button" class="underline ml-1" x-show="feeTouched || feeOwnTouched" @click="feeReset()">{{ __('qaydaya qaytar') }}</button></p>
                     <label class="field-label pt-2" for="sp-fee-account">{{ __('Komissiya hansı hesabdan ödənilsin') }}</label>
                     <select id="sp-fee-account" name="fee_account_id" x-model="feeAccount" @change="feeAccountTouched = true" class="input @error('fee_account_id') is-invalid @enderror">
                         <template x-for="a in accounts" :key="a.id"><option :value="String(a.id)" x-text="a.label + ' (' + a.currency + ')'"></option></template>
                     </select>
                     @error('fee_account_id')<p class="field-error">{{ $message }}</p>@enderror
                     {{-- the fee off an account in another currency: at CBAR, or at the bank's rate typed for it --}}
-                    <div class="flex gap-1 p-1 rounded-lg bg-surface-2 border border-line" x-show="feeConvertible()">
+                    <div class="flex gap-1 p-1 rounded-lg bg-surface-2 border border-line" x-show="feeConvertible() && !feeOwnMode()">
                         <button type="button" class="flex-1 h-8 rounded-md text-xs font-medium" :class="!feeByBank ? 'bg-surface shadow-sm text-ink' : 'text-muted'" @click="feeByBank = false">{{ __('CBAR kursu ilə') }}</button>
                         <button type="button" class="flex-1 h-8 rounded-md text-xs font-medium" :class="feeByBank ? 'bg-surface shadow-sm text-ink' : 'text-muted'" @click="feeByBank = true; $nextTick(() => $refs.feeRate?.focus())">{{ __('Bank kursu ilə hesabla') }}</button>
                     </div>
@@ -159,7 +185,9 @@
                             @error('fee_bank_rate')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     </template>
-                    <p class="text-[11px] text-muted" x-show="feeAcc() && (feeSeparate() ? feeCur() !== cur : !same())">= <span class="font-mono font-medium text-ink" x-text="fmt(feeAcc()) + ' ' + feeCur()"></span>
+                    <p class="text-[11px] text-muted" x-show="feeOwnMode() && feeValue()">= <span class="font-mono font-medium text-ink" x-text="fmt(feeValue()) + ' ' + cur"></span>
+                        <span x-show="feeSeparate()">{{ __('— ödəniş tarixinin CBAR kursları ilə') }} (1 <span x-text="cur"></span> = <span x-text="rate.cur && rate.fee ? rf(rate.cur / rate.fee) : '—'"></span> <span x-text="feeCur()"></span>)</span></p>
+                    <p class="text-[11px] text-muted" x-show="!feeOwnMode() && feeAcc() && (feeSeparate() ? feeCur() !== cur : !same())">= <span class="font-mono font-medium text-ink" x-text="fmt(feeAcc()) + ' ' + feeCur()"></span>
                         <span x-show="feeSeparate() && !feeBankMode()">{{ __('— ödəniş tarixinin CBAR kursları ilə') }} (1 <span x-text="cur"></span> = <span x-text="rate.cur && rate.fee ? rf(rate.cur / rate.fee) : '—'"></span> <span x-text="feeCur()"></span>)</span>
                         <span x-show="feeBankMode()">{{ __('— bankın kursu ilə') }} · CBAR: <span class="font-mono" x-text="feeCbar() !== null ? fmt(feeCbar()) + ' ' + feeCur() : '—'"></span>
                             <span class="font-mono" x-show="feeDiff()" :class="feeDiff() > 0 ? 'text-danger' : 'text-success'" x-text="'(' + (feeDiff() > 0 ? '−' : '+') + fmt(Math.abs(feeDiff())) + ' ' + feeCur() + ')'"></span></span></p>

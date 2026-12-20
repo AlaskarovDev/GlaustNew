@@ -63,6 +63,41 @@ class SupplierPaymentTest extends TestCase
         $this->assertSame(1025.0, $p2->totalDebit());
     }
 
+    /** The fee typed in manats, as the bank took it, for a payment in euros: that very amount is debited; edited, it stays. */
+    public function test_fee_typed_in_the_currency_of_its_account(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $deal = $this->inTenant($admin, fn () => Deal::find($inv->deal_id));
+        [$eurAcc, $aznAcc] = $this->inTenant($admin, fn () => [
+            BankAccount::create(['name' => 'EUR', 'bank_name' => 'Turan Bank', 'currency' => 'EUR', 'opening_balance' => 200000, 'is_active' => true]),
+            BankAccount::create(['name' => 'AZN', 'bank_name' => 'Turan Bank', 'currency' => 'AZN', 'opening_balance' => 100000, 'is_active' => true]),
+        ]);
+        $day = today()->subDays(2)->toDateString();
+        $eur = app(CurrencyRates::class)->rate('EUR', $day);
+        $this->actingAs($admin)->get(route('deals.show', [$deal, 'tab' => 'income']))->assertOk()->assertSee('data-testid="fee-currency"', false);
+        $data = ['direction' => 'out', 'payment_date' => $day, 'currency' => 'EUR', 'amount' => '10 000', 'bank_account_id' => $eurAcc->id,
+            'fee_amount' => '25', 'fee_account_id' => $aznAcc->id, 'fee_account_amount' => '519,37'];
+        $this->post(route('deals.payments.store', $deal), $data)->assertSessionHasNoErrors();
+        $p = $this->inTenant($admin, fn () => SupplierPayment::firstOrFail());
+        $this->assertSame([519.37, 'AZN', round(519.37 / $eur, 2), null], [(float) $p->fee_account_amount, $p->fee_account_currency, (float) $p->fee_amount, $p->fee_bank_rate]);
+        $this->assertSame(round(100000 - 519.37, 2), $this->inTenant($admin, fn () => BankAccount::find($aznAcc->id)->balance()));
+        $this->assertSame(['AZN', 519.37], $this->inTenant($admin, fn () => [($e = Expense::findOrFail($p->fee_expense_id))->currency, (float) $e->amount]));
+
+        // opened for editing: the manats typed are there
+        $this->get(route('deals.show', [$deal, 'tab' => 'income', 'edit_sp' => $p->id]))->assertOk()->assertSee("feeOwnVal: '519.37', feeOwnTouched: true", false);
+        $this->put(route('deals.supplier-payments.update', [$deal, $p]), ['fee_amount' => (string) $p->fee_amount, 'fee_account_amount' => '500'] + $data)->assertSessionHasNoErrors();
+        $this->assertSame(round(100000 - 500, 2), $this->inTenant($admin, fn () => BankAccount::find($aznAcc->id)->balance()), 'the old fee is taken back');
+
+        // paid from the manat account itself: the fee in manats too, next to the payment at the bank's rate
+        $this->post(route('deals.payments.store', $deal), ['bank_account_id' => $aznAcc->id, 'fee_account_id' => $aznAcc->id, 'amount' => '1000', 'bank_rate' => '2', 'fee_account_amount' => '48,10'] + $data)->assertSessionHasNoErrors();
+        $p = $this->inTenant($admin, fn () => SupplierPayment::latest('id')->first());
+        $this->assertSame([48.1, 24.05, 2048.1], [(float) $p->fee_account_amount, (float) $p->fee_amount, $p->totalDebit()]);
+
+        // the account is in the payment's currency: nothing to convert, the extra field does not count
+        $this->post(route('deals.payments.store', $deal), ['fee_account_id' => $eurAcc->id] + $data)->assertSessionHasNoErrors();
+        $this->assertSame(25.0, (float) $this->inTenant($admin, fn () => SupplierPayment::latest('id')->first())->fee_account_amount);
+    }
+
     /** «Bank kursu ilə hesabla»: the fee off another account converted at the bank's rate typed for it; its difference to CBAR is kept. */
     public function test_fee_from_another_account_at_the_banks_rate(): void
     {

@@ -477,6 +477,7 @@ Alpine.data('logisticsPay', (cfg) => ({
         return {
             currency, target: target || 0, amount: '', amountTouched: false,
             account: acc ? String(acc.id) : '', bankRate: '', bankRateAzn: '', fee: '', feeTouched: false, feeIncluded: false,
+            feeOwn: true, feeOwnVal: '', feeOwnTouched: false,   // typed in the fee account's currency when it differs
             feeAccount: '', feeByBank: false, feeRate: '',   // '' = the fee comes off the part's own account
             date: this.payDate,
         };
@@ -486,7 +487,7 @@ Alpine.data('logisticsPay', (cfg) => ({
     reflow() { if (this.terms && this.terms !== 'split' && this.parts.length === 1) this.parts[0].target = this.total(); },
     changeCurrency(p) {
         if (!this.options(p.currency).some((a) => String(a.id) === p.account)) p.account = this.options(p.currency)[0] ? String(this.options(p.currency)[0].id) : '';
-        p.bankRate = ''; p.bankRateAzn = ''; p.feeTouched = false; p.feeByBank = false; p.feeRate = '';
+        p.bankRate = ''; p.bankRateAzn = ''; p.feeTouched = false; p.feeByBank = false; p.feeRate = ''; p.feeOwnTouched = false; p.feeOwnVal = '';
         this.load();
     },
     setAmount(p, v) { p.amount = v; p.amountTouched = v !== ''; },
@@ -536,17 +537,31 @@ Alpine.data('logisticsPay', (cfg) => ({
         if (r.max !== null) fee = Math.min(fee, r.max);
         return this.r2(fee);
     },
-    fee(p) { return p.feeTouched ? this.num(p.fee) : this.ruleFee(p); },
+    fee(p) {
+        if (this.feeOwnTyped(p)) {   // back in the part's currency at CBAR of the day
+            const a = this.rate(this.feeCur(p), this.pd(p)), b = this.rate(p.currency, this.pd(p));
+            return a && b ? this.r2(this.num(p.feeOwnVal) * a / b) : 0;
+        }
+        return p.feeTouched ? this.num(p.fee) : this.ruleFee(p);
+    },
+    feeOwnMode(p) { return p.feeOwn && this.feeConvertible(p); },
+    feeOwnTyped(p) { return this.feeOwnMode(p) && p.feeOwnTouched; },
+    feeInOwn(p, own) {   // switching the currency it is typed in takes the figure along
+        if (own === p.feeOwn) return;
+        if (!own && p.feeOwnTouched) { p.fee = String(this.fee(p)); p.feeTouched = true; }
+        p.feeOwnTouched = false; p.feeOwnVal = ''; p.feeByBank = false; p.feeOwn = own;
+    },
     feeIn(p, cur) { const a = this.rate(p.currency, this.pd(p)), b = this.rate(cur, this.pd(p)); return a && b ? this.r2(this.fee(p) * a / b) : null; },
     // the fee off another account: converted at CBAR of the day, or at the bank's rate typed for it
     feeAcct(p) { return this.accounts.find((a) => String(a.id) === String(p.feeAccount || p.account)); },
     feeCur(p) { return this.feeAcct(p)?.currency; },
     feeSeparate(p) { return !p.feeIncluded && !!p.feeAccount && String(p.feeAccount) !== String(p.account); },
     feeConvertible(p) { return this.feeSeparate(p) && this.feeCur(p) !== p.currency; },
-    feeBankMode(p) { return this.feeConvertible(p) && p.feeByBank; },
+    feeBankMode(p) { return this.feeConvertible(p) && p.feeByBank && !this.feeOwnMode(p); },
     feeCbar(p) { return this.feeIn(p, this.feeCur(p)); },
     feeAcc(p) {
         if (!this.feeConvertible(p)) return this.fee(p);
+        if (this.feeOwnTyped(p)) return this.num(p.feeOwnVal);
         if (this.feeBankMode(p)) return this.num(p.feeRate) ? this.r2(this.fee(p) * this.num(p.feeRate)) : null;
         return this.feeCbar(p);
     },

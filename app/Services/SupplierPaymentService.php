@@ -9,6 +9,7 @@ use App\Models\Expense;
 use App\Models\SupplierPayment;
 use App\Services\Cbar\CurrencyRates;
 use App\Services\Cbar\RateUnavailable;
+use App\Support\Finance\BankFee;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -57,8 +58,12 @@ class SupplierPaymentService
         $feeAccount = ! empty($d['fee_account_id']) ? BankAccount::findOrFail($d['fee_account_id']) : $account;
         $feeBankRate = null;
         $feeDiffAzn = null;
+        // typed as the bank took it, in the fee account's currency (e.g. 498.67 AZN for a transfer in EUR): that is what is debited
+        $typed = isset($d['fee_account_amount']) && $feeAccount->currency !== $cur ? round((float) $d['fee_account_amount'], 2) : null;
+        $shown = isset($d['fee_amount']) ? (float) $d['fee_amount'] : null;
         if ($feeAccount->id === $account->id) {
-            $feeAcc = round($fee * $bankRate, 2);
+            $feeAcc = $typed ?? round($fee * $bankRate, 2);
+            $fee = $typed !== null ? BankFee::fromAccount($typed, $bankRate, $shown) : $fee;
         } else {
             try {
                 $feeAccRate = $this->rates->rate($feeAccount->currency, $d['payment_date']);
@@ -66,7 +71,10 @@ class SupplierPaymentService
                 throw ValidationException::withMessages(['fee_account_id' => $e->getMessage()]);
             }
             $feeAccCbar = round($fee * $cbar / $feeAccRate, 2);
-            if (! empty($d['fee_bank_rate']) && $feeAccount->currency !== $cur) {
+            if ($typed !== null) {
+                $feeAcc = $typed;
+                $fee = BankFee::fromAccount($typed, $cbar / $feeAccRate, $shown);
+            } elseif (! empty($d['fee_bank_rate']) && $feeAccount->currency !== $cur) {
                 $feeBankRate = (float) $d['fee_bank_rate'];
                 $feeAcc = round($fee * $feeBankRate, 2);
                 $feeDiffAzn = round(($feeAcc - $feeAccCbar) * $feeAccRate, 2);

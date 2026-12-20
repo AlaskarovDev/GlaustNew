@@ -171,6 +171,13 @@ class LogisticsActTest extends TestCase
                 'fee_amount' => '100', 'fee_account_id' => $azn->id]]])->assertSessionHasNoErrors();
         $lp2 = $this->inTenant($admin, fn () => LogisticsPayment::latest('id')->first());
         $this->assertSame([round(100 * $rubRate, 2), null], [(float) $lp2->fee_account_amount, $lp2->fee_bank_rate]);
+
+        // typed in manats, as the bank took it
+        $this->post(route('deals.logistics-acts.store', $deal), ['logistics_invoice_number' => 'LA-32', 'logistics_invoice_date' => $day, 'amount' => '1000', 'currency' => 'RUB',
+            'payment_plan' => 'invoice', 'parts' => [['amount' => '1000', 'currency' => 'RUB', 'bank_account_id' => $rub->id, 'payment_date' => $day,
+                'fee_amount' => '100', 'fee_account_id' => $azn->id, 'fee_account_amount' => '47,11']]])->assertSessionHasNoErrors();
+        $lp3 = $this->inTenant($admin, fn () => LogisticsPayment::latest('id')->first());
+        $this->assertSame([47.11, round(47.11 / $rubRate, 2), 47.11], [(float) $lp3->fee_account_amount, (float) $lp3->fee_amount, (float) $lp3->fee_azn]);
     }
 
     /** An EUR invoice paid in roubles: the bank's rate typed as "1 RUB = ? AZN" (0,017526), EUR taken at CBAR of the day. */

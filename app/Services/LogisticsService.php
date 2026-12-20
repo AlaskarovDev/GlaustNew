@@ -142,7 +142,10 @@ class LogisticsService
                 if ($feeAccount->id !== $account->id && $feeAccount->currency !== $cur) {
                     $feeAccRate = $this->rate($feeAccount->currency, $partDate, "parts.$i.fee_account_id");
                     $feeAccCbar = round($fee * $cbar / $feeAccRate, 2);
-                    if (! empty($p['fee_bank_rate'])) {
+                    if (isset($p['fee_account_amount'])) {   // typed as the bank took it, in the fee account's currency
+                        $feeAccAmount = round((float) $p['fee_account_amount'], 2);
+                        $fee = BankFee::fromAccount($feeAccAmount, $cbar / $feeAccRate, isset($p['fee_amount']) ? (float) $p['fee_amount'] : null);
+                    } elseif (! empty($p['fee_bank_rate'])) {
                         $feeBankRate = (float) $p['fee_bank_rate'];
                         $feeAccAmount = round($fee * $feeBankRate, 2);
                         $feeDiffAzn = round(($feeAccAmount - $feeAccCbar) * $feeAccRate, 2);
@@ -159,7 +162,7 @@ class LogisticsService
                     'reference' => $reference,
                 ]);
                 $feeExpense = null;
-                if ($fee > 0) {
+                if ($feeAccAmount > 0) {
                     $category = Category::firstOrCreate(['scope' => 'expense', 'name' => SupplierPaymentService::FEE_CATEGORY], ['color' => '#64748b']);
                     $feeExpense = $this->expenses->save(new Expense, [
                         'expense_date' => $partDate, 'category_id' => $category->id,

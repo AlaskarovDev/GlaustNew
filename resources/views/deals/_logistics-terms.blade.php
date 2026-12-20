@@ -90,21 +90,26 @@
                         <dd class="font-mono" :class="diff(p) > {{ __('0 ? \'text-danger\' : (diff(p)') }} < 0 ? 'text-success' : '')" x-text="(diff(p) > {{ __('0 ? \'−\' : (diff(p)') }} < 0 ? '+' : '')) + fmt(Math.abs(diff(p))) + ' ' + p.currency"></dd></div>
                     <div class="pt-2 mt-1 border-t border-line">
                         <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">{{ __('Bank komissiyası') }}</dt>
-                            <dd><input :name="`parts[${i}][fee_amount]`" :value="p.feeTouched ? p.fee : (ruleFee(p) || '')" @input="p.fee = $event.target.value; p.feeTouched = true" inputmode="decimal" class="input !h-8 w-28 font-mono text-right text-sm" :aria-label="{{ \Illuminate\Support\Js::from(__('Komissiya, hissə ')) }} + (i + 1)"></dd>
+                            <dt class="text-muted">{{ __('Bank komissiyası') }}
+                                <span class="inline-flex gap-0.5 p-0.5 ml-1 rounded-lg bg-surface border border-line align-middle" x-show="feeConvertible(p)">
+                                    <button type="button" class="h-6 px-1.5 rounded-md text-[11px] font-medium" :class="!p.feeOwn ? 'bg-surface-2 text-ink' : 'text-muted'" :aria-pressed="!p.feeOwn" @click="feeInOwn(p, false)" x-text="p.currency"></button>
+                                    <button type="button" class="h-6 px-1.5 rounded-md text-[11px] font-medium" :class="p.feeOwn ? 'bg-surface-2 text-ink' : 'text-muted'" :aria-pressed="p.feeOwn" @click="feeInOwn(p, true)" x-text="feeCur(p)"></button>
+                                </span></dt>
+                            <dd><input x-show="feeOwnMode(p)" :name="feeOwnTyped(p) ? `parts[${i}][fee_account_amount]` : null" :value="p.feeOwnTouched ? p.feeOwnVal : (feeAcc(p) || '')" @input="p.feeOwnVal = $event.target.value; p.feeOwnTouched = true" inputmode="decimal" class="input !h-8 w-28 font-mono text-right text-sm" :aria-label="{{ \Illuminate\Support\Js::from(__('Komissiya, hissə ')) }} + (i + 1)">
+                                <input x-show="!feeOwnMode(p)" :name="`parts[${i}][fee_amount]`" :value="feeOwnTyped(p) ? fee(p) : (p.feeTouched ? p.fee : (ruleFee(p) || ''))" @input="p.fee = $event.target.value; p.feeTouched = true" inputmode="decimal" class="input !h-8 w-28 font-mono text-right text-sm" :aria-label="{{ \Illuminate\Support\Js::from(__('Komissiya, hissə ')) }} + (i + 1)"></dd>
                         </div>
                         <div class="text-[11px] text-muted mt-1 font-mono" x-show="fee(p)">
                             = <span x-text="feeIn(p, 'RUB') !== null ? fmt(feeIn(p, 'RUB')) + ' RUB' : ''"></span> · <span x-text="feeIn(p, 'AZN') !== null ? fmt(feeIn(p, 'AZN')) + ' AZN' : ''"></span> · <span x-text="feeIn(p, 'EUR') !== null ? fmt(feeIn(p, 'EUR')) + ' EUR' : ''"></span>
                         </div>
                         <div class="text-[11px] text-faint" x-show="rule(p)"><span x-text="rule(p) && String(rule(p).percent).replace('.', ',')"></span>{{ __('% · ən az') }} <span x-text="rule(p) && fmt(rule(p).min)"></span>{{ __(', ən çox') }} <span x-text="rule(p) && rule(p).max !== null ? fmt(rule(p).max) : '—'"></span> <span x-text="p.currency"></span>
-                            <button type="button" class="underline" x-show="p.feeTouched" @click="p.feeTouched = false; p.fee = ''">{{ __('qaydaya qaytar') }}</button></div>
+                            <button type="button" class="underline" x-show="p.feeTouched || p.feeOwnTouched" @click="p.feeTouched = false; p.fee = ''; p.feeOwnTouched = false; p.feeOwnVal = ''">{{ __('qaydaya qaytar') }}</button></div>
                         {{-- which account pays the fee; another currency: at CBAR or at the bank's rate typed for it --}}
                         <div class="mt-2 space-y-1.5" x-show="!p.feeIncluded">
                             <label class="text-[11px] text-muted" :for="`lp-fee-acc-${i}`">{{ __('Komissiya hansı hesabdan ödənilsin') }}</label>
-                            <select :id="`lp-fee-acc-${i}`" :name="`parts[${i}][fee_account_id]`" :value="p.feeAccount || p.account" @change="p.feeAccount = $event.target.value === p.account ? '' : $event.target.value; p.feeByBank = false; load()" class="input !h-8 text-sm">
+                            <select :id="`lp-fee-acc-${i}`" :name="`parts[${i}][fee_account_id]`" :value="p.feeAccount || p.account" @change="p.feeAccount = $event.target.value === p.account ? '' : $event.target.value; p.feeByBank = false; p.feeOwnTouched = false; p.feeOwnVal = ''; load()" class="input !h-8 text-sm">
                                 <template x-for="a in accounts" :key="a.id"><option :value="String(a.id)" :selected="String(a.id) === String(p.feeAccount || p.account)" x-text="a.label + ' (' + a.currency + ')'"></option></template>
                             </select>
-                            <div class="flex gap-1 p-1 rounded-lg bg-surface border border-line" x-show="feeConvertible(p)">
+                            <div class="flex gap-1 p-1 rounded-lg bg-surface border border-line" x-show="feeConvertible(p) && !feeOwnMode(p)">
                                 <button type="button" class="flex-1 h-7 rounded-md text-[11px] font-medium" :class="!p.feeByBank ? 'bg-surface-2 text-ink' : 'text-muted'" @click="p.feeByBank = false">{{ __('CBAR kursu ilə') }}</button>
                                 <button type="button" class="flex-1 h-7 rounded-md text-[11px] font-medium" :class="p.feeByBank ? 'bg-surface-2 text-ink' : 'text-muted'" @click="p.feeByBank = true">{{ __('Bank kursu ilə hesabla') }}</button>
                             </div>

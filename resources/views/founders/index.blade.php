@@ -62,7 +62,7 @@
         @can($entry->exists ? 'bank.update' : 'bank.create')
             <form method="POST" action="{{ $entry->exists ? route('founders.update', $entry) : route('founders.store') }}" class="card p-5 space-y-4 xl:sticky xl:top-24"
                   x-data="{ dir: @js(old('direction', $entry->direction ?? 'in')), accounts: @js($accounts->map(fn ($a) => ['id' => $a->id, 'cur' => $a->currency, 'bal' => $a->currentBalance()])->values()),
-                            account: @js((string) old('bank_account_id', $entry->bank_account_id ?? '')), cur() { return this.accounts.find(a => String(a.id) === this.account)?.cur ?? ''; },
+                            account: @js((string) old('bank_account_id', $entry->bank_account_id ?? $accounts->first(fn ($a) => $a->isTuran())?->id ?? '')), cur() { return this.accounts.find(a => String(a.id) === this.account)?.cur ?? ''; },
                             bal() { return this.accounts.find(a => String(a.id) === this.account)?.bal; } }">
                 @csrf @if($entry->exists) @method('PUT') @endif
                 <div class="flex items-center justify-between gap-2">

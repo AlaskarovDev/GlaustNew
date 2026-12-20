@@ -38,7 +38,7 @@ class AtfImportController extends Controller
             'projects' => Project::orderByDesc('start_date')->orderByDesc('id')->get(['id', 'code', 'name']),
             'parties' => $parties,
             'contracts' => Contract::with('counterparty:id,name')->orderByDesc('contract_date')->get(['id', 'number', 'kind', 'counterparty_id']),
-            'accounts' => BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(['id', 'name', 'bank_name', 'currency']),
+            'accounts' => BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(['id', 'name', 'bank_name', 'currency'])->pipe(BankAccount::turanFirst(...)),
             'guess' => ['supplier' => $guess('ellis'), 'buyer' => $guess('axios'), 'logistics' => $parties->firstWhere('type', 'logistics')?->id],
         ]);
     }

@@ -50,7 +50,9 @@
                             fa: @js((string) old('from_account_id', $loan->from_account_id ?? '')), ta: @js((string) old('to_account_id', $loan->to_account_id ?? '')), accounts: @js($accounts),
                             acc(id) { return this.accounts.find(a => String(a.id) === this[id]); },
                             list(company, cur) { return this.accounts.filter(a => String(a.company) === company && (!cur || a.cur === cur)); },
-                            fits() { const a = this.acc('fa'), b = this.acc('ta'); if (a && String(a.company) !== this.from) this.fa = ''; if (b && (String(b.company) !== this.to || (a && a.cur !== b.cur))) this.ta = ''; },
+                            fits() { const a = this.acc('fa'), b = this.acc('ta'); if (a && String(a.company) !== this.from) this.fa = ''; if (b && (String(b.company) !== this.to || (a && a.cur !== b.cur))) this.ta = ''; this.offer(); },
+                            // TuranBank is offered first; another account is chosen by hand
+                            offer() { if (!this.fa && this.from) this.fa = String(this.list(this.from, null).find(a => a.turan)?.id ?? ''); if (!this.ta && this.to) this.ta = String(this.list(this.to, this.acc('fa')?.cur).find(a => a.turan)?.id ?? ''); },
                             swap() { [this.from, this.to, this.fa, this.ta] = [this.to, this.from, this.ta, this.fa]; } }">
                 @csrf @if($loan->exists) @method('PUT') @endif
                 <div class="flex items-center justify-between gap-2">

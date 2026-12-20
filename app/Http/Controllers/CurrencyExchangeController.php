@@ -26,7 +26,7 @@ class CurrencyExchangeController extends Controller
         return view('bank.exchanges.index', [
             'list' => $list,
             'totals' => $totals,
-            'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get(),
+            'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get()->pipe(BankAccount::turanFirst(...)),
             'orphans' => self::orphans()->count(),
             'editing' => $editing,
         ]);

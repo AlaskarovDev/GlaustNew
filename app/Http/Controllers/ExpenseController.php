@@ -201,7 +201,7 @@ class ExpenseController extends Controller
         return view('expenses.form', [
             'expense' => $expense,
             'categories' => Category::where('scope', 'expense')->orderBy('name')->get(),
-            'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get(),
+            'accounts' => BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get()->pipe(BankAccount::turanFirst(...)),
             // the number each document type would get now — shown as it is picked
             'nextNumbers' => collect(Expense::DOC_TYPES)->keys()->mapWithKeys(fn ($t) => [$t => Expense::nextNumber($t, $expense->expense_date ?? today())])->all(),
         ]);

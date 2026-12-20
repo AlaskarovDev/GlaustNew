@@ -99,11 +99,11 @@ class DealController extends Controller
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'invoices';
         $history = AuditLog::with('user')->where('auditable_type', 'deal')->where('auditable_id', $deal->id)->latest('created_at')->limit(15)->get();
         $accounts = $request->user()->can('bank.create')
-            ? \App\Models\BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(['id', 'name', 'bank_name', 'currency'])
+            ? \App\Models\BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(['id', 'name', 'bank_name', 'currency'])->pipe(\App\Models\BankAccount::turanFirst(...))
             : collect();
 
         $exchangeAccounts = $accounts->isEmpty() ? $accounts   // the currency exchange popup, as on its own page
-            : \App\Models\BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get();
+            : \App\Models\BankAccount::where('is_active', true)->withBalance()->orderBy('bank_name')->orderBy('currency')->get()->pipe(\App\Models\BankAccount::turanFirst(...));
 
         return view('deals.show', compact('deal', 'history', 'tab', 'accounts', 'exchangeAccounts'));
     }

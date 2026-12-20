@@ -39,7 +39,8 @@
             amount: @js((string) $payAmount),
             accounts: @js($accountsData),
             account: @js((string) $ed('bank_account_id', $editing?->bank_account_id)),
-            feeAccount: @js((string) $ed('fee_account_id', $editing?->fee_account_id)), feeAccountTouched: {{ ($mine && old('fee_account_id')) || (! $mine && $editing?->feeFromOtherAccount()) ? 'true' : 'false' }},
+            feeAccount: @js((string) $ed('fee_account_id', $editing?->fee_account_id)), accountTouched: @js($mine || $editing),
+            feeDefault: @js($editing ? '' : (string) \App\Models\BankAccount::feeDefaultId($accounts)), feeAccountTouched: {{ ($mine && old('fee_account_id')) || (! $mine && $editing?->feeFromOtherAccount()) ? 'true' : 'false' }},
             bankRate: @js((string) $ed('bank_rate', $editing && $editing->currency !== $editing->account_currency ? (float) $editing->bank_rate : '')),
             fee: @js((string) $ed('fee_amount', $editing ? (float) $editing->fee_amount : '')), feeTouched: {{ ($mine && old('fee_amount') !== null) || (! $mine && $editing) ? 'true' : 'false' }},
             feeOwn: @js($feeOwn), feeOwnVal: @js((string) $feeOwnVal), feeOwnTouched: @js($feeOwnVal !== null),
@@ -47,6 +48,8 @@
             feeByBank: {{ ($mine && old('fee_bank_rate')) || (! $mine && $editing?->fee_bank_rate) ? 'true' : 'false' }}, feeRate: @js((string) $ed('fee_bank_rate', $editing?->fee_bank_rate ? (float) $editing->fee_bank_rate : '')),
             rate: { cur: null, acc: null, fee: null }, loading: false, error: '',
             num(v) { return parseFloat(String(v ?? '').replace(/[\s ]/g, '').replace(',', '.')) || 0; },
+            // the first account in the payment's currency: the list starts with TuranBank
+            offer() { const m = this.accounts.find(a => a.currency === this.cur); this.account = String((m || this.accounts[0]).id); },
             acc() { return this.accounts.find(a => String(a.id) === String(this.account)); },
             accCur() { return this.acc()?.currency; },
             same() { return this.accCur() === this.cur; },
@@ -98,7 +101,7 @@
             },
             total() { if (this.accBank() === null) return null; if (this.feeSeparate()) return this.accBank(); return this.feeAcc() !== null ? Math.round((this.accBank() + this.feeAcc()) * 100) / 100 : null; },
             fmt: (v) => glaustFmt.fmt(v, 2), rf: (v) => glaustFmt.fmtRate(v),
-          }" x-init="if (!account && accounts.length) { const m = accounts.find(a => a.currency === cur); account = String((m || accounts[0]).id); } load(); $watch('date', () => load()); $watch('cur', () => load()); $watch('account', () => { if (!feeAccountTouched) feeAccount = account; load(); }); $watch('feeAccount', () => load()); if (!feeAccount) feeAccount = account; $watch('amount', () => { if (!feeTouched) fee = ''; }); $watch('feeCur()', () => { feeOwnTouched = false; feeOwnVal = ''; })">
+          }" x-init="if (!account && accounts.length) offer(); load(); $watch('date', () => load()); $watch('cur', () => { if (!accountTouched && accounts.length) offer(); load(); }); $watch('account', () => { if (!feeAccountTouched && !feeDefault) feeAccount = account; load(); }); $watch('feeAccount', () => load()); if (!feeAccount) feeAccount = feeDefault || account; $watch('amount', () => { if (!feeTouched) fee = ''; }); $watch('feeCur()', () => { feeOwnTouched = false; feeOwnVal = ''; })">
         @csrf @if($editing) @method('PUT') @endif
         <input type="hidden" name="direction" value="out">
         <div class="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
@@ -120,7 +123,7 @@
                 </div>
                 <div class="grid md:grid-cols-2 gap-4">
                     <x-field :label="__('Silinəcək bank hesabımız')" name="bank_account_id" required>
-                        <select name="bank_account_id" x-model="account" class="input @error('bank_account_id') is-invalid @enderror" required>
+                        <select name="bank_account_id" x-model="account" @change="accountTouched = true" class="input @error('bank_account_id') is-invalid @enderror" required>
                             <template x-for="a in accounts" :key="a.id"><option :value="String(a.id)" x-text="a.label + ' (' + a.currency + ')'"></option></template>
                         </select>
                         <p class="text-[11px] mt-1" x-show="acc() && total() !== null" :class="acc() && acc().balance - total() < 0 ? 'text-danger' : 'text-muted'">

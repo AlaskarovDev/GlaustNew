@@ -478,7 +478,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   2. Fill «Köçürmə tarixi», «Ödəniş valyutası», «Məbləğ» (the remaining debt «Qalıq borc» is shown) and «Silinəcək bank hesabımız».
   3. If the account currency differs, type «Bankın kursu: 1 …». The form shows «Ödəniş (bank kursu ilə)» and «CBAR ilə fərq».
   4. «Bank komissiyası» is pre-filled from the bank fee rule in force on that date (percent, minimum and maximum; see 13.10). It can be changed, and «qaydaya qaytar» restores the rule value.
-  5. Choose «Komissiya hansı hesabdan ödənilsin»: the same account or another one. When that account is in another currency (e.g. a EUR payment with the fee taken in manats), the fee is typed in that account's currency — exactly what the bank took; the buttons beside «Bank komissiyası» (e.g. «EUR» / «AZN») choose the currency it is typed in. In the payment's currency it is converted at CBAR, or «Bank kursu ilə hesabla» with «Komissiya üçün bankın kursu». The same works for logistics payments.
+  5. Choose «Komissiya hansı hesabdan ödənilsin»: the TuranBank manat account is chosen by default (also for logistics payments); any other account can be picked. When that account is in another currency (e.g. a EUR payment with the fee taken in manats), the fee is typed in that account's currency — exactly what the bank took; the buttons beside «Bank komissiyası» (e.g. «EUR» / «AZN») choose the currency it is typed in. In the payment's currency it is converted at CBAR, or «Bank kursu ilə hesabla» with «Komissiya üçün bankın kursu». The same works for logistics payments.
   6. Click «Ödənişi icra et».
   - The fee is booked in «Xərclər» as «Bank komissiyası».
   - Edit with «Ödənişi redaktə et» (bank update); everything is recalculated.
@@ -759,6 +759,8 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   3. If the bank used another rate, tick «Bank fərqli məzənnə tapşırıb» and fill «Bankın faktiki məzənnəsi». The «Kurs fərqi» is shown.
   4. Under «Bağlılıqlar», fill «Kontragent», «Müqavilə», «Layihə», «Kateqoriya», «Təyinat» and «Sənəd / ödəniş tapşırığı №».
   5. Click «Qeyd et», or «Qeyd et və yenisini əlavə et».
+  - Edit («Redaktə et») can also change «Hesab»: the movement goes to that account, in its currency, at the CBAR rate of the day. A movement made by an expense, a seller or logistics payment or a founder's entry shows a link: its account is changed there.
+  - Every account list offers TuranBank first (cards and blocked money after it).
   - The form has no Trade field. Trade payments are entered on the Trade itself (3.9).
 - **Transfer or conversion between own accounts:**
   1. Click «Köçürmə».

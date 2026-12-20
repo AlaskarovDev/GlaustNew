@@ -3866,5 +3866,10 @@
     ":v1 üzrə ödəniş yeniləndi.": "The payment of :v1 was updated.",
     "Ödənişi olan invoysun valyutası dəyişmir — əvvəlcə ödənişi ləğv edin.": "The currency of an invoice with payments cannot change — cancel the payment first.",
     "Məbləğ ödənilmiş məbləğdən (:v1) az ola bilməz — əvvəlcə ödənişi dəyişin.": "The amount cannot be below what is paid (:v1) — change the payment first.",
-    "Ödənilib:": "Paid:"
+    "Ödənilib:": "Paid:",
+    "Bu hərəkət xərc sənədindəndir: hesabı xərcin özündə dəyişin.": "This movement comes from an expense: change the account in the expense itself.",
+    "Bu hərəkət satıcıya ödənişdir: hesabı sifarişdə, ödənişin özündə dəyişin.": "This movement is a payment to the seller: change the account in the payment itself, in the order.",
+    "Bu hərəkət logistika ödənişidir: hesabı sifarişdə, ödənişin özündə dəyişin.": "This movement is a logistics payment: change the account in the payment itself, in the order.",
+    "Bu hərəkət təsisçi əməliyyatındandır: hesabı onun özündə dəyişin.": "This movement comes from a founder's entry: change the account there.",
+    "Keç": "Open"
 }

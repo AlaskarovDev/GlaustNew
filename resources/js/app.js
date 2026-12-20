@@ -417,6 +417,7 @@ Alpine.data('logisticsPay', (cfg) => ({
     parts: [],
     accounts: cfg.accounts || [],
     fees: cfg.fees || [],
+    feeDefault: cfg.feeAccount || '',
     rates: {},
     errors: {},
     init() {
@@ -483,7 +484,7 @@ Alpine.data('logisticsPay', (cfg) => ({
             currency, target: target || 0, amount: '', amountTouched: false,
             account: acc ? String(acc.id) : '', bankRate: '', bankRateAzn: '', fee: '', feeTouched: false, feeIncluded: false,
             feeOwn: true, feeOwnVal: '', feeOwnTouched: false,   // typed in the fee account's currency when it differs
-            feeAccount: '', feeByBank: false, feeRate: '',   // '' = the fee comes off the part's own account
+            feeAccount: cfg.feeAccount || '', feeByBank: false, feeRate: '',   // TuranBank's manat account unless another is chosen; '' = the part's own account
             date: this.payDate,
         };
     },

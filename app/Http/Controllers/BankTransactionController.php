@@ -117,7 +117,7 @@ class BankTransactionController extends Controller
         abort_if($transaction->transfer_group || $this->ofLoan($transaction), 403);
         try {
             [$account, $data, $applied] = $this->validatedRegular($request, $transaction);
-            unset($data['bank_account_id']);
+            $data['bank_account_id'] = $account->id;
             $this->ledger->update($transaction, $data, $applied);
         } catch (RateUnavailable $e) {
             throw ValidationException::withMessages(['transaction_date' => $e->getMessage()]);
@@ -143,12 +143,37 @@ class BankTransactionController extends Controller
         return \App\Models\CompanyLoan::where('linked', false)->where(fn ($q) => $q->where('from_transaction_id', $tx->id)->orWhere('to_transaction_id', $tx->id))->exists();
     }
 
+    /**
+     * The document a movement was made by (an expense, a payment to a seller or a carrier, a founder's entry): it keeps the
+     * account itself, so the account is changed there. Null — a movement of its own.
+     *
+     * @return ?array{text: string, url: ?string}
+     */
+    private function bookedBy(BankTransaction $tx): ?array
+    {
+        if ($e = \App\Models\Expense::where('bank_transaction_id', $tx->id)->first()) {
+            return ['text' => __('Bu hərəkət xərc sənədindəndir: hesabı xərcin özündə dəyişin.'), 'url' => route('expenses.edit', $e)];
+        }
+        if ($p = \App\Models\SupplierPayment::where('transaction_id', $tx->id)->first()) {
+            return ['text' => __('Bu hərəkət satıcıya ödənişdir: hesabı sifarişdə, ödənişin özündə dəyişin.'), 'url' => route('deals.show', [$p->deal_id, 'tab' => 'income', 'edit_sp' => $p->id])];
+        }
+        if ($p = \App\Models\LogisticsPayment::with('act')->where('transaction_id', $tx->id)->first()) {
+            return ['text' => __('Bu hərəkət logistika ödənişidir: hesabı sifarişdə, ödənişin özündə dəyişin.'), 'url' => $p->act?->deal_id ? route('deals.show', [$p->act->deal_id, 'tab' => 'logistics']) : null];
+        }
+        if ($e = \App\Models\FounderEntry::where('bank_transaction_id', $tx->id)->first()) {
+            return ['text' => __('Bu hərəkət təsisçi əməliyyatındandır: hesabı onun özündə dəyişin.'), 'url' => route('founders.edit', $e)];
+        }
+
+        return null;
+    }
+
     private function formData(BankTransaction $tx, string $mode): array
     {
         return [
             'tx' => $tx,
+            'bookedBy' => $tx->exists ? $this->bookedBy($tx) : null,
             'mode' => $mode === 'transfer' ? 'transfer' : 'regular',
-            'accounts' => BankAccount::where('is_active', true)->orderBy('currency')->orderBy('name')->get(),
+            'accounts' => BankAccount::where(fn ($q) => $q->where('is_active', true)->when($tx->exists, fn ($w) => $w->orWhere('id', $tx->bank_account_id)))->orderBy('currency')->orderBy('name')->get()->pipe(BankAccount::turanFirst(...)),
             'categories' => Category::where('scope', 'bank')->orderBy('name')->pluck('name', 'id')->all(),
         ];
     }
@@ -174,7 +199,10 @@ class BankTransactionController extends Controller
             'reference' => ['nullable', 'string', 'max:80'],
         ], [], ['transaction_date' => __('Tarix'), 'applied_rate' => __('Bank məzənnəsi'), 'category_id' => __('Kateqoriya')]);
 
-        $account = $tx ? $tx->account : BankAccount::findOrFail($data['bank_account_id']);
+        $account = ! empty($data['bank_account_id']) ? BankAccount::findOrFail($data['bank_account_id']) : $tx->account;
+        if ($tx && (int) $account->id !== (int) $tx->bank_account_id && ($by = $this->bookedBy($tx))) {
+            throw ValidationException::withMessages(['bank_account_id' => $by['text']]);
+        }
 
         // Contract implies its counterparty; a mismatch is an error, not a silent fix.
         if (! empty($data['contract_id'])) {

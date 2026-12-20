@@ -54,7 +54,7 @@
                     {{-- the amount may already include the bank fee: the carrier then gets the amount minus the fee --}}
                     <label class="flex items-center gap-2 text-sm -mt-1">
                         <input type="hidden" :name="`parts[${i}][fee_included]`" :value="p.feeIncluded ? 1 : 0">
-                        <input type="checkbox" class="checkbox" x-model="p.feeIncluded" @change="if (p.feeIncluded) { p.feeAccount = ''; p.feeByBank = false; if (!p.amountTouched && pay(p) !== null) setAmount(p, String(pay(p))) }">
+                        <input type="checkbox" class="checkbox" x-model="p.feeIncluded" @change="if (p.feeIncluded) { p.feeAccount = ''; p.feeByBank = false; if (!p.amountTouched && pay(p) !== null) setAmount(p, String(pay(p))) } else { p.feeAccount = feeDefault; load(); }">
                         {{ __('Komissiya bu məbləğə daxildir') }}
                     </label>
                     <div>

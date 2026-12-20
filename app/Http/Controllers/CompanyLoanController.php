@@ -40,8 +40,8 @@ class CompanyLoanController extends Controller
 
         return view('company-loans.index', [
             'loans' => $loans, 'pairs' => $pairs, 'writable' => $writable, 'mayUpdate' => $this->companies('bank.update')->pluck('id')->all(), 'mayDelete' => $this->companies('bank.delete')->pluck('id')->all(),
-            'accounts' => $writable->flatMap(fn (Company $c) => $this->tenant->runAs($c, fn () => BankAccount::where('is_active', true)->orderBy('bank_name')->orderBy('name')->get()
-                ->map(fn ($a) => ['id' => $a->id, 'company' => $c->id, 'cur' => $a->currency, 'bal' => $a->currentBalance(), 'name' => $a->bank_name.' · '.$a->name.' ('.$a->currency.')'])->all()))->values(),
+            'accounts' => $writable->flatMap(fn (Company $c) => $this->tenant->runAs($c, fn () => BankAccount::where('is_active', true)->orderBy('bank_name')->orderBy('name')->get()->pipe(BankAccount::turanFirst(...))
+                ->map(fn ($a) => ['id' => $a->id, 'company' => $c->id, 'cur' => $a->currency, 'turan' => $a->isTuran(), 'bal' => $a->currentBalance(), 'name' => $a->bank_name.' · '.$a->name.' ('.$a->currency.')'])->all()))->values(),
             'loan' => $editing ?? new CompanyLoan(['loan_date' => today(), 'kind' => 'loan', 'from_company_id' => tenant()->id]),
         ]);
     }

@@ -37,7 +37,7 @@ class FounderController extends Controller
             // what is owed to each founder now, by currency (all time)
             'owed' => FounderEntry::owed($all),
             'names' => $all->pluck('founder')->unique()->sort()->values(),
-            'accounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->orderBy('name')->get(),
+            'accounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->orderBy('name')->get()->pipe(BankAccount::turanFirst(...)),
             'entry' => $editing ?? new FounderEntry(['entry_date' => today(), 'direction' => 'in', 'nature' => 'loan']),
         ]);
     }

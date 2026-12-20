@@ -29,7 +29,7 @@ class ImportController extends Controller
             'types' => $types,
             'selected' => $request->query('type', $types->first()::type()),
             'history' => $history,
-            'accounts' => $request->user()->can('bank.import') ? BankAccount::where('is_active', true)->orderBy('name')->get() : collect(),
+            'accounts' => $request->user()->can('bank.import') ? BankAccount::where('is_active', true)->orderBy('name')->get()->pipe(BankAccount::turanFirst(...)) : collect(),
         ]);
     }
 

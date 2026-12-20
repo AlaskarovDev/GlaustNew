@@ -46,12 +46,15 @@ class BankLedger
 
     public function update(BankTransaction $tx, array $data, ?float $appliedRate = null): BankTransaction
     {
-        $account = $tx->account;
+        // moved to another account: valued in that account's currency
+        $account = isset($data['bank_account_id']) ? BankAccount::findOrFail($data['bank_account_id']) : $tx->account;
         $cbar = $this->rates->rate($account->currency, $data['transaction_date']);
         $applied = $account->currency === 'AZN' ? 1.0 : ($appliedRate ?: $cbar);
         $amount = round((float) $data['amount'], 2);
 
         $tx->update(array_merge($data, [
+            'bank_account_id' => $account->id,
+            'currency' => $account->currency,
             'amount' => $amount,
             'cbar_rate' => $cbar,
             'applied_rate' => $applied,

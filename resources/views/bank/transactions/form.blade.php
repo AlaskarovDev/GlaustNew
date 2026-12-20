@@ -81,8 +81,9 @@
                         <h2 class="text-base font-semibold">{{ $tx->direction === 'in' ? __('Mədaxil') : __('Məxaric') }}</h2>
                     </div>
                     <div class="grid sm:grid-cols-2 gap-4">
-                        @if($editing)
-                            <x-field :label="__('Hesab')"><div class="input flex items-center bg-surface-2">{{ $tx->account->name }} ({{ $tx->currency }})</div></x-field>
+                        @if($bookedBy)
+                            <x-field :label="__('Hesab')" name="bank_account_id"><div class="input flex items-center bg-surface-2">{{ $tx->account->name }} ({{ $tx->currency }})</div>
+                                <p class="text-[11px] text-muted mt-1">{{ $bookedBy['text'] }} @if($bookedBy['url'])<a href="{{ $bookedBy['url'] }}" class="text-brand-ink underline">{{ __('Keç') }}</a>@endif</p></x-field>
                         @else
                             <x-field :label="__('Hesab')" name="bank_account_id" :required="true">
                                 <select name="bank_account_id" id="bank_account_id" class="input" x-model="account" required>

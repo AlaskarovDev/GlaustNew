@@ -170,7 +170,7 @@
                     <div class="absolute inset-0 bg-night/50 backdrop-blur-sm" @click="payOpen = false"></div>
                     <form method="POST" action="{{ route('deals.logistics-acts.pay', [$deal, $act]) }}" x-show="payOpen" x-transition.opacity
                           class="relative w-full max-w-3xl max-h-[92vh] card !shadow-[var(--shadow-pop)] flex flex-col" x-trap.noscroll="payOpen"
-                          x-data="logisticsPay({ mode: 'pay', currency: @js($act->currency), amount: @js((string) $act->remaining()), today: @js($today), accounts: @js($accountsData), fees: @js($fees) })">
+                          x-data="logisticsPay({ mode: 'pay', currency: @js($act->currency), amount: @js((string) $act->remaining()), today: @js($today), accounts: @js($accountsData), fees: @js($fees), feeAccount: @js((string) \App\Models\BankAccount::feeDefaultId($accounts)) })">
                         @csrf
                         <header class="flex items-start justify-between gap-4 px-6 py-4 border-b border-line">
                             <div><h2 class="text-lg font-semibold">{{ $act->label() }} {{ __('— ödəniş') }}</h2><p class="text-xs text-muted">{{ __('Qalıq:') }} {{ money($act->remaining(), $act->currency) }} · {{ $act->counterparty?->name }}</p></div>
@@ -210,7 +210,7 @@
             <div class="absolute inset-0 bg-night/50 backdrop-blur-sm" @click="open = false"></div>
             <form method="POST" action="{{ route('deals.logistics-acts.store', $deal) }}" enctype="multipart/form-data" x-show="open" x-transition.opacity
                   class="relative w-full max-w-4xl max-h-[94vh] card !shadow-[var(--shadow-pop)] flex flex-col" x-trap.noscroll="open"
-                  x-data="logisticsPay({ mode: 'new', currency: @js(old('currency', $openInvoice?->logistics_currency ?? 'EUR')), amount: @js((string) old('amount', $openInvoice && $coverage[$openInvoice->id]['left'] > 0.01 ? $coverage[$openInvoice->id]['left'] : '')), actDate: @js(old('logistics_invoice_date', $today)), today: @js($today), plan: @js(old('payment_plan', 'invoice')), plannedDate: @js(old('planned_date', '')), hasAct: @js((bool) old('has_act')), accounts: @js($accountsData), fees: @js($fees) })">
+                  x-data="logisticsPay({ mode: 'new', currency: @js(old('currency', $openInvoice?->logistics_currency ?? 'EUR')), amount: @js((string) old('amount', $openInvoice && $coverage[$openInvoice->id]['left'] > 0.01 ? $coverage[$openInvoice->id]['left'] : '')), actDate: @js(old('logistics_invoice_date', $today)), today: @js($today), plan: @js(old('payment_plan', 'invoice')), plannedDate: @js(old('planned_date', '')), hasAct: @js((bool) old('has_act')), accounts: @js($accountsData), fees: @js($fees), feeAccount: @js((string) \App\Models\BankAccount::feeDefaultId($accounts)) })">
                 @csrf
                 <header class="flex items-start justify-between gap-4 px-6 py-4 border-b border-line">
                     <div><h2 id="la-title" class="text-lg font-semibold">{{ __('Logistika invoysu əlavə et') }}</h2><p class="text-xs text-muted">Sifariş {{ $deal->code }} {{ __('· məbləğ invoys tarixinin CBAR kursları ilə hesablanır') }}</p></div>

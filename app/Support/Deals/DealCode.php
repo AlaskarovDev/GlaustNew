@@ -34,6 +34,12 @@ class DealCode
         ];
     }
 
+    /** The next free code of a typed one's prefix: «FAP/01» → «FAP/03»; null when it is not of this form. */
+    public static function free(string $code): ?string
+    {
+        return preg_match('/^(.+)\/\d+$/u', $code, $m) ? $m[1].'/'.str_pad((string) self::next($m[1], null), 2, '0', STR_PAD_LEFT) : null;
+    }
+
     /** The first meaningful word of a name: quotes and legal forms dropped. */
     public static function word(?string $name): ?string
     {

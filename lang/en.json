@@ -567,6 +567,8 @@
     "Bu hesab :v1 hesabıdır; :v2 hesabı seçin.": "This is a :v1 account; select a :v2 account.",
     "Bu həftə": "This week",
     "Bu il": "This year",
+    "Bu kodla sifariş artıq var: «:v1», layihə :v2.": "An order with this code already exists: “:v1”, project :v2.",
+    "Boş kod: :v1.": "Free code: :v1.",
     "Bu kodla sifariş artıq var.": "A order with this code already exists.",
     "Bu kodla layihə artıq var.": "A project with this code already exists.",
     "Bu kontragent CRM-dən silinib.": "This counterparty has been deleted from CRM.",

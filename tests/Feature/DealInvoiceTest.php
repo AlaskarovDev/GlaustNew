@@ -137,6 +137,9 @@ class DealInvoiceTest extends TestCase
             'counterparty_id' => $d['buyer']->id, 'sale_contract_id' => $d['sale']->id, 'purchase_contract_id' => $d['purchase']->id,
         ])->assertSessionHasNoErrors();
         $this->assertTrue($this->inTenant($admin, fn () => Deal::where('code', 'STA/02')->where('title', 'Satıcı-Test-Alıcı 02')->exists()));
+        // a code in use names the order that has it, its project and the next free code
+        $this->post(route('deals.store', $d['project']), ['code' => 'STA/02', 'title' => 'Təkrar', 'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'draft'])
+            ->assertSessionHasErrors(['code' => 'Bu kodla sifariş artıq var: «Satıcı-Test-Alıcı 02», layihə '.$d['project']->code.' · '.$d['project']->name.'. Boş kod: STA/03.']);
         // a deleted order gives its number back: the gap is offered first, and the number can be used again
         $again = fn (string $code) => $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => $code, 'title' => $code, 'deal_date' => today(),
             'currency' => 'EUR', 'status' => 'draft', 'counterparty_id' => $d['buyer']->id, 'supplier_id' => $d['seller']->id]));

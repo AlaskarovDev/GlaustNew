@@ -148,6 +148,16 @@ class DealController extends Controller
         return redirect()->route('projects.show', [$project, 'tab' => 'deals'])->with('success', __('Sifariş :v1 silindi.', ['v1' => $deal->code]));
     }
 
+    /** A code is one for the whole company: the order that has it may be in another project — say which, and the next free code. */
+    private function codeTaken(string $code, ?Deal $deal): string
+    {
+        $holder = Deal::with('project')->where('code', $code)->when($deal, fn ($q) => $q->whereKeyNot($deal->id))->first();
+        $text = $holder ? __('Bu kodla sifariş artıq var: «:v1», layihə :v2.', ['v1' => $holder->title, 'v2' => trim($holder->project?->code.' · '.$holder->project?->name, ' ·')]) : __('Bu kodla sifariş artıq var.');
+        $free = DealCode::free($code);
+
+        return $free ? $text.' '.__('Boş kod: :v1.', ['v1' => $free]) : $text;
+    }
+
     private function validated(Request $request, ?Deal $deal = null): array
     {
         $data = $request->validate(array_merge([
@@ -161,7 +171,7 @@ class DealController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
             'sale_contract_file' => ['nullable', 'file', 'extensions:'.implode(',', ContractReader::EXTENSIONS), 'max:'.config('glaust.upload.max_kb')],
             'purchase_contract_file' => ['nullable', 'file', 'extensions:'.implode(',', ContractReader::EXTENSIONS), 'max:'.config('glaust.upload.max_kb')],
-        ], ContractSides::rules()), ['code.unique' => __('Bu kodla sifariş artıq var.'), 'extensions' => __('PDF, Word (.docx) və ya şəkil (PNG, JPG) seçin.')], ContractSides::attributes() + [
+        ], ContractSides::rules()), ['code.unique' => $this->codeTaken((string) $request->input('code'), $deal), 'extensions' => __('PDF, Word (.docx) və ya şəkil (PNG, JPG) seçin.')], ContractSides::attributes() + [
             'code' => __('Kod'), 'title' => 'Ad', 'deal_date' => __('Tarix'), 'currency' => __('Alış valyutası'), 'sale_currency' => __('Satış valyutası'), 'sale_contract_file' => __('Satış müqaviləsinin PDF-i'), 'purchase_contract_file' => __('Alış müqaviləsinin PDF-i'),
         ]);
 

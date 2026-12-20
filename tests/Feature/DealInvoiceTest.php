@@ -141,7 +141,9 @@ class DealInvoiceTest extends TestCase
         $this->post(route('deals.store', $d['project']), ['code' => 'STA/02', 'title' => 'Təkrar', 'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'draft'])
             ->assertSessionHasErrors(['code' => 'Bu kodla sifariş artıq var: «Satıcı-Test-Alıcı 02», layihə '.$d['project']->code.' · '.$d['project']->name.'. Boş kod: STA/03.']);
         $holder = $this->inTenant($admin, fn () => Deal::where('code', 'STA/02')->firstOrFail());
-        $this->get(route('deals.create', $d['project']))->assertOk()->assertSee('Sifarişə keç')->assertSee(route('deals.show', $holder), false)->assertSee('Layihəyə keç');
+        $this->from(route('deals.create', $d['project']))->followingRedirects()
+            ->post(route('deals.store', $d['project']), ['code' => 'STA/02', 'title' => 'Təkrar', 'deal_date' => today()->toDateString(), 'currency' => 'EUR', 'status' => 'draft'])
+            ->assertOk()->assertSee('Sifarişə keç')->assertSee(route('deals.show', $holder), false)->assertSee('Layihəyə keç');
         // a deleted order gives its number back: the gap is offered first, and the number can be used again
         $again = fn (string $code) => $this->inTenant($admin, fn () => Deal::create(['project_id' => $d['project']->id, 'code' => $code, 'title' => $code, 'deal_date' => today(),
             'currency' => 'EUR', 'status' => 'draft', 'counterparty_id' => $d['buyer']->id, 'supplier_id' => $d['seller']->id]));

@@ -270,7 +270,7 @@ Alpine.data('shortcuts', () => ({
 /* ---------- another order of the goods: only here, or on the other documents too? ----------
  * The window is partials/reorder-ask; true — the others too, false — only here, null — not saved.
  * A form with x-ask-order="moved" asks when it is sent and `moved` holds. */
-const askOrder = () => new Promise((resolve) => window.dispatchEvent(new CustomEvent('ask-order', { detail: resolve })));
+const askOrder = () => new Promise((resolve) => window.dispatchEvent(new CustomEvent('ask-order', { detail: { resolve } })));
 /** Do the lines (each with `was`: its place when the page was opened) stand in another order? */
 window.glaustMoved = (list) => { const w = list.map((r) => r.was).filter((v) => v !== null && v !== undefined && v !== '').map(Number); return w.some((v, i) => i > 0 && v < w[i - 1]); };
 Alpine.directive('ask-order', (el, { expression }, { evaluate, cleanup }) => {

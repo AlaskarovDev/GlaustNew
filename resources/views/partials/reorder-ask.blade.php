@@ -1,5 +1,5 @@
-{{-- The goods were dragged: only on this document, or on the others too? Asked by glaustAskOrder() (resources/js/app.js). --}}
-<div x-data="{ open: false, done: null, say(v) { this.open = false; this.done?.(v); this.done = null; } }" @ask-order.window="done = $event.detail; open = true">
+{{-- The goods were dragged: only on this document, or on the others too? Asked by askOrder() in resources/js/app.js (`done` is an object: Alpine would call a bare function). --}}
+<div x-data="{ open: false, done: null, say(v) { this.open = false; this.done?.resolve(v); this.done = null; } }" @ask-order.window="done = $event.detail; open = true">
     <template x-teleport="body">
         <div x-cloak x-show="open" class="fixed inset-0 z-[80] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="reorder-title" @keydown.escape.window="open && say(null)">
             <div class="fixed inset-0 bg-night/50 backdrop-blur-sm" @click="say(null)"></div>

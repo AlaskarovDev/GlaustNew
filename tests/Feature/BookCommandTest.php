@@ -168,4 +168,23 @@ class BookCommandTest extends TestCase
         $bad = base64_encode(gzencode(json_encode(['ops' => [['type' => 'pl_adjust', 'date' => '2025-01-31', 'line' => '999', 'amount' => 1, 'description' => 'x']]])));
         $this->artisan('glaust:book', ['company' => (string) $admin->company_id, 'payload' => $bad])->expectsOutputToContain('MZ sətri yoxdur: 999')->assertFailed();
     }
+
+    /** A posting made of bank operations is shown by them, each with its link and day; what is not covered stays visible. */
+    public function test_mz_shows_the_bank_operations_behind_a_posting(): void
+    {
+        $admin = $this->makeCompany();
+        $this->inTenant($admin, function () {
+            $account = BankAccount::create(['name' => 'RUB', 'bank_name' => 'B', 'currency' => 'AZN', 'opening_balance' => 0, 'is_active' => true]);
+            $tx = BankTransaction::create(['bank_account_id' => $account->id, 'direction' => 'in', 'kind' => 'regular', 'transaction_date' => '2025-03-10', 'amount' => 700, 'currency' => 'AZN', 'rate' => 1, 'amount_azn' => 700, 'cbar_amount_azn' => 700]);
+            PlAdjustment::create(['adjustment_date' => '2025-05-31', 'line' => '217.2', 'amount' => 1000, 'description' => 'akt', 'sources' => [
+                ['tx' => $tx->id, 't' => 'Buyer LLC · bank çıxarışı 10.03.2025', 'c' => '700 × 1', 'v' => 700], ['tx' => 999999, 't' => 'Other', 'v' => 200, 'd' => '2025-04-15']]]);
+            $line = (new ProfitLossReport)->build('2025-04', '2025-05')['lines']['217.2'];
+            $this->assertSame(['2025-04' => 200.0, '2025-05' => 800.0], $line['values']);
+            $this->assertSame(['Buyer LLC · bank çıxarışı 10.03.2025', 'Bank əməliyyatı tapılmayan hissə · akt'], array_column($line['items']['2025-05'], 't'));
+            $this->assertSame(route('bank.transactions.show', $tx->id), $line['items']['2025-05'][0]['u']);
+            $this->assertNull($line['items']['2025-04'][0]['u']);
+            // a period without the posting's own day still has the operation of its month
+            $this->assertSame(200.0, (new ProfitLossReport)->build('2025-04', '2025-04')['lines']['217.2']['total']);
+        });
+    }
 }

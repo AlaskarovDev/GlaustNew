@@ -195,8 +195,19 @@ class ProfitLossReport
         }
 
         // MZ düzəlişləri: the postings by hand, ± on their line
-        foreach ($filtered ? [] : \App\Models\PlAdjustment::whereBetween('adjustment_date', [$from1, $end.' 23:59:59'])->get() as $a) {
-            $add(isset($lines[$a->line]) ? $a->line : null, $a->adjustment_date->format('Y-m-d'), (float) $a->amount, ['t' => __('MZ düzəlişi').' · '.$a->description, 'c' => null]);
+        // one that knows its bank operations («sources») is shown by them, each with its link (and in its own month, when it has a day), not as a correction
+        $adjustments = $filtered ? collect() : \App\Models\PlAdjustment::where(fn ($q) => $q->whereBetween('adjustment_date', [$from1, $end.' 23:59:59'])->orWhereNotNull('sources'))->get();
+        $bank = \App\Models\BankTransaction::whereKey($adjustments->flatMap(fn ($a) => array_column($a->sources ?? [], 'tx'))->filter()->unique()->all())->pluck('id', 'id');
+        foreach ($adjustments as $a) {
+            $code = isset($lines[$a->line]) ? $a->line : null;
+            $day = $a->adjustment_date->format('Y-m-d');
+            $rest = (float) $a->amount;
+            foreach ($a->sources ?? [] as $s) {
+                $id = isset($s['tx']) ? $bank->get($s['tx']) : null;
+                $add($code, $s['d'] ?? $day, (float) $s['v'], ['t' => $s['t'], 'c' => $s['c'] ?? null, 'u' => $id ? route('bank.transactions.show', $id) : null]);
+                $rest -= (float) $s['v'];
+            }
+            $add($code, $day, round($rest, 2), ['t' => ($a->sources ? __('Bank əməliyyatı tapılmayan hissə') : __('MZ düzəlişi')).' · '.$a->description, 'c' => null]);
         }
 
         // money in with an income category (e.g. a deposit's interest)

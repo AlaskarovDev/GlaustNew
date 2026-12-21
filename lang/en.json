@@ -3940,5 +3940,6 @@
     "Proformanın məzənnəsi": "Proforma's rate",
     "Qalan hissə": "The rest",
     "Qalan hissə yeni məzənnə ilə": "The rest at the new rate",
-    "Yekun (avans + qalan)": "Final (advance + rest)"
+    "Yekun (avans + qalan)": "Final (advance + rest)",
+    "Bank əməliyyatı tapılmayan hissə": "Part without a bank operation found"
 }

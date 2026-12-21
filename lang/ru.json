@@ -3940,5 +3940,6 @@
     "Proformanın məzənnəsi": "Курс проформы",
     "Qalan hissə": "Остаток",
     "Qalan hissə yeni məzənnə ilə": "Остаток по новому курсу",
-    "Yekun (avans + qalan)": "Итог (аванс + остаток)"
+    "Yekun (avans + qalan)": "Итог (аванс + остаток)",
+    "Bank əməliyyatı tapılmayan hissə": "Часть без найденной банковской операции"
 }

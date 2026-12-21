@@ -21,7 +21,27 @@ class Deal extends Model
 
     protected function casts(): array
     {
-        return ['deal_date' => 'date'];
+        return ['deal_date' => 'date', 'pl_external' => 'boolean'];
+    }
+
+    /** Trades of the books: not those brought in from a report whose money is already in the P&L («mənfəət-zərərə artıq daxildir»). */
+    public function scopeInBooks(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->where('pl_external', false);
+    }
+
+    /** The reference of a payment bound to a bank operation that was already in the books: removing the payment keeps the operation. */
+    public const LINKED = 'link:';
+
+    public static function linked(?string $reference): bool
+    {
+        return str_starts_with((string) $reference, self::LINKED);
+    }
+
+    /** The ids of every Trade the books leave out (deleted ones too, so their payments stay out). */
+    public static function externalIds(): array
+    {
+        return static::withTrashed()->where('pl_external', true)->pluck('id')->all();
     }
 
     /** What the buyer pays in: the proforma, commercial invoice and the conversion step use it. */

@@ -145,7 +145,7 @@ class ProfitLossReport
             $lines[$code]['items'][$m][] = $why + ['d' => azdate($day), 's' => $day, 'v' => round($azn, 2)];
         };
         $end = \Carbon\Carbon::createFromFormat('!Y-m', $to)->endOfMonth()->toDateString();
-        $deals = Deal::query()->when($projectId, fn ($q) => $q->where('project_id', $projectId))->when($dealId, fn ($q) => $q->whereKey($dealId))->get();
+        $deals = Deal::query()->when(! $dealId, fn ($q) => $q->inBooks())->when($projectId, fn ($q) => $q->where('project_id', $projectId))->when($dealId, fn ($q) => $q->whereKey($dealId))->get();
         $dealUrls = array_map(fn ($id) => route('deals.show', $id), $dealId);
         // expenses and money in of the filter: the Trade's, or the project's (booked on it or on one of its Trades)
         $scope = fn ($q) => $q->when($dealId, fn ($w) => $w->whereIn('deal_id', $dealId))

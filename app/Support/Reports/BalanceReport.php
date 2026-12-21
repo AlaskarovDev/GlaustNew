@@ -68,7 +68,7 @@ class BalanceReport
         }
 
         // the Trades: what was paid and received by the day against what has come (the act) by it
-        $deals = Deal::with(['supplierPayments', 'payments', 'logisticsActs.payments', 'logisticsActs.counterparty', 'supplier', 'counterparty'])->get();
+        $deals = Deal::inBooks()->with(['supplierPayments', 'payments', 'logisticsActs.payments', 'logisticsActs.counterparty', 'supplier', 'counterparty'])->get();
         $rows = collect(app(TradeReport::class)->rows($deals, $date))->groupBy(fn ($r) => $r['deal']->id);
         foreach ($deals as $deal) {
             $rs = $rows->get($deal->id);
@@ -215,7 +215,7 @@ class BalanceReport
         $now = $pl->build("{$year}-01", substr($date, 0, 7));
         $liab['80']['value'] = round(array_sum($now['result']), 2);
         $liab['80']['items'][] = ['t' => __('Mənfəət və zərər').': 01.01.'.$year.' — '.azdate($date), 'c' => null, 'v' => $liab['80']['value'], 'u' => route('analytics.show', ['profit', 'from' => "{$year}-01", 'to' => substr($date, 0, 7)])];
-        $firstYear = (int) substr((string) (Deal::min('deal_date') ?? $date), 0, 4);
+        $firstYear = (int) substr((string) (Deal::inBooks()->min('deal_date') ?? $date), 0, 4);
         // 88: the years before, after their profit tax, less what has been paid out of them (the dividend and its tax)
         for ($y = min($firstYear, $year); $y < $year; $y++) {
             $past = $pl->build("{$y}-01", "{$y}-12");

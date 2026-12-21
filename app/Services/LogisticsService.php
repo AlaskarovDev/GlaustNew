@@ -254,6 +254,10 @@ class LogisticsService
     /** Edits a payment: the old one is reversed and the new figures booked together, so a failed check leaves it untouched. */
     public function updatePayment(LogisticsPayment $p, array $parts, string $date, ?string $reference = null): array
     {
+        if (Deal::linked($p->reference)) {
+            throw ValidationException::withMessages(['parts' => __('Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.')]);
+        }
+
         return DB::transaction(function () use ($p, $parts, $date, $reference) {
             $this->deletePayment($p);
 
@@ -264,7 +268,9 @@ class LogisticsService
     public function deletePayment(LogisticsPayment $p): void
     {
         DB::transaction(function () use ($p) {
-            $p->transaction?->delete();
+            if (! Deal::linked($p->reference)) {   // a bank operation of the statement stays: only the link goes
+                $p->transaction?->delete();
+            }
             if ($p->feeExpense) {
                 $this->expenses->delete($p->feeExpense);
             }

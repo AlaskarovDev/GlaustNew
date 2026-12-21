@@ -343,9 +343,11 @@ class CashflowReport
         $this->collected = true;
         $p = $this->projectId;
         $dl = $this->dealIds;
-        $supplier = SupplierPayment::with('deal.supplier', 'deal:id,code,supplier_id,project_id')->when($p, fn ($q) => $q->whereHas('deal', fn ($d) => $d->where('project_id', $p)))
+        // a Trade already in the books (from the company's report) adds no payments of its own: its bank operations stay as they are
+        $external = $dl ? [] : \App\Models\Deal::externalIds();
+        $supplier = SupplierPayment::with('deal.supplier', 'deal:id,code,supplier_id,project_id')->when($external, fn ($q) => $q->whereNotIn('deal_id', $external))->when($p, fn ($q) => $q->whereHas('deal', fn ($d) => $d->where('project_id', $p)))
             ->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get();
-        $logistics = LogisticsPayment::with('act.counterparty', 'act.deal:id,code')->when($p, fn ($q) => $q->whereHas('act.deal', fn ($d) => $d->where('project_id', $p)))
+        $logistics = LogisticsPayment::with('act.counterparty', 'act.deal:id,code')->when($external, fn ($q) => $q->whereNotIn('deal_id', $external))->when($p, fn ($q) => $q->whereHas('act.deal', fn ($d) => $d->where('project_id', $p)))
             ->when($dl, fn ($q) => $q->whereHas('act', fn ($a) => $a->whereIn('deal_id', $dl)))->get();
         $handled = $supplier->pluck('transaction_id')->merge($logistics->pluck('transaction_id'))->filter()->all();
         $transferFees = $supplier->pluck('fee_expense_id')->merge($logistics->pluck('fee_expense_id'))->filter()->all();

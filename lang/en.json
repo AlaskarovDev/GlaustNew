@@ -3955,5 +3955,8 @@
     "İşarəsiz sənədin öz nömrəsi və ya tarixi var — o da dəyişsin deyə işarələyin.": "A document that is not ticked has its own number or date — tick it to change it too.",
     "Bəli, işarələnənlərdə də": "Yes, on the ticked ones too",
     "Sənədin nömrəsi": "Document number",
-    "Sənədin tarixi": "Document date"
+    "Sənədin tarixi": "Document date",
+    "Mənfəət-zərərə artıq daxildir.": "Already in the profit and loss.",
+    "Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.": "This order was brought in from the company's own report: its payments are bound to the operations of the bank statement. The profit and loss, balance, cash flow and founders' report do not count it a second time.",
+    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "This payment is bound to an operation of the bank statement and cannot be changed."
 }

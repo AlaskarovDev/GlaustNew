@@ -365,7 +365,7 @@ class AnalyticsController extends Controller
             [$from, $to] = [$to, $from];
         }
         $end = \Carbon\Carbon::createFromFormat('!Y-m', $to)->endOfMonth()->toDateString();
-        $fx = \App\Support\FxResults::for(\App\Models\Deal::query()->get(), null, true, $from.'-01', $end);
+        $fx = \App\Support\FxResults::for(\App\Models\Deal::inBooks()->get(), null, true, $from.'-01', $end);
         $label = fn ($m) => \Carbon\Carbon::createFromFormat('!Y-m', $m)->locale(app()->getLocale())->isoFormat('MMM YY');
 
         if ($request->query('format') === 'xlsx') {

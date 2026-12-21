@@ -125,6 +125,10 @@ class SupplierPaymentService
      */
     public function update(SupplierPayment $p, Deal $deal, array $d): SupplierPayment
     {
+        if (Deal::linked($p->reference)) {
+            throw ValidationException::withMessages(['amount' => __('Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.')]);
+        }
+
         return DB::transaction(function () use ($p, $deal, $d) {
             $this->delete($p);
 
@@ -135,7 +139,9 @@ class SupplierPaymentService
     public function delete(SupplierPayment $p): void
     {
         DB::transaction(function () use ($p) {
-            $p->transaction?->delete();
+            if (! Deal::linked($p->reference)) {   // a bank operation of the statement stays: only the link goes
+                $p->transaction?->delete();
+            }
             if ($p->feeExpense) {
                 $this->expenses->delete($p->feeExpense);
             }

@@ -31,6 +31,7 @@ class FounderReport
         $this->projectId = $projectId;
         $this->dealId = $dealId;
         $deals = Deal::with(['project:id,code,name', 'supplier:id,name', 'counterparty:id,name'])
+            ->when(! $dealId, fn ($q) => $q->inBooks())
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
             ->when($dealId, fn ($q) => $q->whereKey($dealId))->get();
         $rows = $deals->isEmpty() ? [] : app(TradeReport::class)->rows($deals);

@@ -3955,5 +3955,8 @@
     "İşarəsiz sənədin öz nömrəsi və ya tarixi var — o da dəyişsin deyə işarələyin.": "У неотмеченного документа свой номер или дата — отметьте его, чтобы изменить и там.",
     "Bəli, işarələnənlərdə də": "Да, и в отмеченных",
     "Sənədin nömrəsi": "Номер документа",
-    "Sənədin tarixi": "Дата документа"
+    "Sənədin tarixi": "Дата документа",
+    "Mənfəət-zərərə artıq daxildir.": "Уже включено в прибыли и убытки.",
+    "Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.": "Этот заказ перенесён из собственного отчёта компании: его платежи привязаны к операциям банковской выписки. Прибыли и убытки, баланс, движение денег и отчёт учредителей не учитывают его второй раз.",
+    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "Этот платёж привязан к операции банковской выписки, его нельзя изменить."
 }

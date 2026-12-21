@@ -30,6 +30,13 @@
         @if($deal->responsible)<span class="badge badge-slate">{{ $deal->responsible->name }}</span>@endif
     </div>
 
+    @if($deal->pl_external)
+        <div data-testid="pl-external" class="card p-4 mb-6 text-sm flex items-start gap-2 border-brand/30 bg-brand-soft/40">
+            <x-icon name="info" class="size-5 shrink-0"/>
+            <span><b>{{ __('Mənfəət-zərərə artıq daxildir.') }}</b> {{ __('Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.') }}</span>
+        </div>
+    @endif
+
     {{-- a contract file added on the order: AI reads it, has read it, or could not --}}
     @foreach(\App\Jobs\ReadDealContract::status($deal) as $side => $st)
         <div data-testid="contract-read" @class(['card p-4 mb-6 text-sm flex flex-wrap items-center gap-2', 'border-danger/30 bg-danger-soft/50' => $st['state'] === 'failed', 'border-success/40 bg-success-soft/50' => $st['state'] === 'done', 'border-brand/30 bg-brand-soft/40' => $st['state'] === 'reading'])>

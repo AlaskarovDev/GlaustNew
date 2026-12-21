@@ -46,7 +46,11 @@ class DealRemover
             foreach (Expense::where('deal_id', $deal->id)->get() as $e) {
                 $this->expenses->delete($e);
             }
-            BankTransaction::where('deal_id', $deal->id)->get()->each->delete();   // incoming payments and anything else booked on it
+            if ($deal->pl_external) {   // its money is the statement's: the operations stay, unbound
+                BankTransaction::where('deal_id', $deal->id)->update(['deal_id' => null]);
+            } else {
+                BankTransaction::where('deal_id', $deal->id)->get()->each->delete();   // incoming payments and anything else booked on it
+            }
             foreach ($deal->currencyExchanges()->get() as $x) {   // both legs come off the accounts
                 $this->exchanges->delete($x);
             }

@@ -245,6 +245,44 @@ class DocumentSheetTest extends TestCase
         $this->assertFalse($stale(array_map(fn ($l) => ['n' => $l['n'] * 10] + $l, $pf->lines)));
         $this->assertTrue($stale(array_map(fn ($l) => ['unit_price' => $l['unit_price'] + 1] + $l, $pf->lines)));
         $this->assertTrue($stale(array_slice($pf->lines, 1)));
+        $this->assertFalse($stale(array_reverse($pf->lines)), 'only dragged into another order');
+    }
+
+    public function test_the_goods_are_dragged_into_another_order(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $config = fn () => $this->inTenant($admin, fn () => DocumentSheet::config(SalesDocument::find($this->doc($admin, 'proforma')->id)));
+        $before = $config();
+        $items = $this->inTenant($admin, fn () => $inv->items()->get());
+        $order = $items->pluck('id')->reverse()->values()->all();
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('x-sort-rows.save', false);
+
+        // the seller's invoice: saved at once, numbered 1…n, the figures as they were
+        $this->patchJson(route('invoices.items.order', $inv), ['order' => $order])->assertOk()->assertJson(['ok' => true]);
+        $now = $this->inTenant($admin, fn () => $inv->items()->get());
+        $this->assertSame($order, $now->pluck('id')->all());
+        $this->assertSame(range(1, count($order)), $now->map(fn ($it) => (int) $it->line_no)->all());
+        $this->assertSame((float) $items->sum('total'), (float) $now->sum('total'));
+        // the proforma made before keeps its order, and every line its own purchase price
+        $this->assertEquals($before['rows'], $config()['rows']);
+
+        // a line missing, someone else's or twice: nothing moves
+        foreach ([array_slice($order, 1), array_merge(array_slice($order, 1), [999999]), array_merge(array_slice($order, 1), [$order[1]])] as $bad) {
+            $this->patchJson(route('invoices.items.order', $inv), ['order' => $bad])->assertOk()->assertJson(['ok' => false]);
+        }
+        $this->assertSame($order, $this->inTenant($admin, fn () => $inv->items()->get())->pluck('id')->all());
+
+        // the document: its lines are saved as they stand on the page
+        $pf = $this->doc($admin, 'proforma');
+        $this->get(route('sales-documents.show', $pf))->assertOk()->assertSee('x-sort-rows="place(from, to)"', false);
+        $this->get(route('sales-documents.show', $this->doc($admin, 'specification')))->assertOk()->assertSee('x-sort-rows=', false);
+        $lines = array_map(fn ($l) => ['calc' => json_encode(['n' => ['G' => 1], 't' => []])] + $l, array_reverse($pf->lines));
+        $this->save($pf, $lines, ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 94.8])->assertSessionHasNoErrors();
+        $saved = $this->doc($admin, 'proforma');
+        $this->assertSame(array_reverse(array_column($pf->lines, 'description')), array_column($saved->lines, 'description'));
+        $this->assertSame(range(1, count($lines)), array_column($saved->lines, 'n'));
+        $this->assertSame((float) $pf->total, (float) $saved->total);
     }
 
     public function test_a_change_shows_what_was_changed(): void

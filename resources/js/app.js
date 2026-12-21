@@ -267,6 +267,52 @@ Alpine.data('shortcuts', () => ({
     },
 }));
 
+/* ---------- table rows dragged by their handle ([data-grip]; ↑ / ↓ on it do the same) ----------
+ * x-sort-rows="rows.splice(to, 0, ...rows.splice(from, 1))" on a tbody whose rows an x-for draws: only the list is moved,
+ * Alpine moves the rows itself. x-sort-rows.save="/url" on a tbody drawn by the server: the new order of the rows'
+ * data-id goes to the url, then the page is shown again (every figure's row number with it). */
+Alpine.directive('sort-rows', (el, { expression, modifiers }, { evaluateLater, cleanup }) => {
+    const rows = () => [...el.children].filter((n) => n.tagName === 'TR');
+    const saves = modifiers.includes('save');
+    const run = saves ? null : evaluateLater(expression);
+    let sortable = null, gone = false, busy = false;
+    const save = async () => {
+        busy = true;
+        sortable?.option('disabled', true);
+        try {
+            const r = await api(expression, { method: 'PATCH', body: { order: rows().map((n) => Number(n.dataset.id)) } });
+            if (!r.ok) toast('error', r.message);
+            setTimeout(() => window.location.reload(), r.ok ? 0 : 1600);
+        } catch (e) { toast('error', e.message); setTimeout(() => window.location.reload(), 1600); }
+    };
+    const onKey = (e) => {
+        const grip = e.target.closest?.('[data-grip]');
+        if (!grip || busy || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
+        const list = rows(), from = list.indexOf(grip.closest('tr')), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+        if (from < 0 || to < 0 || to >= list.length) return;
+        if (saves) { list[to][to < from ? 'before' : 'after'](list[from]); save(); return; }
+        run(() => {}, { scope: { from, to } });
+        Alpine.nextTick(() => rows()[to]?.querySelector('[data-grip]')?.focus());
+    };
+    el.addEventListener('keydown', onKey);
+    import('sortablejs').then(({ default: Sortable }) => {
+        if (gone) return;
+        sortable = Sortable.create(el, {
+            draggable: 'tr', handle: '[data-grip]', animation: reducedMotion() ? 0 : 180, ghostClass: 'opacity-40',
+            onEnd: (evt) => {
+                const from = evt.oldDraggableIndex, to = evt.newDraggableIndex;
+                if (from === to || from === undefined || to === undefined) return;
+                if (saves) { save(); return; }
+                const others = rows().filter((n) => n !== evt.item);   // back where it was: the list decides the order
+                if (others[from]) others[from].before(evt.item); else others.at(-1).after(evt.item);
+                run(() => {}, { scope: { from, to } });
+            },
+        });
+    });
+    cleanup(() => { gone = true; el.removeEventListener('keydown', onKey); sortable?.destroy(); });
+});
+
 /* ---------- animated number: x-countup="1234.5" x-countup:decimals="2" ---------- */
 Alpine.directive('countup', (el, { expression, modifiers }, { evaluate }) => {
     const target = Number(evaluate(expression)) || 0;

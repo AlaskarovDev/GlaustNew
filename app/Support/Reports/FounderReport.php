@@ -17,7 +17,7 @@ use App\Services\SupplierPaymentService;
  *   The company's running expenses (salaries, taxes on payroll, services, domestic bank fees — not of a Trade, not a
  *   profit tax or an asset) and other income (a deposit's interest) count for the whole company only, not for a project
  *   or Trade filter.
- * Trades without an act yet are the pipeline: their forecast profit (FP).
+ * Trades without an act yet are the pipeline: only their number.
  */
 class FounderReport
 {
@@ -51,7 +51,7 @@ class FounderReport
         return $now + [
             'from' => $from, 'to' => $to, 'company' => $company,
             'previous' => ['from' => $prevFrom, 'to' => $prevTo, 'revenue' => $prev['revenue'], 'expenses' => $prev['expenses'], 'profit' => $prev['profit']],
-            'open' => ['count' => $open->pluck('deal.id')->unique()->count(), 'forecast' => round((float) $open->sum(fn ($r) => (float) $r['FP']), 2),
+            'open' => ['count' => $open->pluck('deal.id')->unique()->count(), 
                 'revenue' => round((float) $open->sum(fn ($r) => (float) $r['Q']), 2)],
         ];
     }

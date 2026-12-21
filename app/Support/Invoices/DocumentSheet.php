@@ -31,7 +31,6 @@ class DocumentSheet
     {
         $inv = $doc->sourceInvoice->loadMissing('items');
         $inv->items->each->setRelation('invoice', $inv);
-        $items = $inv->items->keyBy(fn ($it) => (int) $it->line_no);
         $sheet = self::decode($oldSheet) ?? $doc->sheet;
         $rows = [];
         foreach (array_values($oldLines ?? $doc->lines ?? []) as $i => $l) {
@@ -41,7 +40,7 @@ class DocumentSheet
                 'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
                 'E' => $qty, 'P' => parse_number($l['unit_price'] ?? null), 'Q' => parse_number($l['total'] ?? null),
             ] + (isset($calc['n']) ? ['n' => (object) $calc['n'], 't' => array_values((array) ($calc['t'] ?? []))]
-                : self::fromItem($items->get((int) ($l['n'] ?? $i + 1)), $qty, (string) ($l['uom'] ?? ''), $inv->logistics_method === 'per_item'));
+                : self::fromItem(self::item($inv, $l, (int) ($l['n'] ?? $i + 1)), $qty, (string) ($l['uom'] ?? ''), $inv->logistics_method === 'per_item'));
         }
 
         return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true), 'round' => (object) ($sheet ? self::digits($sheet['round'] ?? null) : self::rounding($inv)),
@@ -106,6 +105,17 @@ class DocumentSheet
     private static function digits(mixed $round): array
     {
         return array_map('intval', array_filter(array_intersect_key((array) $round, self::COLUMNS), fn ($d) => is_numeric($d) && $d >= 0 && $d <= 4));
+    }
+
+    /** The seller's line a document line came from: the same goods — its number too when several are the same — else the number. */
+    private static function item(\App\Models\Invoice $inv, array $l, int $n): ?InvoiceItem
+    {
+        $name = fn ($v) => trim((string) $v);
+        $same = $inv->items->filter(fn ($it) => $name($it->description) !== '' && $name($it->description) === $name($l['description'] ?? ''));
+        $qty = $same->filter(fn ($it) => abs((float) $it->quantity - (float) parse_number($l['quantity'] ?? null)) < 0.0005);
+        $from = $qty->isNotEmpty() ? $qty : ($same->isNotEmpty() ? $same : $inv->items);
+
+        return $from->first(fn ($it) => (int) $it->line_no === $n) ?? ($same->isNotEmpty() ? $from->first() : null);
     }
 
     private static function fromItem(?InvoiceItem $it, ?float $qty, string $uom, bool $perItem): array

@@ -1,5 +1,5 @@
 <x-layouts.app :title="__('Layihələr')">
-    <x-page-header :title="__('Layihələr')" icon="folder" :subtitle="__('Hər layihə: tərəflər, məsul şəxs, sifarişlər və proqnoz mənfəət')">
+    <x-page-header :title="__('Layihələr')" icon="folder" :subtitle="__('Hər layihə: tərəflər, məsul şəxs və sifarişlər')">
         <x-slot:actions>
             <div class="flex p-1 rounded-[10px] bg-surface border border-line" role="group" aria-label="{{ __('Görünüş') }}">
                 <a href="{{ request()->fullUrlWithQuery(['view' => 'grid', 'page' => null]) }}" @class(['btn btn-sm !h-8', 'bg-surface-2 text-ink' => $view === 'grid', 'btn-ghost text-muted' => $view !== 'grid']) aria-label="{{ __('Kartlar') }}"><x-icon name="dashboard" class="size-4"/></a>
@@ -31,7 +31,6 @@
     @elseif($view === 'grid')
         <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 stagger">
             @foreach($items as $p)
-                @php $profit = \App\Support\ProjectForecast::profit($p->deals); @endphp
                 <a href="{{ route('projects.show', $p) }}" class="card card-hover p-5 flex flex-col group" style="--i:{{ $loop->index % 12 }}">
                     <div class="text-xs font-mono text-muted">{{ $p->code }}</div>
                     <h3 class="mt-1 font-semibold leading-snug group-hover:text-brand-ink line-clamp-2">{{ $p->name }}</h3>
@@ -42,16 +41,11 @@
                         <div class="min-w-0"><div class="text-[11px] text-muted">{{ __('Alıcı') }}</div><div class="truncate">{{ $p->counterparty?->name ?? '—' }}</div></div>
                     </div>
 
-                    <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="mt-4">
                         <div class="rounded-xl bg-surface-2 px-3 py-2.5">
                             <div class="text-[11px] text-muted">{{ __('Sifarişlər') }}</div>
                             <div class="font-mono text-lg font-semibold">{{ $p->deals_count }}</div>
                             <div class="text-[11px] {{ $p->active_deals_count ? 'text-brand-ink' : 'text-faint' }}">{{ $p->active_deals_count }} davam edir</div>
-                        </div>
-                        <div class="rounded-xl bg-surface-2 px-3 py-2.5" title="{{ __('Təxmini: satıcı fakturalarına əlavə etdiyimiz komissiya (bugünkü CBAR ilə AZN) − sifarişlərə yazılan xərclər (bank komissiyası və s.)') }}">
-                            <div class="text-[11px] text-muted">{{ __('Proqnoz mənfəət') }}</div>
-                            <div @class(['font-mono text-lg font-semibold', 'text-success' => $profit > 0, 'text-danger' => $profit !== null && $profit < 0, 'text-faint' => $profit === null])>{{ $profit === null ? '—' : '≈ '.money($profit) }}</div>
-                            <div class="text-[11px] text-faint">{{ $profit === null ? __('komissiya hələ yoxdur') : __('bugünkü CBAR ilə') }}</div>
                         </div>
                     </div>
 
@@ -69,18 +63,16 @@
                 <table class="table-g table-stack">
                     <thead><tr>
                         <x-th :table="$table" sort="code">{{ __('Kod') }}</x-th><x-th :table="$table" sort="name">{{ __('Ad') }}</x-th><th>{{ __('Satıcı → Alıcı') }}</th><th>{{ __('Məsul şəxs') }}</th>
-                        <th class="!text-right">{{ __('Sifarişlər') }}</th><th class="!text-right">{{ __('Proqnoz mənfəət') }}</th>
+                        <th class="!text-right">{{ __('Sifarişlər') }}</th>
                     </tr></thead>
                     <tbody>
                     @foreach($items as $p)
-                        @php $profit = \App\Support\ProjectForecast::profit($p->deals); @endphp
                         <tr>
                             <td data-label="{{ __('Kod') }}" class="font-mono text-xs">{{ $p->code }}</td>
                             <td data-label="Ad"><a href="{{ route('projects.show', $p) }}" class="font-medium text-ink hover:text-brand-ink">{{ $p->name }}</a></td>
                             <td data-label="{{ __('Tərəflər') }}" class="text-sm">{{ $p->supplier?->name ?? '—' }} <span class="text-faint">→</span> {{ $p->counterparty?->name ?? '—' }}</td>
                             <td data-label="{{ __('Məsul') }}"><span class="inline-flex items-center gap-2"><x-avatar :user="$p->manager" size="xs"/>{{ $p->manager?->name ?? '—' }}</span></td>
                             <td data-label="{{ __('Sifarişlər') }}" class="num">{{ $p->deals_count }}<div class="text-[11px] text-muted">{{ $p->active_deals_count }} davam edir</div></td>
-                            <td data-label="{{ __('Mənfəət') }}" @class(['num', 'text-success' => $profit > 0, 'text-danger' => $profit !== null && $profit < 0])>{{ $profit === null ? '—' : '≈ '.money($profit) }}</td>
                         </tr>
                     @endforeach
                     </tbody>

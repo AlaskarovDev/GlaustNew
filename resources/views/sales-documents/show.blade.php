@@ -160,10 +160,10 @@
                             <th class="w-20"><span class="sr-only">{{ __('Əməliyyat') }}</span></th>
                         </tr>
                         </thead>
-                        <tbody>
+                        <tbody @if($canEdit) x-sort-rows="lines.splice(to, 0, ...lines.splice(from, 1))" @endif>
                         <template x-for="(l, i) in lines" :key="i">
                             <tr class="align-top">
-                                <td class="font-mono pt-4" x-text="i + 1"></td>
+                                <td class="font-mono pt-4 whitespace-nowrap">@if($canEdit)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="lines.length > 1"><x-icon name="grip" class="size-3.5"/></span>@endif<span x-text="i + 1"></span></td>
                                 <td><textarea :name="`lines[${i}][description]`" x-model="l.description" rows="1" class="input !h-auto min-h-9 py-1.5 text-[13px] resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea></td>
                                 @if($pf)<td><input :name="`lines[${i}][hs_code]`" x-model="l.hs_code" class="input !h-9 font-mono" :aria-label="{{ \Illuminate\Support\Js::from(__('Gömrük kodu, sətir ')) }} + (i + 1)"></td>@else<input type="hidden" :name="`lines[${i}][hs_code]`" :value="l.hs_code">@endif
                                 <td><input :name="`lines[${i}][quantity]`" x-model="l.quantity" inputmode="decimal" class="input !h-9 font-mono text-right" :aria-label="{{ \Illuminate\Support\Js::from(__('Miqdar, sətir ')) }} + (i + 1)"></td>

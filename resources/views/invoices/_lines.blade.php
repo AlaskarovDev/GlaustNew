@@ -56,6 +56,8 @@
     // the computed columns can be typed over (an empty field: the formula again)
     $canOverride = ! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update')
         && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
+    // the goods are dragged into another order
+    $canSort = ! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->count() > 1 && auth()->user()->can('projects.update') && $invoice->status !== 'cancelled';
     $ovrFailed = collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'parsed.'));
     $typedCount = $invoice->items->sum(fn ($it) => count($it->overrides ?? []));
     // how every figure was obtained, for the panel opened by a click on it
@@ -101,7 +103,7 @@
         askRound(k) { this.ex = null; this.rk = k; this.digits = String(this.rc[k].digits ?? 2); this.$nextTick(() => document.getElementById('round-digits')?.select()); },
         roundOk() { return /^[0-4]$/.test(String(this.digits)); },
         roundPreview() { const v = this.rc[this.rk]?.value; if (v === null || v === undefined || !this.roundOk()) return '—'; const d = +this.digits; return glaustFmt.fmt(Math.round(Number((v * 10 ** d).toPrecision(15))) / 10 ** d, d); } }" @keydown.escape.window="ex = null; rk = null">
-    <p class="px-5 py-2 border-b border-line text-[11px] text-muted"><x-icon name="info" class="size-3.5 inline -mt-0.5"/> {{ __('Hər hansı rəqəmin üstünə klikləyin — onun necə hesablandığı (düstur və rəqəmlər) göstəriləcək.') }}</p>
+    <p class="px-5 py-2 border-b border-line text-[11px] text-muted"><x-icon name="info" class="size-3.5 inline -mt-0.5"/> {{ __('Hər hansı rəqəmin üstünə klikləyin — onun necə hesablandığı (düstur və rəqəmlər) göstəriləcək.') }}@if($canSort) {{ __('Malın yerini dəyişmək üçün N-in yanındakı nöqtələrdən tutub sürüşdürün.') }}@endif</p>
     <div class="overflow-x-auto">
         <table class="table-g text-[13px]">
             <thead lang="en">
@@ -114,11 +116,11 @@
                 @endforeach
             </tr>
             </thead>
-            <tbody>
+            <tbody @if($canSort) x-sort-rows.save="{{ route('invoices.items.order', $invoice) }}" @endif>
             @foreach($invoice->items as $it)
-                <tr>
+                <tr data-id="{{ $it->id }}">
                     <td class="font-mono">{{ $invoice->number }}</td>
-                    <td class="font-mono">{{ $it->line_no }}</td>
+                    <td class="font-mono whitespace-nowrap">@if($canSort)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}"@if($canOverride) x-show="!ovr"@endif><x-icon name="grip" class="size-3.5"/></span>@endif{{ $it->line_no }}</td>
                     <td class="font-mono whitespace-nowrap">{{ $it->product_code }}</td>
                     <td class="min-w-[220px]">{{ $it->description }}</td>
                     <td class="font-mono">{{ $it->hs_code }}</td>

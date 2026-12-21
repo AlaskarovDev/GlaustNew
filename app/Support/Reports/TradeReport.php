@@ -86,7 +86,6 @@ class TradeReport
             'Q' => $c('forecast', __('Satış, proqnozla'), 'azn', 'H × O', ['H', 'O'], 'Q'),
             'R' => $c('forecast', __('Logistika, proqnozla'), 'azn', __('I × logistika valyutasının proqnoz kursu'), ['I'], 'R'),
             'S' => $c('forecast', __('Komissiya, proqnozla'), 'azn', 'J × N', ['J', 'N'], 'S'),
-            'FP' => $c('forecast', __('Proqnoz mənfəət'), 'azn', 'Q − P − R − S', ['Q', 'P', 'R', 'S'], null, __('Hesab verilən gün proqnoz kurslarla gözlənilən mənfəət.')),
 
             'T' => $c('income', __('Daxilolma tarixi'), 'date', null, [], 'T', __('Alıcıdan pulun daxil olduğu (son) gün.')),
             'U' => $c('income', __('CBAR EUR'), 'rate', null, [], 'U', __('Daxilolma gününə CBAR: 1 EUR = ? AZN.')),

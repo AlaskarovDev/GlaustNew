@@ -59,7 +59,7 @@ class ProfitController extends Controller
             Column::make('Q · '.__('Satış, proqnoz'), $v('forecast', 'Q'), 'money', total: true),
             Column::make('R · '.__('Logistika, proqnoz'), $v('forecast', 'R'), 'money', total: true),
             Column::make('S · '.__('Köçürmə komissiyası, proqnoz'), $v('forecast', 'S'), 'money', total: true),
-            Column::make(__('Proqnoz mənfəət'), $v('forecast', 'profit'), 'money', total: true),
+            Column::make(__('Proqnoz'), $v('forecast', 'profit'), 'money', total: true),
             Column::make(__('Akt tarixi'), fn ($r) => $r['act']['date'] ?? null, 'date'),
             Column::make('BL · '.__('Alış, akt tarixinə'), $v('act', 'BL'), 'money', total: true),
             Column::make('BM · '.__('Satış, akt tarixinə'), $v('act', 'BM'), 'money', total: true),

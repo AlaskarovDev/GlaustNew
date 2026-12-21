@@ -45,10 +45,10 @@
                 <th><span class="sr-only">{{ __('Əməliyyat') }}</span></th>
             </tr>
             </thead>
-            <tbody>
+            <tbody @if($canEdit) x-sort-rows="place(from, to)" @endif>
             <template x-for="(r, i) in rows" :key="r.key">
                 <tr class="align-top">
-                    <td class="font-mono text-center"><span x-text="i + 1"></span>
+                    <td class="font-mono text-center whitespace-nowrap">@if($canEdit)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="rows.length > 1"><x-icon name="grip" class="size-3.5"/></span>@endif<span x-text="i + 1"></span>
                         <input type="hidden" :name="`lines[${i}][quantity]`" :value="r.blank ? '' : r.n.E">
                         <input type="hidden" :name="`lines[${i}][unit_price]`" :value="r.blank ? '' : r.n.P">
                         <input type="hidden" :name="`lines[${i}][total]`" :value="r.blank ? '' : r.n.Q">

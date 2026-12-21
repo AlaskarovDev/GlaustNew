@@ -21,6 +21,7 @@ use App\Support\Invoices\TermsTranslator;
 use App\Support\Packing\PackingAi;
 use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -503,6 +504,31 @@ class InvoiceController extends Controller
 
         return back()->with('success', __('Sətirlər yeniləndi').($added ? __(' (:n əlavə edildi)', ['n' => $added]) : '').($removed ? __(' (:n silindi)', ['n' => $removed]) : '')
             .__('. Fakturanın cəmi: ').money($invoice->total, $invoice->currency).'.');
+    }
+
+    /**
+     * The goods dragged into another order: every line of the invoice, numbered 1…n again. No figure changes, and the
+     * documents already made keep their own order.
+     */
+    public function orderItems(Request $request, Invoice $invoice): JsonResponse
+    {
+        $this->authorize('projects.update');
+        if ($invoice->type !== 'supplier' || $invoice->isManual() || $invoice->status === 'cancelled') {
+            return response()->json(['ok' => false, 'message' => __('Yalnız import olunmuş satıcı fakturasının sətirləri redaktə olunur.')]);
+        }
+        $order = array_map(fn ($v) => is_scalar($v) ? (int) $v : 0, array_values((array) $request->input('order', [])));
+        $items = $invoice->items()->get()->keyBy('id');
+        if (count($order) !== $items->count() || array_diff($items->keys()->all(), $order)) {   // changed meanwhile in another window
+            return response()->json(['ok' => false, 'message' => __('Fakturanın sətirləri dəyişib — səhifə yenilənir, yenidən cəhd edin.')]);
+        }
+        DB::transaction(function () use ($order, $items) {
+            foreach ($order as $n => $id) {
+                $items[$id]->update(['line_no' => $n + 1]);
+            }
+        });
+        $request->session()->flash('success', __('Malların sırası dəyişdirildi. Hazır sənədlərin öz sırası var — onu sənədin səhifəsində dəyişin.'));
+
+        return response()->json(['ok' => true]);
     }
 
     /**

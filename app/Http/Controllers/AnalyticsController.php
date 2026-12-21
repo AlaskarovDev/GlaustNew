@@ -308,7 +308,7 @@ class AnalyticsController extends Controller
             if ($netFx) {
                 $cols[] = Column::make(__('Bank kurs fərqi, AZN'), $m('fx'), 'money');
             }
-            array_push($cols, Column::make(__('Proqnoz mənfəət'), $m('fc'), 'money'), Column::make(__('Marja, %'), $m('margin'), 'money'),
+            array_push($cols, Column::make(__('Proqnoz'), $m('fc'), 'money'), Column::make(__('Marja, %'), $m('margin'), 'money'),
                 Column::make(__('Fakt mənfəət'), $m('profit'), 'money'), Column::make(__('Fərq (fakt − proqnoz)'), $m('diff'), 'money'));
 
             return app(SpreadsheetExporter::class)->download(__('Proqnoz üzrə Layihə hesabatı'), $cols, $rows, 'proqnoz-'.$from.'-'.$to.'.xlsx',
@@ -331,7 +331,7 @@ class AnalyticsController extends Controller
                 Column::make(__('Komissiya'), $m('fees'), 'money'), Column::make(__('Kurs fərqi'), $m('fx'), 'money'), Column::make(__('Mənfəət'), $m('profit'), 'money'),
                 Column::make(__('Marja, %'), $m('margin'), 'money')];
             if ($forecast) {
-                array_push($cols, Column::make(__('Proqnoz mənfəət'), $m('fc'), 'money'), Column::make(__('Fərq (fakt − proqnoz)'), $m('diff'), 'money'));
+                array_push($cols, Column::make(__('Proqnoz'), $m('fc'), 'money'), Column::make(__('Fərq (fakt − proqnoz)'), $m('diff'), 'money'));
             }
             if ($operation) {
                 array_push($cols, Column::make(__('Əməliyyat tarixinə mənfəət'), $m('op'), 'money'), Column::make(__('Fərq (fakt − əməliyyat tarixinə)'), $m('opDiff'), 'money'));
@@ -453,8 +453,6 @@ class AnalyticsController extends Controller
         }));
         $rows = $inPeriod($report->rows($deals, $asOf, $oneC, $forecast));
         $actualTotals = $forecast ? TradeReport::totals($inPeriod($report->rows($deals, $asOf, $oneC))) : null;
-        // the «Proqnoz mənfəət» card: the profit of the forecast view (forecast rates, real logistics and fees)
-        $forecastProfit = ($forecast ? TradeReport::totals($rows) : TradeReport::totals($inPeriod($report->rows($deals, $asOf, $oneC, true))))['AQ'] ?? null;
         $columns = TradeReport::columns();
         $groups = TradeReport::groups();
         if (! $oneC) {
@@ -512,7 +510,7 @@ class AnalyticsController extends Controller
 
         return view('analytics.summary', $page + [
             'projects' => $projects, 'dealList' => $dealList, 'projectId' => $projectId, 'dealId' => $dealId, 'asOf' => $asOf,
-            'month' => $asOf ? substr($asOf, 0, 7) : $month, 'lastMonth' => $lastMonth, 'monthError' => $monthError, 'oneC' => $oneC, 'forecast' => $forecast, 'actualTotals' => $actualTotals, 'forecastProfit' => $forecastProfit,
+            'month' => $asOf ? substr($asOf, 0, 7) : $month, 'lastMonth' => $lastMonth, 'monthError' => $monthError, 'oneC' => $oneC, 'forecast' => $forecast, 'actualTotals' => $actualTotals,
             'rows' => $rows, 'columns' => $columns, 'groups' => $groups, 'totals' => TradeReport::totals($rows), 'fmt' => $fmt, 'cells' => $cells,
         ]);
     }

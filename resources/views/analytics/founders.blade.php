@@ -202,8 +202,8 @@
         </div>
         <div class="card p-4 sm:p-5 bg-saffron-soft/40 border-saffron/30" style="--i:3">
             <div class="flex items-center justify-between gap-2"><span class="text-xs text-muted">{{ __('Yolda olan sifarişlər') }}</span><span class="grid place-items-center size-8 rounded-xl bg-saffron-soft text-saffron"><x-icon name="truck" class="size-4"/></span></div>
-            <div class="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">{!! $amount($d['open']['forecast']) !!}</div>
-            <div class="mt-1 text-[11px] text-faint leading-snug">{{ $d['open']['count'] }} {{ __('Sifariş aktı gözləyir — proqnoz mənfəət') }}</div>
+            <div class="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">{{ $d['open']['count'] }}</div>
+            <div class="mt-1 text-[11px] text-faint leading-snug">{{ __('sifariş aktı gözləyir') }}</div>
         </div>
     </div>
 

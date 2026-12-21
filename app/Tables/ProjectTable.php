@@ -20,10 +20,7 @@ class ProjectTable extends Table
     protected function baseQuery(): Builder
     {
         return Project::query()
-            ->with(['counterparty:id,name', 'supplier:id,name', 'saleContract:id,number,amount_azn', 'purchaseContract:id,number,amount_azn', 'manager:id,name,email', 'members:id,name,email',
-                // for the forecast profit: commission on the seller invoices, expenses booked on the deals
-                'deals' => fn ($q) => $q->select('id', 'project_id', 'status')->withSum('expenses', 'amount_azn')
-                    ->with('invoices:id,deal_id,type,status,commission_total,currency')])
+            ->with(['counterparty:id,name', 'supplier:id,name', 'saleContract:id,number,amount_azn', 'purchaseContract:id,number,amount_azn', 'manager:id,name,email', 'members:id,name,email'])
             ->withCount(['deals', 'deals as active_deals_count' => fn ($q) => $q->whereNotIn('status', ['completed', 'cancelled'])]);
     }
 
@@ -65,7 +62,6 @@ class ProjectTable extends Table
             Column::make(__('Məsul şəxs'), 'manager.name'),
             Column::make(__('Sifarişlər'), 'deals_count', 'number', total: true),
             Column::make(__('Davam edən'), 'active_deals_count', 'number', total: true),
-            Column::make(__('Proqnoz mənfəət (AZN)'), fn ($p) => \App\Support\ProjectForecast::profit($p->deals), 'money', total: true),
         ];
     }
 }

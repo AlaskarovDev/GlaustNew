@@ -162,6 +162,9 @@ export default (cfg, fmt) => ({
     remove(i) { if (this.rows.length > 1) { this.rows.splice(i, 1); this.refresh(); } },
     move(i, d) { const j = i + d; if (j >= 0 && j < this.rows.length) [this.rows[i], this.rows[j]] = [this.rows[j], this.rows[i]]; },
 
+    /** A row dragged to another place. */
+    place(from, to) { this.rows.splice(to, 0, ...this.rows.splice(from, 1)); },
+
     calc(r) {
         const n = {}, b = {};
         'GHIJKLMNO'.split('').forEach((k) => { n[k] = r.n[k]; if (r.s && Math.abs(r.n[k] - r.s[k]) >= 0.00005) b[k] = r.s[k]; });

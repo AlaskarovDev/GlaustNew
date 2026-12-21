@@ -38,10 +38,10 @@
                 <thead lang="en"><tr>
                     <th>N</th><th>Product Code</th><th>Description</th><th>HS Code</th><th class="!text-right">Quantity</th><th>UOM</th><th class="!text-right">Unit Price</th><th class="!text-right">Total/{{ $invoice->currency }}</th><th></th>
                 </tr></thead>
-                <tbody>
+                <tbody x-sort-rows="rows.splice(to, 0, ...rows.splice(from, 1))">
                 <template x-for="(r, i) in rows" :key="r.key">
                     <tr :class="!r.id && 'bg-brand-soft/30'">
-                        <td class="font-mono"><span x-text="i + 1"></span><input type="hidden" :name="'rows[' + i + '][id]'" :value="r.id"></td>
+                        <td class="font-mono whitespace-nowrap"><span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="rows.length > 1"><x-icon name="grip" class="size-3.5"/></span><span x-text="i + 1"></span><input type="hidden" :name="'rows[' + i + '][id]'" :value="r.id"></td>
                         <td><input :name="'rows[' + i + '][product_code]'" x-model="r.product_code" class="input font-mono min-w-[130px]" maxlength="64"></td>
                         <td><textarea :name="'rows[' + i + '][description]'" x-model="r.description" rows="2" class="input min-w-[260px]" maxlength="255" required></textarea></td>
                         <td><input :name="'rows[' + i + '][hs_code]'" x-model="r.hs_code" class="input font-mono min-w-[110px]" maxlength="20"></td>

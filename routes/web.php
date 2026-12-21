@@ -228,6 +228,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('/invoices/{invoice}/payment-plan', [InvoiceController::class, 'paymentPlan'])->name('invoices.payment-plan');
         Route::post('/invoices/{invoice}/terms', [InvoiceController::class, 'terms'])->name('invoices.terms');
         Route::put('/invoices/{invoice}/items', [InvoiceController::class, 'updateItems'])->name('invoices.items.update');
+        Route::patch('/invoices/{invoice}/items/order', [InvoiceController::class, 'orderItems'])->name('invoices.items.order');
         Route::patch('/invoices/{invoice}/items/overrides', [InvoiceController::class, 'overrideItems'])->name('invoices.items.overrides');
         Route::patch('/invoices/{invoice}/items/rounding', [InvoiceController::class, 'roundColumn'])->name('invoices.items.rounding');
         Route::post('/invoices/{invoice}/logistics', [InvoiceController::class, 'logistics'])->name('invoices.logistics');

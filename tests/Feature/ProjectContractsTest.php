@@ -54,7 +54,7 @@ class ProjectContractsTest extends TestCase
         $this->get(route('projects.show', $project))->assertOk()
             ->assertSee('Satıcı (məhsulu ondan alırıq)')->assertSee('Alıcı (məhsulu ona satırıq)')->assertSee('Məsul şəxs')
             ->assertSee('S-1')->assertSee('P-1')->assertSee('Yeni sifariş')->assertDontSee('Mərhələlər')->assertDontSee('Yaxın tapşırıqlar');
-        $this->get(route('projects.index'))->assertOk()->assertSee('Proqnoz mənfəət')->assertSee('davam edir')->assertDontSee('Planlaşdırılıb');
+        $this->get(route('projects.index'))->assertOk()->assertDontSee('Proqnoz mənfəət')->assertSee('davam edir')->assertDontSee('Planlaşdırılıb');
         $this->get(route('projects.edit', $project))->assertOk()->assertSee('S-1 · Məhsul');
     }
 

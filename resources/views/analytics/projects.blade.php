@@ -61,7 +61,7 @@
     </div>
     @if($forecast)
         <div class="grid sm:grid-cols-3 gap-4 mb-6">
-            <div class="card p-5 border-saffron/40"><div class="text-xs text-muted">{{ __('Proqnoz mənfəət') }}</div><div class="mt-1 text-2xl font-semibold font-mono tabular-nums">{{ $t['fc'] === null ? '—' : money($t['fc']) }}</div>
+            <div class="card p-5 border-saffron/40"><div class="text-xs text-muted">{{ __('Proqnoz') }}</div><div class="mt-1 text-2xl font-semibold font-mono tabular-nums">{{ $t['fc'] === null ? '—' : money($t['fc']) }}</div>
                 <div class="text-[11px] text-faint">{{ __(':v1 sifariş — bank proqnozu ilə', ['v1' => $t['fcCount']]) }}</div></div>
             <div class="card p-5"><div class="text-xs text-muted">{{ __('Fakt mənfəət') }}</div><div class="mt-1 text-2xl font-semibold font-mono tabular-nums">{{ $t['fcFact'] === null ? '—' : money($t['fcFact']) }}</div>
                 <div class="text-[11px] text-faint">{{ __('həmin sifarişlər üzrə') }}</div></div>
@@ -101,7 +101,7 @@
                         <th>Sifariş</th><th class="w-24">{{ __('Akt tarixi') }}</th>
                         <th class="!text-right">{{ __('Satış') }}</th><th class="!text-right">{{ __('Alış') }}</th><th class="!text-right">{{ __('Logistika') }}</th>
                         <th class="!text-right">{{ __('Komissiya') }}</th><th class="!text-right" title="{{ __('Bankın rubl/avro konvertasiyasında CBAR-dan fərqi: mənfəətdən çıxılmır, MZ-də bank xərci (221.13)') }}">{{ __('Bank kurs fərqi') }}</th><th class="!text-right">{{ __('Mənfəət') }}</th><th class="!text-right">{{ __('Marja') }}</th>
-                        @if($forecast)<th class="!text-right">{{ __('Proqnoz mənfəət') }}</th><th class="!text-right">{{ __('Fərq') }}</th>@endif
+                        @if($forecast)<th class="!text-right">{{ __('Proqnoz') }}</th><th class="!text-right">{{ __('Fərq') }}</th>@endif
                         @if($operation)<th class="!text-right">{{ __('Əməliyyat tarixinə') }}</th><th class="!text-right">{{ __('Fərq') }}</th>@endif
                         <th class="!text-right">{{ __('Alıcıdan daxil olub') }}</th><th class="!text-right">{{ __('Satıcıya ödənilib') }}</th>
                     </tr></thead>
@@ -118,7 +118,7 @@
                             <td data-label="{{ __('Mənfəət') }}" @class(['num font-semibold', 'text-success' => $tr['profit'] > 0, 'text-danger' => $tr['profit'] < 0])>{{ $n($tr['profit']) }}</td>
                             <td data-label="{{ __('Marja') }}" class="num">{{ $pct($tr['margin']) }}</td>
                             @if($forecast)
-                                <td data-label="{{ __('Proqnoz mənfəət') }}" class="num text-saffron {{ $click }}" {!! $tip('fc|'.$tr['code']) !!} title="{{ __('Necə hesablandı — toxunun') }}">{{ $tr['fc'] === null ? __('proqnoz yoxdur') : $n($tr['fc']) }}</td>
+                                <td data-label="{{ __('Proqnoz') }}" class="num text-saffron {{ $click }}" {!! $tip('fc|'.$tr['code']) !!} title="{{ __('Necə hesablandı — toxunun') }}">{{ $tr['fc'] === null ? __('proqnoz yoxdur') : $n($tr['fc']) }}</td>
                                 <td data-label="{{ __('Fərq') }}" @class(['num font-semibold', 'text-success' => ($tr['diff'] ?? 0) > 0, 'text-danger' => ($tr['diff'] ?? 0) < 0])>{{ $tr['diff'] === null ? '—' : ($tr['diff'] > 0 ? '+' : '').$n($tr['diff']) }}</td>
                             @endif
                             @if($operation)

@@ -1,5 +1,4 @@
 <x-layouts.app :title="$project->name" :wide="$tab === 'board'">
-    @php $profit = \App\Support\ProjectForecast::profit($deals); @endphp
     <x-page-header :title="$project->name" :back="route('projects.index')" :subtitle="__('Layihə ').$project->code">
         <x-slot:actions>
             @can('projects.update')
@@ -28,7 +27,6 @@
         <div class="card p-4 bg-brand-soft/40 border-brand/30 min-w-0">
             <div class="text-xs text-muted">{{ __('Məsul şəxs') }}</div>
             <div class="flex items-center gap-2 mt-0.5">@if($project->manager)<x-avatar :user="$project->manager" size="sm"/><span class="font-semibold truncate">{{ $project->manager->name }}</span>@else<span class="font-semibold">—</span>@endif</div>
-            <div class="text-xs text-muted mt-1" title="{{ __('Komissiya (bugünkü CBAR ilə AZN) − sifarişlərə yazılan xərclər') }}">{{ __('Proqnoz mənfəət:') }} <span @class(['font-mono font-medium', 'text-success' => $profit > 0, 'text-danger' => $profit !== null && $profit < 0])>{{ $profit === null ? '—' : '≈ '.money($profit) }}</span></div>
         </div>
         <div class="hidden md:grid place-items-center text-faint"><x-icon name="arrow-right" class="size-5"/></div>
         <div class="card p-4 min-w-0">
@@ -84,8 +82,6 @@
                             <x-icon name="arrow-right" class="size-4 text-faint"/>
                             <div class="min-w-0"><div class="text-[11px] text-muted">{{ __('Alıcı') }}</div><div class="truncate">{{ $d->counterparty?->name ?? '—' }}</div><div class="text-[11px] font-mono text-faint">{{ $d->saleContract?->number ?? __('müqavilə yoxdur') }}</div></div>
                         </div>
-                        @php $dealProfit = \App\Support\ProjectForecast::profit(collect([$d])); @endphp
-                        <div class="mt-3 text-xs text-muted">{{ __('Proqnoz mənfəət:') }} <span @class(['font-mono font-medium', 'text-success' => $dealProfit > 0, 'text-danger' => $dealProfit !== null && $dealProfit < 0])>{{ $dealProfit === null ? '—' : '≈ '.money($dealProfit) }}</span></div>
                         <div class="mt-3 pt-3 border-t border-line flex justify-between text-sm">
                             <span class="text-muted">{{ $d->invoices_count }} faktura</span>
                             <span class="font-mono text-right">{!! $d->invoices->isEmpty() ? '—' : $d->invoices->groupBy('currency')->map(fn ($g, $c) => e(money($g->sum('total'), $c)))->implode('<br>') !!}</span>

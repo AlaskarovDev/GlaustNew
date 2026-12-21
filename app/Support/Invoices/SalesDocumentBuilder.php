@@ -92,12 +92,13 @@ class SalesDocumentBuilder
     }
 
     /**
-     * True when the stored lines no longer match what the calculation gives now: quantities and prices, in order.
+     * True when the stored lines no longer match what the calculation gives now: quantities and prices, in any order
+     * (the goods may be dragged on the document or on the seller's invoice).
      * The line number is not compared — the seller's may be 10, 20, … while the document's own page counts 1, 2, …
      */
     public function isStale(SalesDocument $doc): bool
     {
-        $key = fn (array $lines) => array_map(fn ($l) => [round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 4)], array_values($lines));
+        $key = fn (array $lines) => collect($lines)->map(fn ($l) => [round((float) ($l['quantity'] ?? 0), 3), round((float) ($l['unit_price'] ?? 0), 4)])->sort()->values()->all();
         if ($doc->kind === 'commercial') {
             $base = $this->commercialLines($doc->source_invoice_id);
 

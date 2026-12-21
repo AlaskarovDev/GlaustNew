@@ -403,6 +403,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Lines are renumbered from 1. Freight, discount, logistics and commission are recalculated.
   - At least one line must remain.
   - Only for imported seller invoices, not «Fakturasız».
+- **Order of the goods:** drag a line by the dots beside its N (or focus the dots and press ↑ / ↓). It is saved at once and the lines are numbered 1, 2, 3… again; no figure changes. The dots are in the «Sətirləri redaktə et» window too (saved with «Yadda saxla»). Documents already made keep their own order.
 - Existing documents' lines are refreshed with «Yenilə» on the document.
 
 ### 3.6 Buyer documents (proforma, specification, Commercial Invoice, Packing List)
@@ -425,10 +426,11 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Sətirlər və hesablama» (Proforma Invoice and Commercial Invoice): the whole calculation table, from the seller's price to TOTAL PRICE in the sale currency. Every cell can be typed: quantity, price, logistics, commission and all computed columns.
     - While a figure is typed, the columns that depend on it are recalculated at once. «Logistika xərci», «Komissiya faizi» and «Məzənnə» above the table recalculate all lines.
     - «Avtomatik hesablamanı dayandır» stops this: only the typed cell changes. «Avtomatik hesablamanı davam etdir» switches it on again. The choice is saved with the document.
+    - **Order of the goods:** drag a line by the dots beside its № (or ↑ / ↓ on the dots), then «Yadda saxla»; the PDF follows. The same on the Спецификация. Another order alone does not ask for «Hesablamadan yenilə».
     - A cell typed by hand has a dot. Emptying it, or «Düsturlara qaytar», brings the formula back.
     - Only this document changes; the seller's invoice and its calculation stay as they are.
     - **The debt to the seller follows it:** when the quantity or the purchase price (unit price / total in the seller's currency) is corrected on the proforma or the Commercial Invoice, the same difference is written as a correction of the seller's invoice and our debt to the seller changes. The same correction on both documents counts once. Changing only our selling price (rate, commission, «Round») does not change the debt to the seller.
-  - «Sətirlər» (Спецификация): description, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move with «Yuxarı», remove with «Sətri sil».
+  - «Sətirlər» (Спецификация): description, quantity, unit and price. Amount = quantity × price. Add with «Sətir əlavə et», move by dragging the dots beside № or with «Yuxarı», remove with «Sətri sil».
   - Totals: «Freight», «Insurance», own rows with «Sətir əlavə et» (a name and an amount, negative for a discount; on the PDF between Insurance and TOTAL, up to 10), «Əlavə qeyd (PDF-də görünür)», and the amount in words «Sözlə:».
   - Click «Yadda saxla». Changes are kept in the history below.
 - **Refreshing from the calculation:**
@@ -595,7 +597,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ### 5.1 «Layihələr» (/projects, needs projects view)
 - **List:** cards («Kartlar») or a list («Siyahı»); «Hamısı» or «Mənim»; search «Kod, ad, şirkət…»; filter «Menecer». Excel and PDF export need projects export.
-- Each card shows the seller → buyer, Trades, «Proqnoz mənfəət» and the manager.
+- Each card shows the seller → buyer, the number of Trades and the manager.
 - **Create a project:** click «Yeni layihə» (projects create).
   - «Kod» (auto, PRJ-YYYY-NNNN), «Layihənin adı», «Təsvir».
   - Seller and buyer, with contracts, like the Trade sides.

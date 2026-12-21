@@ -20,7 +20,7 @@
             'slate' => 'bg-surface-2 text-ink-2', 'amber' => 'bg-saffron-soft text-ink', 'green' => 'bg-success-soft text-success',
             'teal' => 'bg-brand-soft text-brand-ink', 'blue' => 'bg-[color-mix(in_srgb,#3b82f6_12%,transparent)] text-[#2563eb]', 'rose' => 'bg-danger-soft text-danger',
         ];
-        $key = ['FP', 'AQ', 'BE', 'BT', 'C1'];           // the results, highlighted
+        $key = ['AQ', 'BE', 'BT', 'C1'];           // the results, highlighted
         $byGroup = collect($columns)->groupBy('g', true);
         $rateDays = \App\Support\Reports\TradeReport::rateDays();
         $meta = collect($columns)->map(fn ($c, $k) => [
@@ -84,28 +84,27 @@
         <div class="card"><x-empty icon="layers" :title="__('Hesablanacaq faktura yoxdur')" :text="__('Seçilən layihədə / sifarişdə satıcı fakturası daxil edildikdən sonra hesabat burada avtomatik qurulur.')"/></div>
     @else
         {{-- the results at a glance --}}
-        <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4 mb-6 stagger">
+        <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 mb-6 stagger">
             @foreach([
-                ['FP', __('Proqnoz mənfəət'), __('proqnoz düz olsaydı — faktiki logistika və komissiyalarla'), 'target'],
                 ['AQ', __('Xalis mənfəət — pul axını'), __('satış − alış − logistika − komissiyalar'), 'trending-up'],
                 ['BE', __('Gəlir — kurs fərqləri ilə'), __('bank məzənnə fərqləri çıxılmaqla'), 'coins'],
             ] as $i => [$k, $label, $hint, $ico])
-                @php $v = $k === 'FP' ? $forecastProfit : $sum($k); @endphp
+                @php $v = $sum($k); @endphp
                 <div class="card p-5" style="--i:{{ $i }}">
                     <div class="flex items-center gap-2 text-xs text-muted"><x-icon :name="$ico" class="size-4"/> {{ $label }}</div>
                     <div @class(['mt-1 text-2xl font-semibold font-mono tabular-nums', 'text-success' => $v > 0, 'text-danger' => $v < 0, 'text-faint' => $v === null])>{{ $v === null ? '—' : money($v) }}</div>
                     <div class="text-[11px] text-faint mt-0.5">{{ $hint }}</div>
-                    @if($actualTotals && $k !== 'FP' && $v !== null && ($a = $actualTotals[$k] ?? null) !== null)
+                    @if($actualTotals && $v !== null && ($a = $actualTotals[$k] ?? null) !== null)
                         <div class="text-[11px] text-muted mt-1 font-mono">{{ __('fakt') }}: {{ money($a) }} · <span @class(['text-success' => $v - $a > 0, 'text-danger' => $v - $a < 0])>{{ $v - $a > 0 ? '+' : '' }}{{ money($v - $a) }}</span></div>
                     @endif
                 </div>
             @endforeach
-            <div class="card p-5" style="--i:3">
+            <div class="card p-5" style="--i:2">
                 <div class="flex items-center gap-2 text-xs text-muted"><x-icon name="transfer" class="size-4"/> {{ __('Bank məzənnə fərqləri') }}</div>
                 <div @class(['mt-1 text-2xl font-semibold font-mono tabular-nums', 'text-danger' => $fx > 0, 'text-success' => $fx < 0])>{{ $fx > 0 ? '−' : ($fx < 0 ? '+' : '') }}{{ money(abs($fx)) }}</div>
                 <div class="text-[11px] text-faint mt-0.5">{{ count($rows) }} {{ __('faktura') }} · {{ $trades }} sifariş</div>
             </div>
-            <div class="card p-5" style="--i:4">
+            <div class="card p-5" style="--i:3">
                 <div class="flex items-center gap-2 text-xs text-muted"><x-icon name="scale" class="size-4"/> {{ __('Məzənnə fərqi — 214 / 219.3') }}</div>
                 <div class="mt-1 flex flex-wrap items-baseline gap-x-3 font-mono font-semibold tabular-nums">
                     <span class="text-lg text-success" title="{{ __('Müsbət məzənnə fərqi') }} · 214">+{{ money($sum('C1_P') ?? 0) }}</span>

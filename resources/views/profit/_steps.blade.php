@@ -12,7 +12,7 @@
         $line('Q', __('Satış (alıcıdan)'), 'H × O = '.num($r['H']).' × '.rate_fmt($f['O']), money($f['Q'])),
         $line('R', __('Logistika xərci'), __('fakturadakı logistika, AZN'), money($f['R'])),
         $line('S', __('Köçürmə komissiyası'), money($f['fee'], $cur).' × N', money($f['S'])),
-        $line('', __('Proqnoz mənfəət'), 'Q − P − R − S', $signed($f['profit']), true, $f['profit'] >= 0 ? 'success' : 'danger'),
+        $line('', __('Nəticə'), 'Q − P − R − S', $signed($f['profit']), true, $f['profit'] >= 0 ? 'success' : 'danger'),
     ] : null, 'empty' => __('RUB konvertasiyası (proqnoz kursları) tətbiq olunmayıb.')];
     $steps[] = ['n' => 2, 'title' => __('Akt tarixinə mənfəət'), 'sub' => $a ? __('Logistika').': '.$a['numbers'].' · '.azdate($a['date']) : null, 'lines' => $a ? [
         $line('BJ / BK', __('CBAR kursları akt tarixinə'), $cur.' '.rate_fmt($a['BJ']).' · '.$sc.' '.rate_fmt($a['BK']), ''),

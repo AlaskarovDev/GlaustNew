@@ -231,7 +231,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - «Alış hansı valyuta ilə olacaq»: the seller's invoice and the seller payments are in this currency.
   - «Satış hansı valyuta ilə olacaq»: the buyer's proforma, Commercial Invoice and payment are in this currency. Default RUB.
 - **Sides block:**
-  - «Satıcı tərəf»: pick the seller from CRM («CRM-dən seçin»). Its contract is not picked from a list: «Müqavilə faylı əlavə et» takes the file (PDF, Word, photo); the file is kept with the Trade (contracts tab, its side) or, when a contract is linked, on that contract. AI does not read it: to make a contract from a file use the import in the contracts module. A file chosen by mistake is removed with the bin button beside it.
+  - «Satıcı tərəf»: pick the seller from CRM («CRM-dən seçin»). Its contract is not picked from a list: «Müqavilə faylı əlavə et» takes the file (PDF, Word, photo); AI reads it right after saving: the contract is made from it (or the one with the same number is linked), the file is kept on the contract, the **empty** fields of the company's CRM card are filled (tax number, address, director, bank…; what is already there is not changed), and for the buyer's contract its number, date and the buyer's name and address **as the contract writes them** go to the Trade's documents and their PDFs (CUSTOMER, Contract N, Cont. Date); text typed there by hand stays. The Trade's page says what was read and filled, or why not (then the file stays in the contracts tab). When a contract is already linked, the file is added to it and read the same way. Without the Claude API key the file is only kept. A file chosen by mistake is removed with the bin button beside it.
   - «Alıcı tərəf»: the same for the buyer.
   - A contract already linked (from the project or the last Trade) is shown; ✕ («Müqaviləni ayır») unlinks it. On «Redaktə» a wrong file is removed with «Faylı sil», then «Yadda saxla»; also with the bin button in the Trade's contracts tab.
 - **Right column:**
@@ -287,6 +287,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   2. Set «Faktura tarixi» (not in the future).
   3. Click «Yüklə və analiz et».
   4. The review screen «Satıcının fakturası — yoxlayın və təsdiq edin» opens. Nothing is saved yet.
+     - **«Proformaya ehtiyac varmı?»** at the top must be answered («Bəli» / «Xeyr»); nothing is chosen beforehand, the invoice cannot be created without an answer and the browser asks before the page is left. «Xeyr»: the proforma is not in the lists of documents (specification, Commercial Invoice and Packing List are). The answer can be changed later on the seller invoice's page, card «Alıcı üçün sənədlər», «Dəyiş». Invoices imported before this question show their proforma.
      - **«Faylı analiz etdim — bu sütunları götürdüm»:** for each field it shows which column was taken, «götürüldü» or «tapılmadı». You can choose another column, or «— yoxdur, əl ilə —».
      - Fields: «Proforma №», «№», «Product Code», «Description»*, «HS Code», «Quantity»*, «UOM», «Unit Price»*, «Total»*. If either Total or Unit Price exists, the other is calculated from Quantity.
      - «Proforma nömrəsi (sətirdə yoxdursa)»: type the number if the file has none. When no number is found inside the document (PDF, photo or Excel), the one in the file's name is filled in («Proforma PVF26077082.pdf» → PVF26077082) with the note «Sənədin içində nömrə tapılmadı — faylın adından götürüldü. Yoxlayın.». It is written on every line that has no number of its own. Changing «Quantity» or «Unit Price» on a line recalculates its «Total» (which can still be typed).
@@ -514,7 +515,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **«Maliyyə əməliyyatları»:** all incoming payments, seller and logistics payments, bank fees, expenses and currency exchanges by date («Daxil» / «Çıxış»).
 
 ### 3.12 Tab «Müqavilələr»
-- Shows two cards, both named «Alqı-satqı müqaviləsi»: «satıcı ilə» (with the seller) and «alıcı ilə» (with the buyer): amount, AZN, date, attached documents, and «Müqavilə kartı (PDF)».
+- Shows two cards, both named «Alqı-satqı müqaviləsi»: «satıcı ilə» (with the seller) and «alıcı ilə» (with the buyer): amount, AZN, date, attached documents, and «Müqavilə kartı (PDF)». «AI ilə oxu» beside a contract file reads it again: fills the empty CRM fields and the documents (see 3.1).
 - **To read a contract:** click «Bax» beside its file — it opens in a window over the page, nothing is downloaded. Clicking the file name downloads it. «Bax» is there for PDFs and pictures in every «Fayllar» list too; Word and Excel files can only be downloaded.
 - If none is chosen it says «Seçilməyib.» Use «Müqavilə seçin», or the Trade's «Redaktə».
 

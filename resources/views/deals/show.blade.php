@@ -30,6 +30,23 @@
         @if($deal->responsible)<span class="badge badge-slate">{{ $deal->responsible->name }}</span>@endif
     </div>
 
+    {{-- a contract file added on the order: AI reads it, has read it, or could not --}}
+    @foreach(\App\Jobs\ReadDealContract::status($deal) as $side => $st)
+        <div data-testid="contract-read" @class(['card p-4 mb-6 text-sm flex flex-wrap items-center gap-2', 'border-danger/30 bg-danger-soft/50' => $st['state'] === 'failed', 'border-success/40 bg-success-soft/50' => $st['state'] === 'done', 'border-brand/30 bg-brand-soft/40' => $st['state'] === 'reading'])>
+            <x-icon name="sparkles" class="size-5 shrink-0"/> <b>{{ $side === 'sale' ? __('Alıcı ilə müqavilə') : __('Satıcı ilə müqavilə') }}:</b>
+            @if($st['state'] === 'failed')
+                <span>{{ $st['message'] }} {{ __('Fayl «Müqavilələr» bölməsində qalıb.') }}</span>
+            @elseif($st['state'] === 'done')
+                <span>{{ $st['message'] }}</span>
+            @else
+                <span>{{ __('AI faylı oxuyur: müqavilə, CRM və sənədlər bir dəqiqəyə doldurulacaq.') }}</span>
+                @isset($st['at'])<x-seconds :since="$st['at']" class="font-semibold text-brand"/>@endisset
+                <a href="{{ request()->fullUrl() }}" class="btn btn-secondary btn-sm ml-auto">{{ __('Yenilə') }}</a>
+                @if($tab === 'contracts')<div x-data x-init="setTimeout(() => location.reload(), 5000)"></div>@endif
+            @endif
+        </div>
+    @endforeach
+
     {{-- Flow: seller -> us -> buyer --}}
     <ol class="grid md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3 mb-6" aria-label="{{ __('Sifariş axını') }}">
         <li class="card p-4">
@@ -55,7 +72,7 @@
     @php
         $received = $deal->payments->groupBy('currency')->map(fn ($g) => $g->sum('amount'));
         $tabs = [
-            'invoices' => ['1', __('Data'), $supplierInvoices->count() + $deal->salesDocuments->count()],
+            'invoices' => ['1', __('Data'), $supplierInvoices->count() + $deal->listedDocuments()->count()],
             'income' => ['2', __('Pul köçürmələri'), $deal->payments->count()],
             'logistics' => ['3', 'Logistika', $deal->logisticsActs->count()],
             'finance' => ['₼', __('Maliyyə icmalı'), null],

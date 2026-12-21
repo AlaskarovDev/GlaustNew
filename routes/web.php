@@ -200,6 +200,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/deals/{deal}', [DealController::class, 'show'])->name('deals.show');
         Route::get('/deals/{deal}/edit', [DealController::class, 'edit'])->name('deals.edit');
         Route::put('/deals/{deal}', [DealController::class, 'update'])->name('deals.update');
+        Route::post('/deals/{deal}/contract-files/{attachment}/read', [DealController::class, 'readContract'])->name('deals.contract-files.read');
         Route::delete('/deals/{deal}', [DealController::class, 'destroy'])->name('deals.destroy');
         Route::post('/deals/{deal}/payments', [DealPaymentController::class, 'store'])->name('deals.payments.store');
         Route::delete('/deals/{deal}/payments/{payment}', [DealPaymentController::class, 'destroy'])->name('deals.payments.destroy');
@@ -236,6 +237,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/invoices/{invoice}/rub', [InvoiceController::class, 'rub'])->name('invoices.rub');
         Route::patch('/invoices/{invoice}/rub/rate', [InvoiceController::class, 'rubRate'])->name('invoices.rub.rate');
         Route::delete('/invoices/{invoice}/rub', [InvoiceController::class, 'clearRub'])->name('invoices.rub.clear');
+        Route::post('/invoices/{invoice}/needs-proforma', [InvoiceController::class, 'needsProforma'])->name('invoices.needs-proforma');
         Route::post('/invoices/{invoice}/documents', [InvoiceController::class, 'documents'])->name('invoices.documents');
         Route::post('/invoices/{invoice}/approval', [InvoiceApprovalController::class, 'submit'])->name('invoices.approval.submit');
         Route::post('/invoices/{invoice}/approval/decide', [InvoiceApprovalController::class, 'decide'])->name('invoices.approval.decide');

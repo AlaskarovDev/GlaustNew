@@ -1,5 +1,5 @@
 {{-- The buyer's documents generated from this calculation: proforma (EN), specification (RU), commercial invoice (EN), packing list — all editable. --}}
-@php $docs = $invoice->salesDocuments; @endphp
+@php $docs = $invoice->listedDocuments(); @endphp
 <section class="card mb-6 overflow-hidden" id="documents" x-data>
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
         <div>
@@ -8,6 +8,12 @@
         </div>
         @if(session('documents_created'))
             <span class="badge badge-green">{{ __('Yeni yaradıldı:') }} {{ implode(', ', session('documents_created')) }}</span>
+        @endif
+        @if(! $invoice->isManual())
+            <form method="POST" action="{{ route('invoices.needs-proforma', $invoice) }}" class="flex items-center gap-2 text-xs" data-testid="needs-proforma">@csrf
+                <span class="text-muted">{{ __('Proformaya ehtiyac varmı?') }}</span> <b>{{ $invoice->hidesProforma() ? __('Xeyr') : __('Bəli') }}</b>
+                @can('projects.update')<input type="hidden" name="needs_proforma" value="{{ $invoice->hidesProforma() ? 1 : 0 }}"><button class="text-brand-ink hover:underline">{{ __('Dəyiş') }}</button>@endcan
+            </form>
         @endif
     </header>
 
@@ -30,7 +36,7 @@
         </div>
     @endif
 
-    @php $missing = array_diff(['proforma', 'specification', 'commercial', 'packing'], $docs->pluck('kind')->all()); @endphp
+    @php $missing = array_diff($invoice->hidesProforma() ? ['specification', 'commercial', 'packing'] : ['proforma', 'specification', 'commercial', 'packing'], $docs->pluck('kind')->all()); @endphp
     @include('partials.doc-preview')
 
     @if($missing)

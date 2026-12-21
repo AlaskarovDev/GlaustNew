@@ -8,7 +8,7 @@
         'unit_price' => isset($l['unit_price']) && $l['unit_price'] !== '' ? (string) (is_numeric($l['unit_price']) ? (float) $l['unit_price'] : $l['unit_price']) : '',
     ])->values();
     $extras = collect(old('extra_rows', $doc->extra_rows ?? []))->map(fn ($x) => ['label' => (string) ($x['label'] ?? ''), 'amount' => is_numeric($x['amount'] ?? null) ? str_replace('.', ',', (string) (float) $x['amount']) : (string) ($x['amount'] ?? '')])->values();
-    $proformaTotal = $doc->isProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
+    $proformaTotal = $doc->isProforma() || $doc->sourceInvoice?->hidesProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
 @endphp
 <x-layouts.app :title="$doc->title().' '.$doc->number" wide>
     <x-page-header :title="$doc->title().' № '.$doc->number" :back="route('deals.show', [$doc->deal, 'tab' => 'invoices'])"

@@ -31,7 +31,7 @@ class Invoice extends Model
             'commission_rate' => 'decimal:4', 'commission_total' => 'decimal:2', 'commission_updated_at' => 'datetime',
             'freight_amount' => 'decimal:2', 'discount_percent' => 'decimal:4', 'discount_amount' => 'decimal:2',
             'fx_date' => 'date', 'final_amount' => 'decimal:2', 'sale_date' => 'date', 'fx_bulletin_date' => 'date', 'fx_base_azn' => 'decimal:8', 'fx_target_azn' => 'decimal:8', 'fx_rate' => 'decimal:12', 'fx_updated_at' => 'datetime',
-            'column_rounding' => 'array', 'approval_flow' => 'array', 'submitted_at' => 'datetime', 'approved_at' => 'datetime'];
+            'needs_proforma' => 'boolean', 'column_rounding' => 'array', 'approval_flow' => 'array', 'submitted_at' => 'datetime', 'approved_at' => 'datetime'];
     }
 
     /** «Round» on a computed column of the calculation: digits after the comma, null — not asked for. */
@@ -76,6 +76,18 @@ class Invoice extends Model
     public function salesDocuments(): HasMany
     {
         return $this->hasMany(SalesDocument::class, 'source_invoice_id')->orderBy('kind');
+    }
+
+    /** «Proformaya ehtiyac varmı?» — No: its proforma is only the base of the other documents and is not listed. */
+    public function hidesProforma(): bool
+    {
+        return $this->needs_proforma === false;
+    }
+
+    /** The documents as the person sees them. */
+    public function listedDocuments(): \Illuminate\Support\Collection
+    {
+        return $this->salesDocuments->reject(fn ($d) => $d->isProforma() && $this->hidesProforma())->values();
     }
 
     public function creator(): BelongsTo

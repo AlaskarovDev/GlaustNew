@@ -29,7 +29,8 @@ class SalesDocumentController extends Controller
     {
         $document->load(['deal.saleContract', 'project', 'sourceInvoice', 'counterparty', 'editor']);
         $history = AuditLog::with('user')->where('auditable_type', 'sales_document')->where('auditable_id', $document->id)->latest('created_at')->limit(25)->get();
-        $sibling = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('id', '!=', $document->id)->first();
+        $sibling = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('id', '!=', $document->id)
+            ->when($document->sourceInvoice?->hidesProforma(), fn ($q) => $q->where('kind', '!=', 'proforma'))->first();
 
         if ($document->isPacking()) {
             $builder->ensurePackingTable($document);

@@ -120,6 +120,14 @@ class Deal extends Model
         return $this->hasMany(LogisticsAct::class)->orderBy('logistics_invoice_date')->orderBy('id');
     }
 
+    /** The buyer's documents as the person sees them: without the proformas nobody needs. */
+    public function listedDocuments(): \Illuminate\Support\Collection
+    {
+        $hidden = $this->invoices->filter->hidesProforma()->pluck('id')->all();
+
+        return $this->salesDocuments->reject(fn ($d) => $d->isProforma() && in_array($d->source_invoice_id, $hidden, true))->values();
+    }
+
     public function salesDocuments(): HasMany
     {
         return $this->hasMany(SalesDocument::class)->orderBy('source_invoice_id')->orderBy('kind');

@@ -189,7 +189,8 @@ class InvoiceController extends Controller
             'payment_terms' => ['nullable', 'string', 'max:255'],
             'payment_terms_lang' => ['nullable', Rule::in(array_keys(TermsTranslator::LANGUAGES))],
             'plan' => ['nullable', 'array', 'max:24'],
-        ], [], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri')]);
+            'needs_proforma' => ['required', 'boolean'],
+        ], ['needs_proforma.required' => __('Proformaya ehtiyac olub-olmadığını seçin.')], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri')]);
         $a = $import['analysis'];
         // another seller's document, or one billed to another company: only after the person says it is right
         if (! $request->boolean('party_ok') && PartyCheck::warnings($a, $deal, $request->user())) {
@@ -242,7 +243,7 @@ class InvoiceController extends Controller
                     'contract_id' => $deal->purchase_contract_id, 'currency' => $currency, 'total' => $total,
                     'cbar_rate' => $rate, 'total_azn' => round($total * $rate, 2), 'status' => 'draft',
                     'source_file' => $import['name'], 'created_by' => $request->user()->id, 'payment_terms' => $terms !== '' ? $terms : null,
-                    'payment_terms_lang' => $data['payment_terms_lang'] ?? null,
+                    'payment_terms_lang' => $data['payment_terms_lang'] ?? null, 'needs_proforma' => (bool) $data['needs_proforma'],
                 ]);
                 $invoice->items()->createMany($items);
                 PaymentPlan::store($invoice, $plan);
@@ -368,7 +369,7 @@ class InvoiceController extends Controller
 
         // The proforma is a snapshot (it may hold hand edits); flag it when the calculation has moved on.
         $proforma = $invoice->salesDocuments->firstWhere('kind', 'proforma');
-        $proformaStale = $proforma && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($proforma->setRelation('sourceInvoice', $invoice));
+        $proformaStale = $proforma && ! $invoice->hidesProforma() && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($proforma->setRelation('sourceInvoice', $invoice));
 
         return view('invoices.show', ['invoice' => $invoice, 'history' => $history, 'columns' => SupplierInvoiceSheet::COLUMNS, 'proformaStale' => $proformaStale]);
     }
@@ -743,8 +744,18 @@ class InvoiceController extends Controller
     {
         $created = app(\App\Support\Invoices\SalesDocumentBuilder::class)->ensureFor($invoice);
         if ($created) {
-            session()->flash('documents_created', collect($created)->map(fn ($d) => $d->title().' '.$d->number)->all());
+            session()->flash('documents_created', collect($created)->reject(fn ($d) => $d->isProforma() && $invoice->hidesProforma())->map(fn ($d) => $d->title().' '.$d->number)->all());
         }
+    }
+
+    /** The answer to «Proformaya ehtiyac varmı?» changed later: the proforma appears in the lists or leaves them. */
+    public function needsProforma(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        abort_if($invoice->type !== 'supplier' || $invoice->isManual(), 404);
+        $invoice->update(['needs_proforma' => (bool) $request->validate(['needs_proforma' => ['required', 'boolean']])['needs_proforma']]);
+
+        return back()->with('success', $invoice->needs_proforma ? __('Proforma sənədlər siyahısında göstərilir.') : __('Proforma sənədlər siyahısından çıxarıldı.'));
     }
 
     /** Recreate a deleted or missing buyer document from the current calculation. */
@@ -759,7 +770,7 @@ class InvoiceController extends Controller
         }
         $created = $builder->ensureFor($invoice);
 
-        return back()->with('success', $created ? __('Yaradıldı: ').collect($created)->map(fn ($d) => $d->title().' '.$d->number)->implode(', ').'.' : __('Sənədlər artıq mövcuddur.'));
+        return back()->with('success', $created ? __('Yaradıldı: ').collect($created)->reject(fn ($d) => $d->isProforma() && $invoice->hidesProforma())->map(fn ($d) => $d->title().' '.$d->number)->implode(', ').'.' : __('Sənədlər artıq mövcuddur.'));
     }
 
     public function destroy(Invoice $invoice): RedirectResponse

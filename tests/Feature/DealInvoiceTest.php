@@ -76,7 +76,7 @@ class DealInvoiceTest extends TestCase
         $this->assertStringContainsString('/invoices/import/', $url);
         $this->get($url)->assertOk()->assertSee('bu sütunları götürdüm');
 
-        return $this->post($url, []);
+        return $this->post($url, ['needs_proforma' => 1]);
     }
 
     private function deal($admin, array $d): Deal
@@ -316,7 +316,7 @@ class DealInvoiceTest extends TestCase
         $url = $this->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'seller.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])
             ->assertSessionHasNoErrors()->headers->get('Location');
         $this->get($url)->assertOk()->assertSee('INV-501')->assertSee('Ink Cyan')->assertSee('Faylda tapılmayan data:')->assertSee('HS Code');
-        $this->post($url, [])->assertRedirect()->assertSessionMissing('error');
+        $this->post($url, ['needs_proforma' => 1])->assertRedirect()->assertSessionMissing('error');
 
         $inv = $this->inTenant($admin, fn () => Invoice::with('items')->firstOrFail());
         $this->assertSame(['INV-501', 'EUR', 600.0, 2], [$inv->number, $inv->currency, (float) $inv->total, $inv->items->count()]);
@@ -324,7 +324,7 @@ class DealInvoiceTest extends TestCase
 
         // a row completed by hand on the review screen
         $url = $this->post(route('invoices.import', $deal), ['file' => new UploadedFile($path, 'seller.xlsx', null, null, true), 'invoice_date' => now()->subDay()->toDateString()])->headers->get('Location');
-        $this->post($url, ['number' => 'INV-502', 'currency' => 'EUR', 'rows' => [['row' => 7, 'description' => 'Ink Cyan', 'quantity' => '100', 'unit_price' => '4,5', 'hs_code' => '321519']]])
+        $this->post($url, ['needs_proforma' => 1, 'number' => 'INV-502', 'currency' => 'EUR', 'rows' => [['row' => 7, 'description' => 'Ink Cyan', 'quantity' => '100', 'unit_price' => '4,5', 'hs_code' => '321519']]])
             ->assertSessionMissing('error');
         $this->assertSame('321519', $this->inTenant($admin, fn () => Invoice::where('number', 'INV-502')->firstOrFail()->items()->first()->hs_code), 'the total follows from quantity × price');
     }
@@ -404,9 +404,9 @@ class DealInvoiceTest extends TestCase
         }
         // the seller and the billed company are not this Trade's: a warning, and nothing is saved until it is confirmed
         $this->get($url)->assertSee('data-testid="party-warning"', false)->assertSee('Başqa Alıcı LLC')->assertSee('istehsaldan əvvəl');
-        $this->post($url, ['invoice_date' => $date])->assertSessionHas('error');
+        $this->post($url, ['needs_proforma' => 1, 'invoice_date' => $date])->assertSessionHas('error');
         $this->assertSame(0, $this->inTenant($admin, fn () => Invoice::count()));
-        $this->post($url, ['invoice_date' => $date, 'party_ok' => 1])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->post($url, ['needs_proforma' => 1, 'invoice_date' => $date, 'party_ok' => 1])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'attachments')->firstOrFail());
         $this->paymentTerms($admin, $deal, $inv);
         $this->assertSame(['PVF26077082', 142752.0, 'EUR', $date], [$inv->number, (float) $inv->total, $inv->currency, $inv->invoice_date->toDateString()]);
@@ -423,6 +423,34 @@ class DealInvoiceTest extends TestCase
         $this->get($url)->assertOk()->assertSee(__('Faktura oxunmadı'))->assertSee(__('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'));
         $this->post($url, [])->assertRedirect($url);
         $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
+    }
+
+    /** «Proformaya ehtiyac varmı?» has no default and must be answered; «No» keeps the proforma out of the lists. */
+    public function test_the_need_of_a_proforma_is_asked_before_the_invoice_is_made(): void
+    {
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $this->actingAs($admin);
+        $url = $this->post(route('invoices.import', $deal), ['file' => $this->companySheet(self::ROWS), 'invoice_date' => now()->subDay()->toDateString()])->headers->get('Location');
+        $this->get($url)->assertOk()->assertSee('data-testid="proforma-question"', false)->assertSee('proforma: null', false);
+        $this->post($url, [])->assertSessionHasErrors('needs_proforma');
+        $this->assertSame(0, $this->inTenant($admin, fn () => Invoice::count()));
+        $this->post($url, ['needs_proforma' => '0'])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $inv = $this->inTenant($admin, fn () => Invoice::sole());
+        $this->assertFalse($inv->needs_proforma);
+
+        $this->post(route('invoices.logistics', $inv), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '1000', 'logistics_currency' => 'EUR']);
+        $this->post(route('invoices.commission', $inv), ['commission_rate' => '3,5']);
+        $this->post(route('invoices.rub', $inv), ['fx_source' => 'forecast', 'fx_date' => today()->addDays(5)->toDateString(), 'fx_base_azn' => '2,0005', 'fx_target_azn' => '0,0211']);
+        $kinds = fn () => $this->inTenant($admin, fn () => [Deal::findOrFail($deal->id)->listedDocuments()->pluck('kind')->sort()->values()->all(), Invoice::findOrFail($inv->id)->listedDocuments()->contains('kind', 'proforma')]);
+        $this->assertSame([['commercial', 'packing', 'specification'], false], $kinds());
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('ehtiyac yoxdur');
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('data-testid="needs-proforma"', false);
+
+        // needed after all
+        $this->post(route('invoices.needs-proforma', $inv), ['needs_proforma' => 1])->assertSessionHasNoErrors();
+        $this->assertSame([['commercial', 'packing', 'proforma', 'specification'], true], $kinds());
     }
 
     /** Several documents uploaded together (an Excel and a PDF): one review, one invoice with the goods of all of them. */
@@ -462,7 +490,7 @@ class DealInvoiceTest extends TestCase
         $this->post($url.'/retry')->assertRedirect($url);
 
         $this->get($url)->assertOk()->assertSee('data-testid="documents"', false)->assertSee('2 sənəd oxundu')->assertSee('221619 + P-900')->assertSee('White film')->assertSee('data-testid="total-differs"', false);
-        $this->post($url, [])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->post($url, ['needs_proforma' => 1])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'attachments')->sole());
         $goods = array_sum(array_column(self::ROWS, 7));
         $this->assertSame(['221619 + P-900', count(self::ROWS) + 1, 'EUR'], [$inv->number, $inv->items->count(), $inv->currency]);
@@ -473,11 +501,11 @@ class DealInvoiceTest extends TestCase
 
         // one of them alone is already here
         $url = $send([$pdf('film.pdf', 'x')])->headers->get('Location');
-        $this->post($url, [])->assertSessionHas('error', fn ($m) => str_contains($m, 'P-900'));
+        $this->post($url, ['needs_proforma' => 1])->assertSessionHas('error', fn ($m) => str_contains($m, 'P-900'));
 
         // many lines come as one field; different currencies need a confirmation
         $rows = array_map(fn ($i) => ['description' => 'Item '.$i, 'quantity' => 1, 'unit_price' => 1, 'total' => 1], range(1, 600));
-        $this->post($url, ['number' => 'P-901', 'rows_json' => json_encode($rows)])->assertSessionMissing('error');
+        $this->post($url, ['needs_proforma' => 1, 'number' => 'P-901', 'rows_json' => json_encode($rows)])->assertSessionMissing('error');
         $this->assertSame(600, $this->inTenant($admin, fn () => Invoice::where('number', 'P-901')->sole()->items()->count()));
         $two = \App\Support\Invoices\InvoiceBundle::combine([['name' => 'a.pdf', 'analysis' => \App\Support\Invoices\InvoicePdfReader::analysis($answer)],
             ['name' => 'b.pdf', 'analysis' => \App\Support\Invoices\InvoicePdfReader::analysis(['number' => 'P-2', 'currency' => 'USD'] + $answer)]]);

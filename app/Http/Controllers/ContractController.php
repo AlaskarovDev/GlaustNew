@@ -92,6 +92,10 @@ class ContractController extends Controller
                 && $import->match()?->id === $contract->counterparty_id) {
                 $import->fill($contract->counterparty);
             }
+            // CUSTOMER on the documents' PDFs, as the contract writes it: only when the contract is with the side it names
+            if ($import && filled($import->data['analysis']['party_block'] ?? null) && ($request->boolean('party_new') || $import->match()?->id === $contract->counterparty_id)) {
+                $contract->update(['party_block' => $import->data['analysis']['party_block']]);
+            }
 
             return $contract;
         });

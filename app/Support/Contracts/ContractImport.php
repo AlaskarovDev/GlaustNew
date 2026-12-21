@@ -87,6 +87,10 @@ class ContractImport
     private static function blanks(Counterparty $cp, array $party): array
     {
         $new = array_filter($party, fn ($v, $f) => $v !== '' && ! in_array($f, ['name', 'country'], true) && blank($cp->{$f}), ARRAY_FILTER_USE_BOTH);
+        // a card made from the name alone has the default country, not one somebody checked
+        if ($party['country'] !== '' && $party['country'] !== $cp->country && blank($cp->address) && blank($cp->voen) && blank($cp->city)) {
+            $new['country'] = $party['country'];
+        }
         // a bank is taken whole or not at all: never one bank's name beside another's account
         if (filled($cp->iban) || filled($cp->swift) || filled($cp->bank_name)) {
             unset($new['iban'], $new['swift'], $new['bank_name']);
@@ -103,7 +107,8 @@ class ContractImport
         self::fillParty($cp, $this->data['analysis']['party']);
     }
 
-    public static function fillParty(Counterparty $cp, array $party): void
+    /** @return list<string> the fields filled */
+    public static function fillParty(Counterparty $cp, array $party): array
     {
         if ($new = self::blanks($cp, $party)) {
             $cp->update($new);
@@ -111,6 +116,8 @@ class ContractImport
                 Signatories::syncCounterparty($cp);
             }
         }
+
+        return array_keys($new);
     }
 
     /** The new CRM record from the form's «party» fields (checked by the person), of the type the contract's kind needs. */

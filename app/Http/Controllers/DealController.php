@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ReadDealContract;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\Contract;
@@ -14,7 +15,9 @@ use App\Services\NumberGenerator;
 use App\Support\Contracts\ContractImport;
 use App\Support\Contracts\ContractReader;
 use App\Support\ContractSides;
+use App\Support\Contracts\ContractOnDocuments;
 use App\Support\Deals\DealCode;
+use App\Support\Packing\PackingAi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +29,9 @@ use Illuminate\View\View;
 /** Trade: a buy-and-resell lot of a project, with both contracts and its invoices. */
 class DealController extends Controller
 {
+    /** @var array<string, Attachment> side => the contract file just saved */
+    private array $added = [];
+
     public function create(Request $request, Project $project, NumberGenerator $numbers): View
     {
         $this->authorize('projects.create');
@@ -81,6 +87,8 @@ class DealController extends Controller
             return $deal;
         });
 
+        $this->readContractFiles($request, $deal);
+
         return redirect()->route('deals.show', $deal)->with('success', __('Sifariş :v1 yaradıldı. İndi təchizatçı fakturasını Excel-dən import edin.', ['v1' => $deal->code]));
     }
 
@@ -130,9 +138,12 @@ class DealController extends Controller
             $this->removeContractFiles($request, $deal);   // those of the contracts it had when the form was opened
             $deal->update($data);
             $this->storeContractFiles($request, $deal);
+            if ($deal->wasChanged('sale_contract_id')) {
+                ContractOnDocuments::follow($deal);
+            }
         });
 
-        return redirect()->route('deals.show', $deal)->with('success', __('Sifariş yeniləndi.'));
+        return redirect()->route('deals.show', $this->readContractFiles($request, $deal) ? [$deal, 'tab' => 'contracts'] : $deal)->with('success', __('Sifariş yeniləndi.'));
     }
 
     public function destroy(Deal $deal): RedirectResponse
@@ -190,6 +201,41 @@ class DealController extends Controller
         return ContractSides::check($data);
     }
 
+    /** AI reads the contract files just added: the contract, the CRM card and the buyer's documents follow (ReadDealContract). */
+    private function readContractFiles(Request $request, Deal $deal): bool
+    {
+        if (! $this->added || ! PackingAi::configured() || ! $request->user()->can('contracts.create')) {
+            return false;
+        }
+        foreach ($this->added as $side => $file) {
+            ReadDealContract::start($deal, $file, $side, $request->user()->id);
+        }
+
+        return true;
+    }
+
+    /** «AI ilə oxu» beside a contract file already here. */
+    public function readContract(Request $request, Deal $deal, Attachment $attachment): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        $this->authorize('contracts.create');
+        $side = match (true) {
+            $attachment->attachable_type === 'deal' && (int) $attachment->attachable_id === $deal->id => $attachment->side,
+            $attachment->attachable_type === 'contract' && (int) $attachment->attachable_id === (int) $deal->sale_contract_id => 'sale',
+            $attachment->attachable_type === 'contract' && (int) $attachment->attachable_id === (int) $deal->purchase_contract_id => 'purchase',
+            default => null,
+        };
+        abort_unless($side && in_array(strtolower(pathinfo($attachment->original_name, PATHINFO_EXTENSION)), ContractReader::EXTENSIONS, true), 404);
+        if (! PackingAi::configured()) {
+            return back()->with('error', __('Müqaviləni AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır.'));
+        }
+        if ((ReadDealContract::status($deal)[$side]['state'] ?? '') !== 'reading') {
+            ReadDealContract::start($deal, $attachment, $side, $request->user()->id);
+        }
+
+        return redirect()->route('deals.show', [$deal, 'tab' => 'contracts']);
+    }
+
     /** Wrong files crossed out on the form: the Trade's own contract files and those of its two contracts only. */
     private function removeContractFiles(Request $request, Deal $deal): void
     {
@@ -218,7 +264,7 @@ class DealController extends Controller
             $owner = $contractId ? Contract::findOrFail($contractId) : $deal;
             $ext = strtolower($file->getClientOriginalExtension());
             $path = $file->storeAs('attachments/'.tenant()->id.'/'.now()->format('Y/m'), Str::uuid().'.'.$ext, 'local');
-            $owner->attachments()->create([
+            $this->added[$field === 'sale_contract' ? 'sale' : 'purchase'] = $owner->attachments()->create([
                 'side' => $contractId ? null : ($field === 'sale_contract' ? 'sale' : 'purchase'),
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'path' => $path,
                 'mime' => ContractImport::MIME[$ext], 'size' => $file->getSize(), 'uploaded_by' => auth()->id(),

@@ -2,6 +2,7 @@
 
 namespace App\Support\Invoices;
 
+use App\Support\Contracts\ContractOnDocuments;
 use App\Support\Packing\PackingTable;
 use App\Models\Invoice;
 use App\Models\SalesDocument;
@@ -270,6 +271,11 @@ class SalesDocumentBuilder
         $lines = $this->computedLines($invoice, $kind);
         $ru = $kind === 'specification';
 
+        // CUSTOMER: as typed on the last document under this contract, else as the contract writes it, else as on the last document, else from the CRM
+        $typed = $previousForBuyer && ! ContractOnDocuments::fromCard($previousForBuyer->customer_block, $buyer) ? $previousForBuyer->customer_block : null;
+        $customer = $typed && (blank($contract?->party_block) || $previousForBuyer->contract_number === $contract->number) ? $typed
+            : ($contract?->party_block ?: ($buyer ? $this->counterpartyBlock($buyer) : null));
+
         return SalesDocument::create([
             'deal_id' => $deal->id,
             'project_id' => $deal->project_id,
@@ -283,7 +289,7 @@ class SalesDocumentBuilder
             'currency' => $deal->saleCurrency(),
             'heading' => $company->setting('documents.heading') ?? $previous?->heading ?? mb_strtoupper($company->name),
             'seller_block' => $company->setting('documents.seller_block') ?? $previous?->seller_block ?? $this->companyBlock($company),
-            'customer_block' => $previousForBuyer?->customer_block ?? ($buyer ? $this->counterpartyBlock($buyer) : null),
+            'customer_block' => $customer,
             'payment_terms' => $company->setting('documents.payment_terms_'.($ru ? 'ru' : 'en')) ?? $previous?->payment_terms ?? ($ru ? '100% предоплата' : '100% advance payment'),
             'delivery_terms' => $company->setting('documents.delivery_terms_'.($ru ? 'ru' : 'en')) ?? $previous?->delivery_terms,
             'seller_signatory' => $company->director_name ? Signatories::line($kind, $company->director_name) : ($previous?->seller_signatory ?? Signatories::line($kind, null)),

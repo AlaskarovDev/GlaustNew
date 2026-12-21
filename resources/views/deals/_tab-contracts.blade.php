@@ -24,6 +24,7 @@
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
                                     @if($f->isViewable())<button type="button" class="btn btn-secondary btn-sm shrink-0" @click="$dispatch('open-doc', {{ \Illuminate\Support\Js::from($f->previewData()) }})"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>@endif
+                                    @if(in_array(strtolower(pathinfo($f->original_name, PATHINFO_EXTENSION)), \App\Support\Contracts\ContractReader::EXTENSIONS, true) && auth()->user()->can('projects.update') && auth()->user()->can('contracts.create'))<form method="POST" action="{{ route('deals.contract-files.read', [$deal, $f]) }}" class="shrink-0">@csrf <button class="btn btn-secondary btn-sm" title="{{ __('Müqaviləni oxuyub CRM-in boş sahələrini və sənədləri doldurur') }}"><x-icon name="sparkles" class="size-3.5"/> {{ __('AI ilə oxu') }}</button></form>@endif
                                     @can('contracts.update')
                                         <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
                                     @endcan
@@ -44,6 +45,7 @@
                             <div class="flex items-center gap-2">
                                 <a href="{{ route('attachments.download', $f) }}" class="min-w-0 flex-1 flex items-center gap-2 text-sm hover:text-brand-ink"><x-icon name="file-pdf" class="size-4 text-danger shrink-0"/> <span class="truncate">{{ $f->original_name }}</span> <span class="text-xs text-faint">{{ $f->humanSize() }}</span></a>
                                 @if($f->isViewable())<button type="button" class="btn btn-secondary btn-sm shrink-0" @click="$dispatch('open-doc', {{ \Illuminate\Support\Js::from($f->previewData()) }})"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>@endif
+                                @if(in_array(strtolower(pathinfo($f->original_name, PATHINFO_EXTENSION)), \App\Support\Contracts\ContractReader::EXTENSIONS, true) && auth()->user()->can('projects.update') && auth()->user()->can('contracts.create'))<form method="POST" action="{{ route('deals.contract-files.read', [$deal, $f]) }}" class="shrink-0">@csrf <button class="btn btn-secondary btn-sm" title="{{ __('Müqaviləni oxuyub CRM-in boş sahələrini və sənədləri doldurur') }}"><x-icon name="sparkles" class="size-3.5"/> {{ __('AI ilə oxu') }}</button></form>@endif
                                 @can('projects.update')
                                     <x-delete-form :action="route('attachments.destroy', $f)" label="" :message="'«'.$f->original_name.'» silinsin?'" button="btn btn-ghost btn-sm btn-icon text-faint hover:text-danger"/>
                                 @endcan

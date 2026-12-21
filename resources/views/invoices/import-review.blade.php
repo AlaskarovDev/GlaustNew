@@ -28,6 +28,9 @@
             partyOk: {{ $warnings && ! old('party_ok') ? 'false' : 'true' }},
             docs: @js($docTotals),   {{-- the uploaded documents: name and the final amount printed on each --}}
             keepDiff: false,
+            proforma: @js(old('needs_proforma') === null ? null : (string) (int) old('needs_proforma')),   {{-- must be answered: nothing is chosen beforehand --}}
+            asked: {{ $errors->has('needs_proforma') ? 'true' : 'false' }},
+            ask() { this.asked = true; this.$refs.proforma.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
             before: null,
             {{-- a document's final amount against its lines as they are now (edited or not) --}}
             of(d) { return this.rows.filter(r => (r.doc ?? 0) == d); },
@@ -91,8 +94,28 @@
             add() { this.rows.push({ row: 0, doc: this.rows.at(-1)?.doc ?? 0, proforma: this.docs.length > 1 ? (this.rows.at(-1)?.proforma ?? '') : this.number.trim(), line_no: '', product_code: '', description: '', hs_code: '', quantity: '', uom: this.rows.at(-1)?.uom || '', unit_price: '', total: '' }); this.before = null; this.edited = true; },
             remove(i) { this.rows.splice(i, 1); this.before = null; this.edited = true; },
             fmt: (v) => glaustFmt.fmt(v, 2),
-         }" @submit="busy = true">
+         }" @submit="if (proforma === null) { $event.preventDefault(); ask(); } else busy = true"
+         @beforeunload.window="if (! busy && proforma === null) { $event.preventDefault(); $event.returnValue = ''; ask(); }">
         @csrf
+
+        {{-- The question that has no default: without an answer nothing is saved and the browser asks before leaving --}}
+        <fieldset x-ref="proforma" data-testid="proforma-question" class="card p-5 border-2 transition-colors" :class="proforma === null ? (asked ? 'border-danger bg-danger-soft/40' : 'border-saffron bg-saffron-soft/40') : 'border-line'">
+            <legend class="sr-only">{{ __('Proformaya ehtiyac varmı?') }}</legend>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div class="flex-1 min-w-[240px]">
+                    <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="alert" class="size-5 text-saffron" x-show="proforma === null"/> {{ __('Proformaya ehtiyac varmı?') }} <span class="text-danger">*</span></h2>
+                    <p class="text-xs text-ink-2">{{ __('«Xeyr» seçsəniz, proforma sənədlər siyahısında olmayacaq. Cavab vermədən fakturanı yaratmaq olmur.') }}</p>
+                    <p class="text-xs font-medium text-danger mt-1" x-show="asked && proforma === null" x-cloak role="alert">{{ __('Proformaya ehtiyac olub-olmadığını seçin.') }}</p>
+                </div>
+                <div class="flex gap-2">
+                    @foreach(['1' => __('Bəli'), '0' => __('Xeyr')] as $val => $label)
+                        <label class="btn cursor-pointer has-[:focus-visible]:ring-2" :class="proforma === '{{ $val }}' ? 'btn-primary' : 'btn-secondary'">
+                            <input type="radio" name="needs_proforma" value="{{ $val }}" x-model="proforma" class="sr-only">{{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+        </fieldset>
         <input type="hidden" name="rows_json" :value="JSON.stringify(rows)">
 
         {{-- The document's parties are not this Trade's --}}

@@ -121,15 +121,15 @@
     <section class="card overflow-hidden mb-6" x-data>
         @include('partials.doc-preview')
         <header class="px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
-            <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->salesDocuments->count() }}</span></h2>
+            <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->listedDocuments()->count() }}</span></h2>
             <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}{{ $deal->saleContract?->number ?? __('seçilməyib') }}{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
         </header>
-        @if($deal->salesDocuments->isNotEmpty())
+        @if($deal->listedDocuments()->isNotEmpty())
             <div class="overflow-x-auto">
                 <table class="table-g table-stack">
                     <thead><tr><th>{{ __('Sənəd') }}</th><th>{{ __('Nömrə') }}</th><th>{{ __('Tarix') }}</th><th>{{ __('Hesablama') }}</th><th class="!text-right">{{ __('Məbləğ') }}</th><th class="w-40"></th></tr></thead>
                     <tbody>
-                    @foreach($deal->salesDocuments as $d)
+                    @foreach($deal->listedDocuments() as $d)
                         <tr>
                             <td data-label="{{ __('Sənəd') }}"><button type="button" class="font-medium text-ink hover:text-brand-ink text-left" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">{{ $d->title() }}</button><div class="text-[11px] text-muted">{{ $d->label() }}</div></td>
                             <td data-label="{{ __('Nömrə') }}" class="font-mono">{{ $d->number }}</td>
@@ -156,6 +156,7 @@
         $revisions = \App\Models\SalesDocumentRevision::where('deal_id', $deal->id)->with('user', 'document')->orderByDesc('id')->get();
         $pairs = $deal->salesDocuments->where('kind', 'proforma')->map(fn ($pf) => [
             'proforma' => $pf,
+            'hidden' => (bool) $supplierInvoices->firstWhere('id', $pf->source_invoice_id)?->hidesProforma(),   // nobody needs it: only the Commercial Invoice is shown
             'commercial' => $deal->salesDocuments->where('source_invoice_id', $pf->source_invoice_id)->firstWhere('kind', 'commercial'),
             'first' => (float) ($revisions->where('sales_document_id', $pf->id)->last()?->total_before ?? $pf->grandTotal()),
         ]);
@@ -176,12 +177,12 @@
                     <thead><tr><th>{{ __('Proforma') }}</th><th class="!text-right">{{ __('İlk məbləğ') }}</th><th class="!text-right">{{ __('Cari məbləğ') }}</th><th class="!text-right">{{ __('Dəyişiklik') }}</th><th>Commercial Invoice</th><th class="!text-right">{{ __('Məbləğ') }}</th><th class="!text-right">{{ __('Fərq (CI − proforma)') }}</th></tr></thead>
                     <tbody>
                     @foreach($pairs as $row)
-                        @php $pf = $row['proforma']; $ci = $row['commercial']; $stale = array_filter([$pf, $ci], fn ($d) => $d && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($d)); $cur = $pf->grandTotal(); $change = round($cur - $row['first'], 2); $gap = $ci ? round($ci->grandTotal() - $cur, 2) : null; @endphp
+                        @php $pf = $row['proforma']; $ci = $row['commercial']; $stale = array_filter([$row['hidden'] ? null : $pf, $ci], fn ($d) => $d && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($d)); $cur = $pf->grandTotal(); $change = round($cur - $row['first'], 2); $gap = $ci && ! $row['hidden'] ? round($ci->grandTotal() - $cur, 2) : null; if ($row['hidden']) { $change = 0; } @endphp
                         <tr>
-                            <td data-label="{{ __('Proforma') }}"><a href="{{ route('sales-documents.show', $pf) }}" class="font-mono font-medium hover:text-brand-ink">{{ $pf->number }}</a>
+                            <td data-label="{{ __('Proforma') }}">@if($row['hidden'])<span class="text-muted text-xs">{{ __('ehtiyac yoxdur') }}</span>@else<a href="{{ route('sales-documents.show', $pf) }}" class="font-mono font-medium hover:text-brand-ink">{{ $pf->number }}</a>@endif
                                 @foreach($stale as $sd)<a href="{{ route('sales-documents.show', $sd) }}" class="badge badge-amber ml-1" title="{{ __('Sətirlər hazırkı hesablamadan fərqlənir — sənədi açıb «yenilə» düyməsini basın.') }}"><x-icon name="refresh" class="size-3"/> {{ $sd->kind === 'commercial' ? 'CI' : __('Proforma') }}: {{ __('yenilənməlidir') }}</a>@endforeach</td>
-                            <td data-label="{{ __('İlk məbləğ') }}" class="num">{{ money($row['first'], $pf->currency) }}</td>
-                            <td data-label="{{ __('Cari məbləğ') }}" class="num font-medium">{{ money($cur, $pf->currency) }}</td>
+                            <td data-label="{{ __('İlk məbləğ') }}" class="num">{{ $row['hidden'] ? '—' : money($row['first'], $pf->currency) }}</td>
+                            <td data-label="{{ __('Cari məbləğ') }}" class="num font-medium">{{ $row['hidden'] ? '—' : money($cur, $pf->currency) }}</td>
                             <td data-label="{{ __('Dəyişiklik') }}" @class(['num', 'text-success' => $change > 0, 'text-danger' => $change < 0])>{{ $change ? ($change > 0 ? '+' : '−').money(abs($change), $pf->currency) : '—' }}</td>
                             <td data-label="Commercial Invoice">@if($ci)<a href="{{ route('sales-documents.show', $ci) }}" class="font-mono hover:text-brand-ink">{{ $ci->number }}</a>@else <span class="text-muted text-xs">{{ __('hələ yoxdur') }}</span> @endif</td>
                             <td data-label="{{ __('Məbləğ') }}" class="num">{{ $ci ? money($ci->grandTotal(), $ci->currency) : '—' }}</td>

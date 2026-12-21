@@ -71,7 +71,7 @@
                                         <button type="button" x-show="name" x-cloak @click="$refs.file.value = ''; name = ''" class="btn btn-secondary btn-icon text-danger" title="{{ __('Faylı sil') }}" aria-label="{{ __('Faylı sil') }}"><x-icon name="trash" class="size-4"/></button>
                                     </div>
                                     @error($side['kind'].'_contract_file')<p class="field-error">{{ $message }}</p>@enderror
-                                    <p class="field-hint" x-text="linked ? @js(__('İstəyə bağlı. Fayl bu müqaviləyə əlavə olunur.')) : @js(__('İstəyə bağlı. Fayl sifarişə əlavə olunur.'))"></p>
+                                    <p class="field-hint" x-text="linked ? @js(__('İstəyə bağlı. Fayl bu müqaviləyə əlavə olunur; AI onu oxuyub CRM-in boş sahələrini doldurur.')) : @js(__('İstəyə bağlı. AI faylı oxuyub müqaviləni yaradır (və ya bu nömrəli müqaviləyə bağlayır), CRM-in boş sahələrini və sənədləri doldurur.'))"></p>
                                 @else
                                     <p x-show="!linked" @if($linked) x-cloak @endif class="field-hint">{{ __('Müqavilə faylı sifarişdə əlavə olunur.') }}</p>
                                 @endif

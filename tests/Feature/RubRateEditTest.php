@@ -28,7 +28,9 @@ class RubRateEditTest extends TestCase
         $item = $inv->items->first()->setRelation('invoice', $inv);
         $this->assertEqualsWithDelta($item->unitPriceCcl() * 94.81, $item->unitPriceRub(), 1e-6);
 
-        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('94,8100')->assertSee(__('Əl ilə düzəldilib, hesablanan:'));
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('94,8100')->assertSee(__('Yuvarlaqlaşdırılıb, hesablanan:'));
+        $this->patch(route('invoices.rub.rate', $inv), ['fx_rate' => '94,83'])->assertSessionHasNoErrors();
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee(__('Əl ilə düzəldilib, hesablanan:'));
 
         // applying the rate again goes back to the computed one
         $this->applyRub($inv)->assertSessionHasNoErrors();

@@ -3929,5 +3929,16 @@
     "Mədaxil olmayıb": "Поступлений не было",
     "Logistika ödənilməyib": "Логистика не оплачена",
     "Logistika tam ödənilməyib, qalıq": "Логистика оплачена не полностью, остаток",
-    "Çatışmayanlar": "Чего не хватает"
+    "Çatışmayanlar": "Чего не хватает",
+    "Yuvarlaqlaşdırılıb, hesablanan:": "Округлено, расчётный:",
+    "ROUND(yekun / E; 2)": "ROUND(итог / E; 2)",
+    "Alıcının avansı": "Аванс покупателя",
+    "Avans proformanın məzənnəsi ilə, qalan hissə yeni məzənnə ilə hesablanır.": "Аванс считается по курсу проформы, остаток — по новому курсу.",
+    "Avans": "Аванс",
+    "Sifarişə daxil olub:": "Поступило по заказу:",
+    "Avans kimi götür": "Взять как аванс",
+    "Proformanın məzənnəsi": "Курс проформы",
+    "Qalan hissə": "Остаток",
+    "Qalan hissə yeni məzənnə ilə": "Остаток по новому курсу",
+    "Yekun (avans + qalan)": "Итог (аванс + остаток)"
 }

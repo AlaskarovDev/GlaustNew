@@ -46,8 +46,8 @@ class SalesDocumentController extends Controller
             'history' => $history,
             'sibling' => $sibling,
             'stale' => $builder->isStale($document),
-            'pay' => \App\Support\Invoices\InvoicePayments::for($document),
-            'sheet' => DocumentSheet::available($document) ? DocumentSheet::config($document, old('lines'), old('sheet')) : null,
+            'pay' => $pay = \App\Support\Invoices\InvoicePayments::for($document),
+            'sheet' => DocumentSheet::available($document) ? DocumentSheet::advance($document, $pay, old('sheet')) + DocumentSheet::config($document, old('lines'), old('sheet')) : null,
         ]);
     }
 

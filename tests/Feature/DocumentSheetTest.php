@@ -167,6 +167,37 @@ class DocumentSheetTest extends TestCase
         $this->get(route('sales-documents.show', $ci))->assertOk();
     }
 
+    /** An advance paid at the proforma's rate stays at it on the commercial invoice; the page is given both. */
+    public function test_the_advance_of_the_buyer_is_on_the_commercial_invoice(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $pf = $this->doc($admin, 'proforma');
+        $ci = $this->doc($admin, 'commercial');
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('Alıcının avansı')->assertSee('Proformanın məzənnəsi');
+        $this->get(route('sales-documents.show', $pf))->assertOk()->assertDontSee('Alıcının avansı');
+
+        $advance = fn (?array $pay) => $this->inTenant($admin, fn () => DocumentSheet::advance(SalesDocument::find($ci->id), $pay));
+        $start = $advance(['paid' => ['RUB' => 5000000.0]]);
+        $this->assertSame([true, 5000000.0, 5000000.0], [$start['withAdvance'], $start['paid'], $start['advance']]);
+        $this->assertEqualsWithDelta(2.0005 / 0.0211, $start['proforma_rate'], 1e-6);
+        $this->assertSame(0.0, $advance(null)['advance']);
+        $this->assertSame(['withAdvance' => false], $this->inTenant($admin, fn () => DocumentSheet::advance(SalesDocument::find($pf->id), null)));
+
+        $sheet = ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 93.1, 'advance' => 4000000, 'proforma_rate' => 94.81];
+        $this->save($ci, array_map(fn ($l) => ['unit_price' => $l['unit_price'] - 1] + $l, $ci->lines), $sheet)->assertSessionHasNoErrors();
+        $ci = $this->doc($admin, 'commercial');
+        $this->assertEquals([4000000, 94.81], [$ci->sheet['advance'], $ci->sheet['proforma_rate']]);
+        // a saved one keeps its figure and only shows what came
+        $this->assertSame([5000000.0, 4000000.0, 94.81], [($a = $advance(['paid' => ['RUB' => 5000000.0]]))['paid'], $a['advance'], $a['proforma_rate']]);
+        $details = $this->inTenant($admin, fn () => RevisionDetails::for(SalesDocumentRevision::with('document')->where('sales_document_id', $ci->id)->get()));
+        $this->assertContains('Avans (RUB)', array_column(array_values($details)[0]['inputs'], 'label'));
+
+        // the proforma keeps no advance
+        $this->save($pf, $pf->lines, $sheet)->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('advance', $this->doc($admin, 'proforma')->sheet);
+    }
+
     public function test_own_rows_can_be_added_to_the_totals(): void
     {
         [$admin, $inv] = $this->calculated();

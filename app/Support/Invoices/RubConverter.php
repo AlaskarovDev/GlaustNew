@@ -103,6 +103,14 @@ class RubConverter
         return $c !== null && $invoice->fx_rate !== null && abs((float) $invoice->fx_rate - $c) > 1e-9 * max(1.0, $c);
     }
 
+    /** The computed rate only rounded («Round», or as the form does it), not another figure. */
+    public static function isRounded(Invoice $invoice): bool
+    {
+        $c = self::computed($invoice);
+
+        return self::isOverridden($invoice) && collect(range(0, 4))->contains(fn ($d) => abs((float) $invoice->fx_rate - round($c, $d)) < 1e-9);
+    }
+
     public function clear(Invoice $invoice): void
     {
         $invoice->update(['fx_source' => null, 'fx_date' => null, 'fx_bulletin_date' => null, 'fx_base_azn' => null,

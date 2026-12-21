@@ -23,7 +23,7 @@
         rateEdit: {{ $errors->has('fx_rate') ? 'true' : 'false' }},
         roundOpen: {{ $errors->has('round_digits') ? 'true' : 'false' }}, digits: @js((string) old('round_digits', '2')),
         roundPreview(base) { const d = parseInt(this.digits, 10); return isNaN(d) || d < 0 || d > 8 ? '—' : glaustFmt.fmt(Math.round(base * 10 ** d) / 10 ** d, Math.max(d, 0)); },
-        rd: '',
+        rd: @js((string) old('round_digits', $to === 'RUB' ? '2' : '')),   // as the sheet: ROUND(EUR / RUB; 2)
         result() {
             const v = this.source === 'cbar' ? (this.cbar ? this.cbar.rate : null) : this.ratio();
             if (!v) return '—';
@@ -101,7 +101,7 @@
                 </div>
             @endif
             @if($overridden)
-                <div class="step-meta">{{ __('Əl ilə düzəldilib, hesablanan:') }} <span class="font-mono">{{ num($computed, 4) }}</span></div>
+                <div class="step-meta">{{ \App\Support\Invoices\RubConverter::isRounded($invoice) ? __('Yuvarlaqlaşdırılıb, hesablanan:') : __('Əl ilə düzəldilib, hesablanan:') }} <span class="font-mono">{{ num($computed, 4) }}</span></div>
             @endif
             @if($canEdit)
                 <form method="POST" action="{{ route('invoices.rub.rate', $invoice) }}" x-show="rateEdit" x-collapse {{ $errors->has('fx_rate') ? '' : 'x-cloak' }} class="mt-2 space-y-1.5">

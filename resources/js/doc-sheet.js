@@ -2,6 +2,9 @@
  * Columns by the sheet's letters (see App\Support\Invoices\DocumentSheet):
  *   H = E × G · I = H × logistics / ΣH · J = (H + I) / E · K = H × commission % · M = H + I + K · L = M / E
  *   N = L × rate · O = N × E · P = ROUND(N; 2) · Q = P × E
+ * Only what the sheet rounds is rounded: the rate from the CBAR / forecast figures (to 2 digits for RUB) and P. The commercial
+ * invoice with an advance paid at the proforma's rate: advance / proforma rate = the part of ΣM already covered, the rest goes
+ * at today's rate, and P = ROUND(line's share of (advance + rest) / E; 2) — see advanceCalc().
  * A figure typed by hand stands instead of its formula (dot). Typing a figure puts the later columns back on their
  * formulas, so they follow it; a new quantity does so only with the amounts — a price typed by hand stays. With the
  * automatic calculation stopped nothing moves but the cell being typed. cfg.round: «Round» of the invoice's columns
@@ -11,20 +14,21 @@ const ALL = ['E', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'];
 // which hand-typed columns return to the formula when this one is typed
 const AFTER = {
     E: 'HIKMOQ', G: 'HIJKLMNOPQ', H: 'IJKLMNOPQ', I: 'JLMNOPQ', J: 'LMNOPQ', K: 'LMNOPQ', L: 'MNOPQ', M: 'LNOPQ', N: 'OPQ', O: 'NPQ', P: 'Q', Q: '',
-    logistics: 'IJLMNOPQ', commission: 'KLMNOPQ', rate: 'NOPQ',
+    logistics: 'IJLMNOPQ', commission: 'KLMNOPQ', rate: 'NOPQ', advance: 'PQ', proforma_rate: 'PQ',
 };
 const roundTo = (v, d) => Math.round(Number((v * 10 ** d).toPrecision(15))) / 10 ** d;   // as PHP's round(): 1.005 → 1.01
 const round2 = (v) => roundTo(v, 2);
 
 export default (cfg, fmt) => ({
     rows: [], savedGoods: 0, rnd: { ...(cfg.round || {}) }, auto: cfg.auto, at: null, seq: 0,
-    par: { logistics: '', commission: '', rate: '' },
+    par: { logistics: '', commission: '', rate: '', advance: '', proforma_rate: '' },
+    rateDigits: cfg.to === 'RUB' ? 2 : 8, paid: cfg.paid || 0,   // paid: the buyer's payments of the order, in the document's currency
     // step 3: where the rate comes from — the day's CBAR rates or a forecast (AZN per unit), as on the seller's invoice
     fx: { source: 'forecast', date: '', base: '', target: '', ...(cfg.fx || {}) }, cb: null, cbLoading: false, cbError: '', ask: null,
     freight: cfg.freight, insurance: cfg.insurance, extras: cfg.extras || [], proformaTotal: cfg.proformaTotal, savedTotal: cfg.savedTotal,
 
     init() {
-        for (const k of Object.keys(this.par)) this.par[k] = this.trim(cfg[k], k === 'rate' ? 8 : 4, 0);
+        for (const k of Object.keys(this.par)) this.par[k] = this.trim(cfg[k], k === 'rate' || k === 'proforma_rate' ? 8 : 4, 0);
         this.rows = cfg.rows.map((r) => this.row(r));
         if (this.auto) {
             this.compute();
@@ -34,7 +38,7 @@ export default (cfg, fmt) => ({
             this.rows.forEach((r, i) => { const q = cfg.rows[i].Q; if (q !== null && Math.abs(r.n.Q - q) >= 0.005) { r.t.Q = true; r.n.Q = q; } });
         }
         this.rows.forEach((r) => { r.s = { ...r.n }; });   // as the page was opened: what a save changed
-        this.savedGoods = this.sum('H');
+        this.savedGoods = this.goods();
         this.paint();
         this.loadRates(false);
     },
@@ -60,7 +64,7 @@ export default (cfg, fmt) => ({
 
     compute() {
         const log = this.num(this.par.logistics), fee = this.num(this.par.commission), rate = this.num(this.par.rate);
-        this.rows.forEach(({ n, t }) => { if (!t.H) n.H = round2(n.E * n.G); });
+        this.rows.forEach(({ n, t }) => { if (!t.H) n.H = n.E * n.G; });
         const goods = this.rows.reduce((s, r) => s + r.n.H, 0);
         const R = (k, v, d) => { const g = this.rnd[k] ?? d; return g === undefined ? v : roundTo(v, g); };
         this.rows.forEach(({ n, t }) => {
@@ -73,10 +77,23 @@ export default (cfg, fmt) => ({
             if (!t.M) n.M = R('M', t.L || (this.rnd.L !== undefined && n.E > 0) ? n.L * n.E : sum);
             if (!t.N) n.N = R('N', t.O ? per(n.O) : n.L * rate);
             if (!t.O) n.O = R('O', n.N * n.E);
-            if (!t.P) n.P = R('P', n.N, 2);
+        });
+        const adv = this.advanceCalc(), k = adv ? adv.k : 1;
+        this.rows.forEach(({ n, t }) => {
+            // with an advance the price comes from the exact figure, as on the sheet, not from a rounded N
+            if (!t.P) n.P = R('P', k === 1 ? n.N : (t.N || t.O ? n.N : n.L * rate) * k, 2);
             if (!t.Q) n.Q = R('Q', n.P * n.E, 2);
         });
     },
+    /** The advance block of the sheet; null without an advance. k: how the price differs from N because of it. */
+    advanceCalc() {
+        const advance = this.num(this.par.advance), was = this.num(this.par.proforma_rate), rate = this.num(this.par.rate), goods = this.sum('M');
+        if (!cfg.withAdvance || !(advance > 0 && was > 0 && rate > 0 && goods > 0)) return null;
+        const covered = Math.min(advance / was, goods), rest = goods - covered, restNow = rest * rate, full = covered * was + restNow;
+        return { covered, rest, restNow, full, k: was === rate ? 1 : full / (goods * rate) };
+    },
+    paidDiffers() { return this.paid > 0 && Math.abs(this.paid - this.num(this.par.advance)) >= 0.005; },
+    takePaid() { this.par.advance = this.trim(this.paid, 2, 0); this.param('advance'); },
     /** The figures into the cells; the one being typed is left alone. */
     paint() { this.rows.forEach((r) => ALL.forEach((k) => { if (this.at !== r.key + k) r.v[k] = this.show(r, k); })); },
     refresh() { if (this.auto) this.compute(); this.paint(); },
@@ -125,8 +142,9 @@ export default (cfg, fmt) => ({
         this.cbLoading = false;
         if (apply && this.fx.source === 'cbar') this.applyRates();
     },
-    applyRates() { const v = this.ratio(); if (v && this.auto) { this.par.rate = this.trim(v, 8, 0); this.param('rate'); } },
+    applyRates() { const v = roundTo(this.ratio() ?? 0, this.rateDigits); if (v > 0 && this.auto) { this.par.rate = this.trim(v, 8, 0); this.param('rate'); } },
     roundRate(d) {
+        this.rateDigits = d;
         const v = roundTo(this.ratio() ?? this.num(this.par.rate), d);
         if (v > 0) { this.par.rate = this.trim(v, 8, 0); this.param('rate'); }
     },
@@ -149,10 +167,11 @@ export default (cfg, fmt) => ({
         'GHIJKLMNO'.split('').forEach((k) => { n[k] = r.n[k]; if (r.s && Math.abs(r.n[k] - r.s[k]) >= 0.00005) b[k] = r.s[k]; });
         return JSON.stringify({ n, t: ALL.filter((k) => r.t[k]), b });
     },
-    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), round: this.rnd, fx: { source: this.fx.source, date: this.fx.date, base: this.num(this.fx.base), target: this.num(this.fx.target) } }); },
+    sheet() { return JSON.stringify({ auto: this.auto, logistics: this.num(this.par.logistics), commission: this.num(this.par.commission), rate: this.num(this.par.rate), ...(cfg.withAdvance ? { advance: this.num(this.par.advance), proforma_rate: this.num(this.par.proforma_rate) } : {}), round: this.rnd, fx: { source: this.fx.source, date: this.fx.date, base: this.num(this.fx.base), target: this.num(this.fx.target) } }); },
     sum(k) { return this.rows.reduce((s, r) => s + (r.n[k] || 0), 0); },
     /** The change of the purchase amount: our debt to the seller follows it. */
-    goodsDiff() { return round2(this.sum('H') - this.savedGoods); },
+    goodsDiff() { return round2(this.goods() - this.savedGoods); },
+    goods() { return this.rows.reduce((s, r) => s + round2(r.n.H || 0), 0); },
     subtotal() { return round2(this.rows.reduce((s, r) => s + round2(r.n.Q || 0), 0)); },
     total() { return round2(this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)); },
     diff() { return this.proformaTotal === null ? null : round2(this.total() - this.proformaTotal); },

@@ -55,4 +55,30 @@
             </div>
         </section>
     </div>
+    @if($doc->kind === 'commercial')
+        {{-- The advance paid at the proforma's rate: only the rest is converted at the rate above --}}
+        <section class="card p-4 space-y-3" data-testid="sheet-advance">
+            <div>
+                <h4 class="step-title">{{ __('Alıcının avansı') }}</h4>
+                <p class="step-sub">{{ __('Avans proformanın məzənnəsi ilə, qalan hissə yeni məzənnə ilə hesablanır.') }}</p>
+            </div>
+            <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div><label class="field-label" for="sheet-advance">{{ __('Avans') }}, {{ $to }}</label>
+                    <input id="sheet-advance" x-model="par.advance" @input="param('advance')" :disabled="!auto" inputmode="decimal" autocomplete="off" class="input font-mono text-right !mt-1.5">
+                    <p class="text-xs text-muted mt-1.5" x-show="paidDiffers()" x-cloak>{{ __('Sifarişə daxil olub:') }} <span class="font-mono text-ink" x-text="fmt(paid)"></span> {{ currency_symbol($to) }}
+                        <button type="button" class="btn btn-secondary btn-sm !h-7 ml-1" :disabled="!auto" @click="takePaid()">{{ __('Avans kimi götür') }}</button></p></div>
+                <div><label class="field-label" for="sheet-proforma-rate">{{ __('Proformanın məzənnəsi') }}</label>
+                    <input id="sheet-proforma-rate" x-model="par.proforma_rate" @input="param('proforma_rate')" :disabled="!auto" inputmode="decimal" autocomplete="off" class="input font-mono text-right !mt-1.5"></div>
+                <template x-if="advanceCalc()">
+                    <dl class="sm:col-span-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-xs self-end [&_dt]:text-muted [&_dd]:font-mono [&_dd]:text-right">
+                        <dt>{{ __('Avans') }}, {{ $cur }}</dt><dd x-text="fmt(advanceCalc()?.covered)"></dd>
+                        <dt>{{ __('Qalan hissə') }}, {{ $cur }}</dt><dd x-text="fmt(advanceCalc()?.rest)"></dd>
+                        <dt>{{ __('Qalan hissə yeni məzənnə ilə') }}, {{ $to }}</dt><dd x-text="fmt(advanceCalc()?.restNow)"></dd>
+                        <dt>{{ __('Yekun (avans + qalan)') }}, {{ $to }}</dt><dd x-text="fmt(advanceCalc()?.full)"></dd>
+                        <dt class="!text-ink font-semibold">{{ __('Ödənilməlidir') }}, {{ $to }}</dt><dd class="font-semibold" x-text="fmt(Math.max(0, total() - num(par.advance)))"></dd>
+                    </dl>
+                </template>
+            </div>
+        </section>
+    @endif
 </div>

@@ -11,7 +11,7 @@ use App\Models\SalesDocument;
  * E quantity, G unit price, H total, I logistics, J unit+log, K commission, L unit CCL, M total CCL, N unit RUR,
  * O total RUR, P unit RUR rounded (the document's price), Q its total.
  * Worked out live in the browser (resources/js/doc-sheet.js); a line keeps its figures in `calc`: n — the figures,
- * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, round (letter => digits), fx (where the rate comes from), base (what it started from).
+ * t — the columns typed by hand, b — the figures this save changed, as they stood before it (for RevisionDetails). The document's `sheet`: auto, logistics, commission, rate, round (letter => digits), fx (where the rate comes from), advance and proforma_rate (commercial: what the buyer paid at the proforma's rate), base (what it started from).
  */
 class DocumentSheet
 {
@@ -47,6 +47,24 @@ class DocumentSheet
         return ['rows' => $rows, 'auto' => (bool) ($sheet['auto'] ?? true), 'round' => (object) ($sheet ? self::digits($sheet['round'] ?? null) : self::rounding($inv)),
             'from' => $inv->currency, 'to' => $doc->currency, 'fx' => self::fx($sheet['fx'] ?? null, $inv)]
             + array_map('floatval', array_intersect_key($sheet ?? [], array_flip(['logistics', 'commission', 'rate']))) + self::params($doc);
+    }
+
+    /**
+     * The advance block of the commercial invoice: the part paid beforehand stays at the proforma's rate, only the rest is
+     * converted at the invoice's own. A document not saved with its table yet starts from the buyer's payments; a saved one
+     * keeps its figure and only shows what was paid. $pay: InvoicePayments::for($doc).
+     */
+    public static function advance(SalesDocument $doc, ?array $pay, mixed $oldSheet = null): array
+    {
+        if ($doc->kind !== 'commercial') {
+            return ['withAdvance' => false];
+        }
+        $sheet = self::decode($oldSheet) ?? $doc->sheet;
+        $paid = (float) ($pay['paid'][$doc->currency] ?? 0);
+        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first();
+        $rate = (float) ($proforma?->sheet['rate'] ?? 0) ?: (float) $doc->sourceInvoice->fx_rate;
+
+        return ['withAdvance' => true, 'paid' => $paid, 'advance' => (float) ($sheet ? $sheet['advance'] ?? 0 : $paid), 'proforma_rate' => (float) ($sheet['proforma_rate'] ?? 0) ?: $rate];
     }
 
     /** The invoice's own inputs of the calculation. @return array{logistics: float, commission: float, rate: float} */
@@ -128,9 +146,10 @@ class DocumentSheet
         }
         $num = fn ($k) => is_numeric($s[$k] ?? null) && $s[$k] >= 0 && $s[$k] < 1e12 ? (float) $s[$k] : 0.0;
 
-        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate'), 'round' => self::digits($s['round'] ?? null), 'fx' => self::postedFx($s['fx'] ?? null),
+        return ['auto' => (bool) ($s['auto'] ?? true), 'logistics' => $num('logistics'), 'commission' => $num('commission'), 'rate' => $num('rate')]
+            + ($doc->kind === 'commercial' ? ['advance' => $num('advance'), 'proforma_rate' => $num('proforma_rate')] : []) + ['round' => self::digits($s['round'] ?? null), 'fx' => self::postedFx($s['fx'] ?? null),
             'seller_logistics' => (float) $doc->sourceInvoice->logistics_total,   // see PlannedLogistics
-            'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate']))];
+            'base' => array_intersect_key($doc->sheet ?? self::params($doc), array_flip(['logistics', 'commission', 'rate', 'advance'])) + ($doc->kind === 'commercial' ? ['advance' => 0.0] : [])];
     }
 
     /** A posted line's `calc`, checked. @return array{n: array<string, float>, t: list<string>, b?: array<string, float>} */

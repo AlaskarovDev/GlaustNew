@@ -38,7 +38,7 @@
                 <th class="min-w-[84px] !text-right">Quantity</th><th class="min-w-[54px]">UOM</th>
                 @foreach($cols as $k => [$label, $formula, $w])
                     <th class="{{ $w }} !text-right {{ $headTint[$k] ?? '' }}">{{ $label }}@if($k === 'K') <span x-text="par.commission + '%'"></span>@endif
-                        @if($formula)<span class="block mt-0.5 font-mono text-[10px] font-normal opacity-70" x-text="rnd.{{ $k }} === undefined ? {{ \Illuminate\Support\Js::from($formula) }} : 'ROUND({{ $k === 'P' ? 'N' : $formula }}; ' + rnd.{{ $k }} + ')'">{{ $formula }}</span>@endif
+                        @if($formula)<span class="block mt-0.5 font-mono text-[10px] font-normal opacity-70" x-text="{{ $k === 'P' && $doc->kind === 'commercial' ? '(advanceCalc()?.k ?? 1) !== 1 ? '.\Illuminate\Support\Js::from(__('ROUND(yekun / E; 2)')).' : ' : '' }}rnd.{{ $k }} === undefined ? {{ \Illuminate\Support\Js::from($formula) }} : 'ROUND({{ $k === 'P' ? 'N' : $formula }}; ' + rnd.{{ $k }} + ')'">{{ $formula }}</span>@endif
                         @if($canEdit && ! in_array($k, ['G', 'H'], true))<button type="button" class="btn btn-sm mt-1 !h-6 !px-2 !text-[11px]" :class="rnd.{{ $k }} === undefined ? 'btn-secondary' : 'btn-primary'" :disabled="!auto" aria-haspopup="dialog"
                             @click="askRound('{{ $k }}', {{ \Illuminate\Support\Js::from($label) }})" x-text="rnd.{{ $k }} === undefined ? 'Round' : 'Round: ' + rnd.{{ $k }}">Round</button>@endif</th>
                 @endforeach

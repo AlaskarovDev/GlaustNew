@@ -127,7 +127,7 @@ class RevisionDetails
     {
         $rows = [];
         if ($sheet) {
-            foreach (['logistics' => __('Logistika xərci').' ('.$doc->sourceInvoice?->currency.')', 'commission' => __('Komissiya faizi').' (%)', 'rate' => __('Məzənnə')] as $k => $label) {
+            foreach (['logistics' => __('Logistika xərci').' ('.$doc->sourceInvoice?->currency.')', 'commission' => __('Komissiya faizi').' (%)', 'rate' => __('Məzənnə'), 'advance' => __('Avans').' ('.$currency.')'] as $k => $label) {
                 $a = $sheet['base'][$k] ?? null;
                 $b = (float) ($sheet[$k] ?? 0);
                 if ($a !== null && abs((float) $a - $b) >= 0.000001) {

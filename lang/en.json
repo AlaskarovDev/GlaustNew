@@ -3929,5 +3929,16 @@
     "Mədaxil olmayıb": "No payment received",
     "Logistika ödənilməyib": "Logistics not paid",
     "Logistika tam ödənilməyib, qalıq": "Logistics not fully paid, left",
-    "Çatışmayanlar": "What is missing"
+    "Çatışmayanlar": "What is missing",
+    "Yuvarlaqlaşdırılıb, hesablanan:": "Rounded, computed:",
+    "ROUND(yekun / E; 2)": "ROUND(final / E; 2)",
+    "Alıcının avansı": "Buyer's advance",
+    "Avans proformanın məzənnəsi ilə, qalan hissə yeni məzənnə ilə hesablanır.": "The advance is counted at the proforma's rate, the rest at the new rate.",
+    "Avans": "Advance",
+    "Sifarişə daxil olub:": "Received on the order:",
+    "Avans kimi götür": "Take as the advance",
+    "Proformanın məzənnəsi": "Proforma's rate",
+    "Qalan hissə": "The rest",
+    "Qalan hissə yeni məzənnə ilə": "The rest at the new rate",
+    "Yekun (avans + qalan)": "Final (advance + rest)"
 }

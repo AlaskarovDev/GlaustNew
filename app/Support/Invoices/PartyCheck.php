@@ -22,8 +22,27 @@ class PartyCheck
         'print', 'printing', 'packaging', 'paper', 'export', 'import', 'machinery', 'maschinenbau', 'technology', 'technologies', 'tech', 'service', 'services', 'holding', 'systems',
         'products', 'chemical', 'chemicals', 'ink', 'inks', 'line', 'new', 'china', 'baku', 'azerbaijan', 'turkey', 'russia', 'europe', 'shanghai', 'shandong', 'self', 'adhesives', 'solutions'];
 
-    /** @return list<array{side: string, found: string, expected: string, other: ?string}> */
+    /** @return list<array{side: string, found: string, expected: string, other: ?string, file?: string}> */
     public static function warnings(array $analysis, Deal $deal, ?User $user = null): array
+    {
+        if (empty($analysis['documents'])) {
+            return self::of($analysis, $deal, $user);
+        }
+        $out = [];
+        foreach ($analysis['documents'] as $d) {   // several documents in one invoice: each is checked
+            foreach (self::of($d, $deal, $user) as $w) {
+                $out[] = $w + ['file' => $d['name']];
+            }
+        }
+        $currencies = array_filter(array_column($analysis['documents'], 'currency', 'name'));
+        if (count(array_unique($currencies)) > 1) {   // one invoice has one currency; the amounts are not converted
+            $out[] = ['side' => 'currency', 'found' => implode(', ', array_map(fn ($n, $c) => $n.' — '.$c, array_keys($currencies), $currencies)), 'expected' => '', 'other' => null];
+        }
+
+        return $out;
+    }
+
+    private static function of(array $analysis, Deal $deal, ?User $user): array
     {
         $out = [];
         $seller = trim((string) ($analysis['seller'] ?? ''));

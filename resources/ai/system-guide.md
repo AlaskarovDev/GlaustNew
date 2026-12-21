@@ -281,7 +281,9 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Path:** Trade → «Data» → «Satıcının fakturasını import et (istənilən Excel)». Needs projects create.
 - No template is needed. The seller's own Excel file is uploaded as it is (.xlsx, .xls or .csv, up to 10 MB).
 - **Steps:**
-  1. Click «Excel faylını seçin (.xlsx)» and choose the file.
+  1. Click «Excel və ya PDF fayllarını seçin (.xlsx, .pdf)» and choose one file or several (up to 10; choosing again adds more, ✕ removes one).
+     - **Several documents:** the goods of all of them become **one** invoice (and so one proforma, specification and Commercial Invoice). The review shows a table «N sənəd oxundu — malların hamısı bir fakturada» with each document's number, date, lines and total; the «Proforma №» column says which document a line is from. The invoice's number joins theirs («10040 + 10041») and can be changed; its date is the latest of them; all files are attached to it. Different payment terms become parts of the whole. Different currencies give a warning: amounts are not converted, import that document separately. To get separate invoices, import the documents one by one.
+     - If AI cannot read a document, the page names it; «Yenidən oxu» reads only what is missing.
   2. Set «Faktura tarixi» (not in the future).
   3. Click «Yüklə və analiz et».
   4. The review screen «Satıcının fakturası — yoxlayın və təsdiq edin» opens. Nothing is saved yet.
@@ -297,7 +299,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   5. Click «Uyğundur — təsdiq et və yarat», or «Ləğv et».
 - **Rules:**
   - All or nothing. If any row has errors, nothing is saved and the rows are listed.
-  - One file may contain several proformas, through the «Proforma №» column. Each becomes its own invoice.
+  - One file uploaded alone may contain several proformas, through the «Proforma №» column. Each becomes its own invoice.
   - A proforma number that already exists in this Trade is not imported again.
   - The invoice's AZN value uses the CBAR rate of the invoice date. If the rate is missing, the invoice is not saved.
   - The uploaded file is attached to the invoice.

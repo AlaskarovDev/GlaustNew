@@ -390,7 +390,7 @@ class DealInvoiceTest extends TestCase
         $this->get($url)->assertOk()->assertSee(__('AI oxudu'))->assertSee('Arconvert')->assertSee('WATERPROOF WHITE FSC SH6020 PLUS', false)
             ->assertSee('value="'.$date.'"', false)->assertSee('PVF26077082')->assertSee('recalc(r)', false);
         // the final amount printed differs from the lines: shown with its reason, and a choice to spread it
-        $this->get($url)->assertSee('data-testid="total-differs"', false)->assertSee('docTotal: 139896.96', false)->assertSee('Endirim 2% −'.num(2855.04));
+        $this->get($url)->assertSee('data-testid="total-differs"', false)->assertSee('139896.96', false)->assertSee('Endirim 2% −'.num(2855.04));
         // the document's number is on every line without its own; a line's own number stays
         $two = \App\Support\Invoices\InvoicePdfReader::analysis(['lines' => [$answer['lines'][0], ['proforma' => 'PVF-OTHER'] + $answer['lines'][0]]] + $answer);
         $this->assertSame(['PVF26077082', 'PVF-OTHER'], array_column(\App\Support\Invoices\AnyInvoiceSheet::rows($two['raw'], $two['map']), 'proforma'));
@@ -423,6 +423,66 @@ class DealInvoiceTest extends TestCase
         $this->get($url)->assertOk()->assertSee(__('Faktura oxunmadı'))->assertSee(__('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'));
         $this->post($url, [])->assertRedirect($url);
         $this->assertSame(1, $this->inTenant($admin, fn () => Invoice::count()));
+    }
+
+    /** Several documents uploaded together (an Excel and a PDF): one review, one invoice with the goods of all of them. */
+    public function test_several_documents_become_one_invoice(): void
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $this->actingAs($admin);
+        $admin->company->putSetting('ai.anthropic_key', Crypt::encryptString('sk-ant-test'));
+        $admin->company->save();
+        $pdf = function (string $name, string $mark) {
+            $path = tempnam(sys_get_temp_dir(), 'pvf');
+            file_put_contents($path, "%PDF-1.4\n%$mark\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+
+            return new UploadedFile($path, $name, 'application/pdf', null, true);
+        };
+        $line = ['proforma' => '', 'line_no' => '1', 'product_code' => '', 'description' => 'White film', 'hs_code' => '', 'quantity' => '100', 'uom' => 'M2', 'unit_price' => '2', 'total' => '200.00'];
+        $answer = ['number' => 'P-900', 'invoice_date' => '', 'currency' => 'EUR', 'seller' => '', 'notes' => '', 'seller_vat' => '', 'buyer' => '', 'buyer_vat' => '', 'payment_terms' => '100% avans',
+            'payments' => [['percent' => '100', 'amount' => '', 'note' => 'avans', 'due_date' => '']], 'document_total' => '180.00', 'adjustments' => [], 'lines' => [$line]];
+        $claude = function (int $status = 200) use ($answer) {
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake(['api.anthropic.com/*' => $status === 200 ? Http::response(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode($answer)]], 'usage' => []])
+                : Http::response(['error' => ['message' => 'busy']], $status)]);
+            $this->fakeCbar();
+        };
+        $send = fn (array $files) => $this->post(route('invoices.import', $deal), ['files' => $files, 'invoice_date' => now()->subDay()->toDateString()]);
+
+        $send([$pdf('a.pdf', 'x'), $pdf('b.pdf', 'x')])->assertSessionHasErrors('file');   // the same document twice
+
+        // Claude is busy: the page says which document, and reading again takes only that one
+        $claude(529);
+        $url = $send([$this->companySheet(self::ROWS), $pdf('film.pdf', 'x')])->assertSessionHasNoErrors()->assertSessionMissing('error')->headers->get('Location');
+        $this->get($url)->assertOk()->assertSee('film.pdf:')->assertSee('Yenidən oxu');
+        $claude();
+        $this->post($url.'/retry')->assertRedirect($url);
+
+        $this->get($url)->assertOk()->assertSee('data-testid="documents"', false)->assertSee('2 sənəd oxundu')->assertSee('221619 + P-900')->assertSee('White film')->assertSee('data-testid="total-differs"', false);
+        $this->post($url, [])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $inv = $this->inTenant($admin, fn () => Invoice::with('items', 'attachments')->sole());
+        $goods = array_sum(array_column(self::ROWS, 7));
+        $this->assertSame(['221619 + P-900', count(self::ROWS) + 1, 'EUR'], [$inv->number, $inv->items->count(), $inv->currency]);
+        $this->assertEqualsWithDelta($goods + 200, (float) $inv->total, 0.011);
+        $this->assertSame(range(1, count(self::ROWS) + 1), $inv->items->pluck('line_no')->map(fn ($n) => (int) $n)->all(), 'numbered through');
+        $this->assertSame(['film.pdf', 'proforma.xlsx'], $inv->attachments->pluck('original_name')->sort()->values()->all());
+        $this->assertEqualsWithDelta(180 / ($goods + 180) * 100, (float) $inv->instalments()->sole()->percent, 0.001, 'the terms of one document cover its share');
+
+        // one of them alone is already here
+        $url = $send([$pdf('film.pdf', 'x')])->headers->get('Location');
+        $this->post($url, [])->assertSessionHas('error', fn ($m) => str_contains($m, 'P-900'));
+
+        // many lines come as one field; different currencies need a confirmation
+        $rows = array_map(fn ($i) => ['description' => 'Item '.$i, 'quantity' => 1, 'unit_price' => 1, 'total' => 1], range(1, 600));
+        $this->post($url, ['number' => 'P-901', 'rows_json' => json_encode($rows)])->assertSessionMissing('error');
+        $this->assertSame(600, $this->inTenant($admin, fn () => Invoice::where('number', 'P-901')->sole()->items()->count()));
+        $two = \App\Support\Invoices\InvoiceBundle::combine([['name' => 'a.pdf', 'analysis' => \App\Support\Invoices\InvoicePdfReader::analysis($answer)],
+            ['name' => 'b.pdf', 'analysis' => \App\Support\Invoices\InvoicePdfReader::analysis(['number' => 'P-2', 'currency' => 'USD'] + $answer)]]);
+        $this->assertSame('100', (string) $two['payments'][0]['percent'], 'the same terms stay as they are');
+        $this->assertSame(['currency'], $this->inTenant($admin, fn () => array_column(\App\Support\Invoices\PartyCheck::warnings($two, $deal), 'side')));
     }
 
     /** The terms read with the invoice: parts, a reminder for the dated one, closed when it is paid; edited on the invoice. */

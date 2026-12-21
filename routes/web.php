@@ -217,6 +217,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/deals/{deal}/invoices/import', [InvoiceController::class, 'import'])->name('invoices.import');
         Route::get('/deals/{deal}/invoices/import/{token}', [InvoiceController::class, 'importReview'])->name('invoices.import.review');
         Route::post('/deals/{deal}/invoices/import/{token}', [InvoiceController::class, 'importConfirm'])->name('invoices.import.confirm');
+        Route::post('/deals/{deal}/invoices/import/{token}/retry', [InvoiceController::class, 'importRetry'])->name('invoices.import.retry');
         Route::post('/deals/{deal}/invoices/manual', [InvoiceController::class, 'manual'])->name('invoices.manual');
         Route::post('/invoices/{invoice}/final', [InvoiceController::class, 'final'])->name('invoices.final');
         Route::delete('/invoices/{invoice}/final', [InvoiceController::class, 'clearFinal'])->name('invoices.final.clear');

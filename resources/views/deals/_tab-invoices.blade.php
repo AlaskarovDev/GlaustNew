@@ -72,20 +72,34 @@
                 </div>
             </form>
 
-            <form method="POST" action="{{ route('invoices.import', $deal) }}" x-show="importing" x-collapse @if($supplierInvoices->isNotEmpty() && ! session('import_errors') && ! $errors->has('file')) x-cloak @endif enctype="multipart/form-data" class="p-5 border-t border-line bg-surface-2/50" x-data="{ name: '', busy: false }" @submit="busy = true">
+            <form method="POST" action="{{ route('invoices.import', $deal) }}" x-show="importing" x-collapse @if($supplierInvoices->isNotEmpty() && ! session('import_errors') && ! $errors->has('file')) x-cloak @endif enctype="multipart/form-data" class="p-5 border-t border-line bg-surface-2/50" x-data="{
+                files: [], busy: false,
+                {{-- choosing again adds to what is chosen; the field itself always holds the whole list --}}
+                add(list) { for (const f of Array.from(list || [])) if (! this.files.some(x => x.name === f.name && x.size === f.size)) this.files.push(f); this.files = this.files.slice(0, {{ \App\Support\Invoices\InvoiceBundle::MAX_FILES }}); this.sync(); },
+                remove(i) { this.files.splice(i, 1); this.sync(); },
+                sync() { const d = new DataTransfer(); this.files.forEach(f => d.items.add(Alpine.raw(f))); this.$refs.files.files = d.files; },
+                pdf(n) { return /\.(pdf|png|jpe?g|webp)$/i.test(n); },
+                label() { return this.files.length === 0 ? @js(__('Excel və ya PDF fayllarını seçin (.xlsx, .pdf)')) : (this.files.length === 1 ? this.files[0].name : @js(__(':n sənəd seçildi')).replace(':n', this.files.length)); },
+             }" @submit="busy = true">
                 @csrf
                 <h3 class="text-sm font-semibold mb-1">{{ __('Satıcının fakturasını import et (Excel və ya PDF)') }}</h3>
-                <p class="text-xs text-muted mb-4">{{ __('Satıcının öz faylını olduğu kimi yükləyin — şablon tələb olunmur. Excel-də sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır; PDF-i və ya fakturanın şəklini AI oxuyub bizim formaya salır (ölçülər təsvirə yazılır). Hər iki halda təsdiqdən əvvəl sizə göstərilir.') }}</p>
+                <p class="text-xs text-muted mb-4">{{ __('Satıcının öz faylını olduğu kimi yükləyin — şablon tələb olunmur. Excel-də sistem lazım olan sütunları (təsvir, miqdar, vahid, qiymət, məbləğ, HS kodu, nömrə) özü tapır; PDF-i və ya fakturanın şəklini AI oxuyub bizim formaya salır (ölçülər təsvirə yazılır). Hər iki halda təsdiqdən əvvəl sizə göstərilir.') }} <b class="font-medium text-ink-2">{{ __('Bir neçə sənəd seçsəniz (:n-a qədər), onların bütün malları bir fakturada birləşir.', ['n' => \App\Support\Invoices\InvoiceBundle::MAX_FILES]) }}</b></p>
                 <div class="grid sm:grid-cols-[1fr_180px_auto] gap-3 items-end">
                     <label class="flex items-center gap-3 h-10 px-3 rounded-[10px] border border-dashed border-line-strong bg-surface cursor-pointer hover:border-brand min-w-0">
-                        <x-icon name="sheet" class="size-5 text-success shrink-0" x-show="!/\.(pdf|png|jpe?g|webp)$/i.test(name)"/>
-                        <x-icon name="file-pdf" class="size-5 text-danger shrink-0" x-show="/\.(pdf|png|jpe?g|webp)$/i.test(name)" x-cloak/>
-                        <span class="text-sm truncate" :class="!name && 'text-faint'" x-text="name || {{ \Illuminate\Support\Js::from(__('Excel və ya PDF faylını seçin (.xlsx, .pdf)')) }}"></span>
-                        <input type="file" name="file" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" class="sr-only" required @change="name = $event.target.files[0]?.name">
+                        <x-icon name="sheet" class="size-5 text-success shrink-0" x-show="! files.length || ! files.every(f => pdf(f.name))"/>
+                        <x-icon name="file-pdf" class="size-5 text-danger shrink-0" x-show="files.length && files.every(f => pdf(f.name))" x-cloak/>
+                        <span class="text-sm truncate" :class="! files.length && 'text-faint'" x-text="label()"></span>
+                        <input type="file" name="files[]" multiple x-ref="files" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" class="sr-only" required @change="add($event.target.files)">
                     </label>
                     <x-input name="invoice_date" type="date" :label="__('Faktura tarixi')" :value="today()" required :max="today()->format('Y-m-d')"/>
                     <button class="btn btn-primary" :disabled="busy"><x-icon name="upload" class="size-4"/> {{ __('Yüklə və analiz et') }}</button>
                 </div>
+                <ul class="mt-3 flex flex-wrap gap-2" x-show="files.length > 1" x-cloak>
+                    <template x-for="(f, i) in files" :key="f.name + f.size">
+                        <li class="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs"><span class="truncate max-w-[260px]" x-text="f.name"></span>
+                            <button type="button" class="text-danger" @click="remove(i)" aria-label="{{ __('Sil') }}"><x-icon name="x" class="size-3.5"/></button></li>
+                    </template>
+                </ul>
                 @error('file')<p class="field-error">{{ $message }}</p>@enderror
                 @if($importErrors)
                     <div class="mt-4 rounded-xl border border-danger/30 bg-danger-soft/40 p-4" role="alert">

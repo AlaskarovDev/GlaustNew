@@ -3,6 +3,8 @@
 namespace App\Support\Invoices;
 
 use App\Support\Packing\PackingAi;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -47,28 +49,59 @@ TXT;
         return in_array(strtolower($ext), self::EXTENSIONS, true);
     }
 
-    /** @return array the analysis, shaped as AnyInvoiceSheet::analyze plus {ai: true, invoice_date, seller, notes, usage} */
-    public function read(string $path, string $name): array
+    private const AT_ONCE = 3;
+
+    /**
+     * Each document in a request of its own, a few at a time.
+     *
+     * @param  array<int, array{path: string, name: string}>  $docs
+     * @return array{0: array<int, array>, 1: array<int, string>} analyses and errors by the documents' keys
+     */
+    public function readMany(array $docs): array
     {
-        $key = PackingAi::key();
-        if (! $key) {
-            throw new RuntimeException(__('Claude API açarı daxil edilməyib: Tənzimləmələr → AI.'));
+        $done = $errors = [];
+        foreach (array_chunk($docs, self::AT_ONCE, true) as $chunk) {
+            $key = PackingAi::key();
+            if (! $key) {
+                throw new RuntimeException(__('Claude API açarı daxil edilməyib: Tənzimləmələr → AI.'));
+            }
+            $answers = Http::pool(fn (Pool $pool) => collect($chunk)->map(fn ($d, $i) => $pool->as((string) $i)
+                ->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2026-10-21', 'anthropic-beta' => 'server-side-fallback-2026-07-01'])
+                ->acceptJson()->timeout(600)->connectTimeout(20)->post(PackingAi::ENDPOINT, self::request($d['path'], $d['name'])))->all());
+            foreach ($chunk as $i => $d) {
+                $res = $answers[$i] ?? null;
+                try {
+                    $done[$i] = $res instanceof Response ? self::parse($res, $d['name']) : throw new RuntimeException(__('Claude ilə əlaqə alınmadı — yenidən cəhd edin.'));
+                } catch (RuntimeException $e) {
+                    $errors[$i] = $e->getMessage();
+                }
+            }
         }
+
+        return [$done, $errors];
+    }
+
+    private static function request(string $path, string $name): array
+    {
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $data = base64_encode((string) file_get_contents($path));
         $block = $ext === 'pdf'
             ? ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $data]]
             : ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][$ext] ?? 'image/jpeg', 'data' => $data]];
 
-        $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2026-10-21', 'anthropic-beta' => 'server-side-fallback-2026-07-01'])
-            ->acceptJson()->timeout(600)->connectTimeout(20)->post(PackingAi::ENDPOINT, [
-                'model' => PackingAi::MODEL,
-                'max_tokens' => 32000,
-                'fallbacks' => 'default',
-                'system' => self::SYSTEM,
-                'output_config' => ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
-                'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => 'File: '.$name], $block, ['type' => 'text', 'text' => 'Read this invoice into the columns.']]]],
-            ]);
+        return [
+            'model' => PackingAi::MODEL,
+            'max_tokens' => 32000,
+            'fallbacks' => 'default',
+            'system' => self::SYSTEM,
+            'output_config' => ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
+            'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => 'File: '.$name], $block, ['type' => 'text', 'text' => 'Read this invoice into the columns.']]]],
+        ];
+    }
+
+    /** @return array the analysis, shaped as AnyInvoiceSheet::analyze plus {ai: true, invoice_date, seller, notes, usage} */
+    private static function parse(Response $res, string $name): array
+    {
         if ($res->failed()) {
             throw new RuntimeException(match ($res->status()) {
                 401, 403 => __('Claude API açarı qəbul edilmədi — Tənzimləmələr → AI-da yoxlayın.'),

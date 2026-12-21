@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Company;
+use App\Support\Invoices\InvoiceBundle;
 use App\Support\Invoices\InvoicePdfReader;
 use App\Support\Tenancy\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Claude reads the seller's invoice PDF of a pending import (started right after the upload's response). The import's
+ * Claude reads the seller's invoice PDFs of a pending import (started right after the upload's response). The import's
  * JSON carries the status the review page follows: reading → ready | failed. Runs once.
  */
 class ReadInvoicePdf implements ShouldQueue
@@ -41,8 +42,17 @@ class ReadInvoicePdf implements ShouldQueue
             $import['started_at'] = now()->toIso8601String();
             $disk->put($meta, json_encode($import, JSON_UNESCAPED_UNICODE));
             try {
-                $analysis = $reader->read($disk->path('imports/'.$this->companyId.'/'.$this->token.'.'.$import['ext']), $import['name']);
-                $import = ['status' => 'ready', 'analysis' => $analysis] + $import;
+                $files = InvoiceBundle::files($import, $this->token);
+                $unread = array_filter($files, fn ($f) => empty($f['analysis']));
+                [$read, $errors] = $reader->readMany(array_map(fn ($f) => ['path' => $disk->path('imports/'.$this->companyId.'/'.$f['stored']), 'name' => $f['name']], $unread));
+                foreach ($read as $i => $analysis) {
+                    $files[$i]['analysis'] = $analysis;
+                }
+                $import = ['files' => $files] + $import;   // what was read stays read: trying again takes only the rest
+                if ($errors) {
+                    throw new \RuntimeException(implode(' · ', count($files) > 1 ? array_map(fn ($i, $m) => $files[$i]['name'].': '.$m, array_keys($errors), $errors) : $errors));
+                }
+                $import = ['status' => 'ready', 'analysis' => InvoiceBundle::combine($files)] + $import;
             } catch (\Throwable $e) {
                 if (! $e instanceof \RuntimeException) {
                     Log::warning('invoice-pdf', ['token' => $this->token, 'error' => $e->getMessage()]);

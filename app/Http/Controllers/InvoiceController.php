@@ -13,6 +13,7 @@ use App\Rules\SpreadsheetFile;
 use App\Jobs\ReadInvoicePdf;
 use App\Support\Invoices\AnyInvoiceSheet;
 use App\Support\Invoices\DocumentNumber;
+use App\Support\Invoices\InvoiceBundle;
 use App\Support\Invoices\InvoicePdfReader;
 use App\Support\Invoices\PartyCheck;
 use App\Support\Invoices\PaymentPlan;
@@ -22,10 +23,14 @@ use App\Support\Invoices\SupplierInvoiceSheet;
 use App\Tables\Column;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,64 +53,96 @@ class InvoiceController extends Controller
     public function import(Request $request, Deal $deal): RedirectResponse
     {
         $this->authorize('projects.create');
-        // a PDF (or a photo of the invoice) is read by Claude; a spreadsheet by its headers
-        $pdf = InvoicePdfReader::accepts((string) $request->file('file')?->getClientOriginalExtension());
-        $request->validate([
-            'file' => $pdf ? ['required', 'file', 'max:20480', 'mimes:pdf,png,jpg,jpeg,webp'] : ['required', 'file', 'max:10240', new SpreadsheetFile],
-            'invoice_date' => ['required', 'date', 'before_or_equal:today'],
-        ], [], ['file' => __('Faktura faylı'), 'invoice_date' => __('Faktura tarixi')]);
+        // several documents together: their goods become one invoice (see InvoiceBundle)
+        $files = array_values(array_filter(Arr::wrap($request->file('files') ?: $request->file('file'))));
+        $request->validate(['invoice_date' => ['required', 'date', 'before_or_equal:today']], [], ['invoice_date' => __('Faktura tarixi')]);
+        $refuse = fn (string $m) => throw ValidationException::withMessages(['file' => $m]);
+        if (! $files) {
+            $refuse(__('Faktura faylını seçin.'));
+        }
+        if (count($files) > InvoiceBundle::MAX_FILES) {
+            $refuse(__('Bir dəfəyə ən çoxu :n sənəd seçmək olar.', ['n' => InvoiceBundle::MAX_FILES]));
+        }
+        $pdf = fn (UploadedFile $f) => InvoicePdfReader::accepts((string) $f->getClientOriginalExtension());   // a PDF (or a photo) is read by Claude; a spreadsheet by its headers
+        $seen = [];
+        foreach ($files as $f) {
+            $label = count($files) > 1 ? '«'.$f->getClientOriginalName().'»' : __('Faktura faylı');
+            Validator::make(['file' => $f], ['file' => $pdf($f) ? ['required', 'file', 'max:20480', 'mimes:pdf,png,jpg,jpeg,webp'] : ['required', 'file', 'max:10240', new SpreadsheetFile]], [], ['file' => $label])->validate();
+            $hash = md5_file($f->getRealPath());
+            if (isset($seen[$hash])) {
+                $refuse(__('Eyni sənəd iki dəfə seçilib: :a və :b.', ['a' => $seen[$hash], 'b' => $f->getClientOriginalName()]));
+            }
+            $seen[$hash] = $f->getClientOriginalName();
+        }
 
         // The seller is needed (the invoice is theirs); the purchase contract is optional.
         if (! $deal->supplier_id) {
             return back()->with('error', __('Satıcının fakturası üçün əvvəlcə sifarişdə satıcını («Satıcı tərəf») seçin.'));
         }
-
-        $file = $request->file('file');
-        if ($pdf) {
-            return $this->importPdf($request, $deal);
-        }
-        try {
-            $analysis = AnyInvoiceSheet::analyze($file->getRealPath());
-        } catch (\Throwable $e) {
-            report($e);
-
-            return back()->with('error', __('Fayl Excel kimi oxunmadı (.xlsx, .xls və ya .csv olmalıdır).'));
-        }
-        // no number in the sheet: the one in the file's name, to be checked on the review
-        if (! $analysis['number'] && ! isset($analysis['map']['proforma']) && ($fromName = DocumentNumber::fromFileName($file->getClientOriginalName()))) {
-            $analysis = ['number' => $fromName, 'number_from_name' => true] + $analysis;
+        $toRead = array_filter($files, $pdf);
+        if ($toRead && ! PackingAi::configured()) {
+            return back()->with('error', __('PDF fakturanı AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır. Excel faylını isə açarsız yükləmək olar.'));
         }
 
         $token = (string) Str::uuid();
-        $dir = self::importDir();
-        $file->storeAs($dir, $token.'.'.(strtolower($file->getClientOriginalExtension()) ?: 'xlsx'), 'local');
-        Storage::disk('local')->put($dir.'/'.$token.'.json', json_encode([
-            'deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr($file->getClientOriginalName(), 0, 190),
-            'ext' => strtolower($file->getClientOriginalExtension()) ?: 'xlsx', 'mime' => $file->getMimeType(), 'size' => $file->getSize(),
-            'invoice_date' => $request->input('invoice_date'), 'analysis' => $analysis,
-        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        $list = [];
+        foreach ($files as $i => $f) {
+            $name = $f->getClientOriginalName();
+            $analysis = null;
+            if (! $pdf($f)) {
+                try {
+                    $analysis = AnyInvoiceSheet::analyze($f->getRealPath());
+                } catch (\Throwable $e) {
+                    report($e);
+
+                    return back()->with('error', (count($files) > 1 ? $name.': ' : '').__('Fayl Excel kimi oxunmadı (.xlsx, .xls və ya .csv olmalıdır).'));
+                }
+                // no number in the sheet: the one in the file's name, to be checked on the review
+                if (! $analysis['number'] && ! isset($analysis['map']['proforma']) && ($fromName = DocumentNumber::fromFileName($name))) {
+                    $analysis = ['number' => $fromName, 'number_from_name' => true] + $analysis;
+                }
+                if (count($files) > 1 && ! InvoiceBundle::readable($analysis)) {
+                    return back()->with('error', __(':f: sütunlar tanınmadı. Bu faylı ayrıca yükləyin — orada sütunları əl ilə seçmək olur.', ['f' => $name]));
+                }
+            }
+            $ext = strtolower($f->getClientOriginalExtension()) ?: 'xlsx';
+            $list[] = ['name' => mb_substr($name, 0, 190), 'ext' => $ext, 'mime' => $f->getMimeType(), 'size' => $f->getSize(),
+                'stored' => $token.(count($files) > 1 ? '-'.($i + 1) : '').'.'.$ext, 'analysis' => $analysis];
+        }
+        try {
+            $analysis = $toRead ? null : InvoiceBundle::combine($list);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        foreach ($files as $i => $f) {
+            $f->storeAs(self::importDir(), $list[$i]['stored'], 'local');
+        }
+        self::putImport($token, ['deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr(implode(', ', array_column($list, 'name')), 0, 190), 'files' => $list,
+            'invoice_date' => $request->input('invoice_date'), 'status' => $toRead ? 'reading' : 'ready', 'created' => now()->toIso8601String(), 'analysis' => $analysis]);
+        if ($toRead) {   // kept, and Claude reads them right after this response; the review page waits for it
+            ReadInvoicePdf::dispatchAfterResponse($token, tenant()->id);
+        }
 
         return redirect()->route('invoices.import.review', [$deal, $token]);
     }
 
-    /** The invoice as a PDF / picture: kept, and Claude reads it right after this response; the review page waits for it. */
-    private function importPdf(Request $request, Deal $deal): RedirectResponse
+    /** Claude could not read a document: once more, only what is not read yet. */
+    public function importRetry(Deal $deal, string $token): RedirectResponse
     {
-        if (! PackingAi::configured()) {
-            return back()->with('error', __('PDF fakturanı AI oxuyur — bunun üçün Tənzimləmələr → AI-da Claude API açarı lazımdır. Excel faylını isə açarsız yükləmək olar.'));
+        $this->authorize('projects.create');
+        $import = $this->pendingImport($deal, $token);
+        if (($import['status'] ?? '') === 'failed') {
+            unset($import['started_at'], $import['requeued'], $import['error']);
+            self::putImport($token, ['status' => 'reading', 'created' => now()->toIso8601String()] + $import);
+            ReadInvoicePdf::dispatchAfterResponse($token, tenant()->id);
         }
-        $file = $request->file('file');
-        $token = (string) Str::uuid();
-        $ext = strtolower($file->getClientOriginalExtension());
-        $file->storeAs(self::importDir(), $token.'.'.$ext, 'local');
-        Storage::disk('local')->put(self::importDir().'/'.$token.'.json', json_encode([
-            'deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr($file->getClientOriginalName(), 0, 190),
-            'ext' => $ext, 'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'invoice_date' => $request->input('invoice_date'),
-            'status' => 'reading', 'created' => now()->toIso8601String(), 'analysis' => null,
-        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
-        ReadInvoicePdf::dispatchAfterResponse($token, tenant()->id);
 
         return redirect()->route('invoices.import.review', [$deal, $token]);
+    }
+
+    private static function putImport(string $token, array $import): void
+    {
+        Storage::disk('local')->put(self::importDir().'/'.$token.'.json', json_encode($import, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     /** What was found in the file, editable; nothing is saved until it is confirmed. */
@@ -117,11 +154,11 @@ class InvoiceController extends Controller
             // not started a minute after the upload (the process was cut short): hand it to the queue
             if ($import['status'] === 'reading' && empty($import['started_at']) && now()->diffInSeconds(\Carbon\Carbon::parse($import['created']), true) > 60 && empty($import['requeued'])) {
                 $import['requeued'] = true;
-                Storage::disk('local')->put(self::importDir().'/'.$token.'.json', json_encode($import, JSON_UNESCAPED_UNICODE));
+                self::putImport($token, $import);
                 ReadInvoicePdf::dispatch($token, tenant()->id);
             }
 
-            return view('invoices.import-reading', ['deal' => $deal, 'import' => $import]);
+            return view('invoices.import-reading', ['deal' => $deal, 'import' => $import, 'token' => $token]);
         }
         $a = $import['analysis'];
 
@@ -140,6 +177,10 @@ class InvoiceController extends Controller
         if (($import['status'] ?? 'ready') !== 'ready') {
             return redirect()->route('invoices.import.review', [$deal, $token]);
         }
+        // the lines come as one field: hundreds of them as separate fields would be cut by PHP's max_input_vars
+        if (is_array($lines = json_decode((string) $request->input('rows_json'), true))) {
+            $request->merge(['rows' => $lines, 'rows_json' => null]);
+        }
         $data = $request->validate([
             'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
             'currency' => ['nullable', Rule::in(config('glaust.currencies'))],
@@ -155,13 +196,19 @@ class InvoiceController extends Controller
             return back()->withInput()->with('error', __('Sənəddəki tərəflər bu sifarişə uyğun gəlmir. Yoxlayın; sənəd düzgündürsə, bunu təsdiqləyin.'));
         }
         $rows = $request->has('rows') ? (array) $request->input('rows') : AnyInvoiceSheet::rows($a['raw'], $a['map']);
+        $documents = array_filter(array_column($a['documents'] ?? [], 'number'));
+        if (! empty($a['documents'])) {   // several documents: one invoice, its lines numbered through
+            $rows = array_map(fn ($r) => is_array($r) ? ['proforma' => '', 'line_no' => ''] + $r : $r, $rows);
+        }
         $parsed = AnyInvoiceSheet::finalize($rows, $data['number'] ?? $a['number'] ?? null);
         if ($parsed['errors']) {
             return back()->withInput()->with('import_errors', $parsed['errors'])
                 ->with('error', count($parsed['errors']).__(' sətirdə çatışmayan və ya uyğunsuz data var — düzəldin və yenidən təsdiq edin.'));
         }
 
-        $existing = $deal->invoices()->where('type', 'supplier')->whereIn('number', array_map('strval', array_keys($parsed['invoices'])))->pluck('number')->all();
+        // a document already here, by itself or inside an invoice made of several
+        $taken = $deal->invoices()->where('type', 'supplier')->pluck('number')->flatMap(fn ($n) => InvoiceBundle::numbers((string) $n));
+        $existing = $taken->intersect(array_map('strval', [...array_keys($parsed['invoices']), ...$documents]))->unique()->all();
         if ($existing) {
             return back()->withInput()->with('error', __('Bu proforma(lar) artıq bu sifarişdə var: ').implode(', ', $existing).__('. Təkrar import edilmədi.'));
         }
@@ -201,12 +248,14 @@ class InvoiceController extends Controller
                 PaymentPlan::store($invoice, $plan);
                 $out[] = $invoice;
             }
-            // the uploaded file stays with the first invoice
-            $path = 'attachments/'.tenant()->id.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.$import['ext'];
-            if (Storage::disk('local')->exists($dir.'/'.$token.'.'.$import['ext'])) {
-                Storage::disk('local')->move($dir.'/'.$token.'.'.$import['ext'], $path);
-                $out[0]->attachments()->create(['original_name' => $import['name'], 'path' => $path,
-                    'mime' => $import['mime'], 'size' => $import['size'], 'uploaded_by' => $request->user()->id]);
+            // the uploaded files stay with the first invoice
+            foreach (InvoiceBundle::files($import, $token) as $f) {
+                $path = 'attachments/'.tenant()->id.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.$f['ext'];
+                if (Storage::disk('local')->exists($dir.'/'.$f['stored'])) {
+                    Storage::disk('local')->move($dir.'/'.$f['stored'], $path);
+                    $out[0]->attachments()->create(['original_name' => $f['name'], 'path' => $path,
+                        'mime' => $f['mime'], 'size' => $f['size'], 'uploaded_by' => $request->user()->id]);
+                }
             }
             if (in_array($deal->status, ['draft', 'active'], true)) {
                 $deal->update(['status' => 'invoiced']);

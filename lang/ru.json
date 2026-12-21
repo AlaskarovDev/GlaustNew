@@ -3949,5 +3949,11 @@
     "Bəli, hamısında": "Да, во всех",
     "Eyni sıra tətbiq olundu: ": "Тот же порядок применён: ",
     "satıcının fakturası": "счёт поставщика",
-    "Malların sırası dəyişdirildi.": "Порядок товаров изменён."
+    "Malların sırası dəyişdirildi.": "Порядок товаров изменён.",
+    "Bu dəyişiklik digər sənədlərdə də olsun?": "Внести это изменение и в другие документы?",
+    "Commercial Invoice-də dəyişdiniz:": "В Commercial Invoice вы изменили:",
+    "İşarəsiz sənədin öz nömrəsi və ya tarixi var — o da dəyişsin deyə işarələyin.": "У неотмеченного документа свой номер или дата — отметьте его, чтобы изменить и там.",
+    "Bəli, işarələnənlərdə də": "Да, и в отмеченных",
+    "Sənədin nömrəsi": "Номер документа",
+    "Sənədin tarixi": "Дата документа"
 }

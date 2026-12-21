@@ -323,6 +323,30 @@ class DocumentSheetTest extends TestCase
         $this->assertSame([$first, $first, $first, $first], [$seller(), $names('proforma'), $names('specification'), $names('commercial')]);
     }
 
+    public function test_a_new_number_or_date_of_the_commercial_invoice_goes_to_the_ticked_documents(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $ci = $this->doc($admin, 'commercial');
+        $id = fn (string $kind) => $this->doc($admin, $kind)->id;
+        $is = fn (string $kind) => [$this->doc($admin, $kind)->number, $this->doc($admin, $kind)->doc_date->toDateString()];
+        $old = ['packing' => $is('packing'), 'specification' => $is('specification'), 'proforma' => $is('proforma')];
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('data-fields=', false)->assertSee('Bu dəyişiklik digər sənədlərdə də olsun?');
+        $this->get(route('sales-documents.show', $id('proforma')))->assertOk()->assertDontSee('data-fields=', false);
+        $save = fn (array $more) => $this->put(route('sales-documents.update', $ci), $more + ['number' => $ci->number, 'doc_date' => $ci->doc_date->toDateString(), 'lines' => $ci->lines])->assertSessionHasNoErrors();
+
+        $save(['number' => 'CI-77']);   // «Xeyr»
+        $this->assertSame('CI-77', $this->doc($admin, 'commercial')->number);
+        $this->assertSame($old, ['packing' => $is('packing'), 'specification' => $is('specification'), 'proforma' => $is('proforma')]);
+
+        // «Bəli»: the number on two of them, the date on one; an id of nothing here is ignored
+        $save(['number' => 'CI-78', 'doc_date' => '2026-03-09', 'apply_others' => ['number' => [$id('packing'), $id('specification'), 999999], 'doc_date' => [$id('proforma')]]]);
+        $this->assertSame(['CI-78', '2026-03-09'], $is('commercial'));
+        $this->assertSame(['CI-78', $old['packing'][1]], $is('packing'));
+        $this->assertSame(['CI-78', $old['specification'][1]], $is('specification'));
+        $this->assertSame([$old['proforma'][0], '2026-03-09'], $is('proforma'));
+    }
+
     public function test_the_same_goods_are_found_by_quantity_and_an_unknown_line_stays_last(): void
     {
         $l = fn ($d, $q) => ['description' => $d, 'quantity' => $q];

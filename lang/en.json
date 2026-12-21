@@ -3949,5 +3949,11 @@
     "Bəli, hamısında": "Yes, on all",
     "Eyni sıra tətbiq olundu: ": "The same order applied to: ",
     "satıcının fakturası": "seller's invoice",
-    "Malların sırası dəyişdirildi.": "The order of the goods has been changed."
+    "Malların sırası dəyişdirildi.": "The order of the goods has been changed.",
+    "Bu dəyişiklik digər sənədlərdə də olsun?": "Make this change on the other documents too?",
+    "Commercial Invoice-də dəyişdiniz:": "You changed on the Commercial Invoice:",
+    "İşarəsiz sənədin öz nömrəsi və ya tarixi var — o da dəyişsin deyə işarələyin.": "A document that is not ticked has its own number or date — tick it to change it too.",
+    "Bəli, işarələnənlərdə də": "Yes, on the ticked ones too",
+    "Sənədin nömrəsi": "Document number",
+    "Sənədin tarixi": "Document date"
 }

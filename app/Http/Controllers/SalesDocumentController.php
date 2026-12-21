@@ -98,10 +98,13 @@ class SalesDocumentController extends Controller
             'lines.*.calc' => ['nullable', 'string', 'max:3000'],
             'lines.*.was' => ['nullable', 'integer', 'min:0'],
             'sheet' => ['nullable', 'string', 'max:1000'],
+            'apply_others' => ['nullable', 'array'],
         ], ['lines.min' => __('Sənəddə ən azı bir sətir olmalıdır.')], [
             'number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'lines.*.description' => __('Təsvir'), 'lines.*.quantity' => __('Miqdar'), 'lines.*.unit_price' => __('Qiymət'),
             'extra_rows.*.label' => __('Sətrin adı'), 'extra_rows.*.amount' => __('Məbləğ'),
         ]);
+        $applyTo = $data['apply_others'] ?? [];
+        unset($data['apply_others']);
         $data['extra_rows'] = array_map(fn ($x) => ['label' => $x['label'], 'amount' => round((float) $x['amount'], 2)], $data['extra_rows'] ?? []) ?: null;
 
         // the calculation table: a total typed by hand (or any, with the automatic calculation stopped) stands as it is
@@ -132,9 +135,11 @@ class SalesDocumentController extends Controller
         $document->adjustSeller = $document->kind === 'commercial' && $request->boolean('adjust_seller') && ($before === null || $after === null || abs($after - $before) < 0.005);
         // the goods dragged into another order: on the other documents too, when the user said so
         $was = array_values($document->lines ?? []);
-        $sorted = [];
-        $adjusted = DB::transaction(function () use ($request, $document, $data, $before, $after, $was, $order, &$sorted) {
+        [$sorted, $applied] = [[], []];
+        $adjusted = DB::transaction(function () use ($request, $document, $data, $before, $after, $was, $order, $applyTo, &$sorted, &$applied) {
+            $old = $document->only(['number', 'doc_date']);
             $document->update($data);
+            $applied = self::applyToOthers($document, $old, $applyTo);
             if ($request->boolean('reorder_others') && $document->sourceInvoice) {
                 $sorted = LineOrder::follow($document->sourceInvoice, $was, $order, $document);
             }
@@ -142,7 +147,37 @@ class SalesDocumentController extends Controller
             return SellerDebt::follow($document, $before, $after);
         });
 
-        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.').($sorted ? ' '.__('Eyni sıra tətbiq olundu: ').implode(', ', $sorted).'.' : '').self::debtNote($adjusted));
+        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.').($applied ? ' '.implode(' ', $applied) : '').($sorted ? ' '.__('Eyni sıra tətbiq olundu: ').implode(', ', $sorted).'.' : '').self::debtNote($adjusted));
+    }
+
+    /**
+     * The Commercial Invoice's new number / date on the other documents of the same invoice the user ticked.
+     *
+     * @param  array{number: mixed, doc_date: mixed}  $old
+     * @return list<string> what was changed where, for the message
+     */
+    private static function applyToOthers(SalesDocument $document, array $old, array $applyTo): array
+    {
+        if ($document->kind !== 'commercial' || ! $document->source_invoice_id) {
+            return [];
+        }
+        $now = $document->only(['number', 'doc_date']);
+        $said = [];
+        foreach (['number' => __('Nömrə'), 'doc_date' => __('Tarix')] as $field => $label) {
+            $ids = array_filter(is_array($applyTo[$field] ?? null) ? $applyTo[$field] : [], 'is_numeric');
+            if (! $ids || $old[$field] == $now[$field]) {
+                continue;
+            }
+            $docs = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->whereKeyNot($document->id)->whereIn('id', array_map('intval', $ids))->get();
+            foreach ($docs as $d) {
+                $d->update([$field => $now[$field], 'updated_by' => auth()->id()]);
+            }
+            if ($docs->isNotEmpty()) {
+                $said[] = $label.' → '.($field === 'number' ? $now[$field] : azdate($now[$field])).': '.$docs->map(fn ($d) => $d->title())->implode(', ').'.';
+            }
+        }
+
+        return $said;
     }
 
     /** Replace the lines with the current calculation — for the commercial invoice, with the specification (header fields are kept). */

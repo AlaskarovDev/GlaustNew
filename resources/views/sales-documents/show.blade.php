@@ -10,6 +10,12 @@
     ])->values();
     $extras = collect(old('extra_rows', $doc->extra_rows ?? []))->map(fn ($x) => ['label' => (string) ($x['label'] ?? ''), 'amount' => is_numeric($x['amount'] ?? null) ? str_replace('.', ',', (string) (float) $x['amount']) : (string) ($x['amount'] ?? '')])->values();
     $proformaTotal = $doc->isProforma() || $doc->sourceInvoice?->hidesProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
+    // the number or the date of the Commercial Invoice changed: the other documents of the invoice are asked about
+    $others = $doc->kind === 'commercial' && $canEdit && $doc->source_invoice_id ? \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->whereKeyNot($doc->id)->get() : collect();
+    $askFields = $others->isEmpty() ? null : [
+        'saved' => ['number' => (string) $doc->number, 'doc_date' => $doc->doc_date->toDateString()], 'labels' => ['number' => __('Sənədin nömrəsi'), 'doc_date' => __('Sənədin tarixi')],
+        'docs' => $others->map(fn ($d) => ['id' => $d->id, 'title' => $d->title(), 'number' => (string) $d->number, 'doc_date' => $d->doc_date->toDateString()])->values(),
+    ];
 @endphp
 <x-layouts.app :title="$doc->title().' '.$doc->number" wide>
     <x-page-header :title="$doc->title().' № '.$doc->number" :back="route('deals.show', [$doc->deal, 'tab' => 'invoices'])"
@@ -82,7 +88,7 @@
             move(i, d) { const j = i + d; if (j < 0 || j >= this.lines.length) return; [this.lines[i], this.lines[j]] = [this.lines[j], this.lines[i]]; },
             moved() { return glaustMoved(this.lines); },
             fmt: (v) => glaustFmt.fmt(v, 2),
-         } @endif" @if($canEdit && $doc->source_invoice_id) x-ask-order="moved()" @endif>
+         } @endif" @if($canEdit && $doc->source_invoice_id) x-ask-order="moved()" @endif @if($askFields) data-fields="{{ json_encode($askFields) }}" @endif>
         @csrf @method('PUT')
         <fieldset @disabled(! $canEdit) class="space-y-6 min-w-0">
             <div class="grid lg:grid-cols-2 gap-6">
@@ -274,6 +280,7 @@
     </form>
 
     @if($canEdit && $doc->source_invoice_id)@include('partials.reorder-ask')@endif
+    @if($askFields)@include('partials.fields-ask')@endif
 
     <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start mt-6">
         @include('partials.history', ['history' => $history])

@@ -273,17 +273,45 @@ Alpine.data('shortcuts', () => ({
 const askOrder = () => new Promise((resolve) => window.dispatchEvent(new CustomEvent('ask-order', { detail: { resolve } })));
 /** Do the lines (each with `was`: its place when the page was opened) stand in another order? */
 window.glaustMoved = (list) => { const w = list.map((r) => r.was).filter((v) => v !== null && v !== undefined && v !== '').map(Number); return w.some((v, i) => i > 0 && v < w[i - 1]); };
+/* The Commercial Invoice's number and date (form data-fields: the saved ones, the other documents): what was changed and on
+ * which of them it would change too. One with another value than this document had is not ticked by itself. */
+const askFields = (changes) => new Promise((resolve) => window.dispatchEvent(new CustomEvent('ask-fields', { detail: { resolve, changes } })));
+const changedFields = (form) => {
+    const cfg = JSON.parse(form.dataset.fields || 'null');
+    if (!cfg) return [];
+    const show = (k, v) => (k === 'doc_date' ? v.split('-').reverse().join('.') : v);
+    return Object.entries(cfg.saved).map(([k, from]) => {
+        const to = (form.elements[k]?.value ?? from).trim();
+        const docs = to === '' || to === from ? [] : cfg.docs.filter((d) => d[k] !== to).map((d) => ({ id: d.id, title: d.title, now: show(k, d[k]), on: d[k] === from }));
+        return { field: k, label: cfg.labels[k], from: show(k, from), to: show(k, to), docs };
+    }).filter((c) => c.docs.length);
+};
 Alpine.directive('ask-order', (el, { expression }, { evaluate, cleanup }) => {
     let answered = false;
     const onSubmit = async (e) => {
-        if (answered || !evaluate(expression)) return;
+        if (answered) return;
+        const moved = evaluate(expression), changes = changedFields(el);
+        if (!moved && !changes.length) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        const others = await askOrder();
-        if (others === null) return;
-        let input = el.querySelector('input[name="reorder_others"]');
-        if (!input) { input = document.createElement('input'); input.type = 'hidden'; input.name = 'reorder_others'; el.append(input); }
-        input.value = others ? '1' : '0';
+        const send = [];
+        if (changes.length) {
+            const yes = await askFields(changes);
+            if (yes === null) return;
+            if (yes) changes.forEach((c) => c.docs.filter((d) => d.on).forEach((d) => send.push([`apply_others[${c.field}][]`, d.id])));
+        }
+        if (moved) {
+            const others = await askOrder();
+            if (others === null) return;
+            send.push(['reorder_others', others ? '1' : '0']);
+        }
+        el.querySelectorAll('input[data-answer]').forEach((n) => n.remove());
+        for (const [name, value] of send) {
+            const input = document.createElement('input');
+            Object.assign(input, { type: 'hidden', name, value });
+            input.dataset.answer = '';
+            el.append(input);
+        }
         answered = true;
         el.requestSubmit();
         answered = false;

@@ -175,7 +175,7 @@ class BookCommandTest extends TestCase
         $admin = $this->makeCompany();
         $this->inTenant($admin, function () {
             $account = BankAccount::create(['name' => 'RUB', 'bank_name' => 'B', 'currency' => 'AZN', 'opening_balance' => 0, 'is_active' => true]);
-            $tx = BankTransaction::create(['bank_account_id' => $account->id, 'direction' => 'in', 'kind' => 'regular', 'transaction_date' => '2025-03-10', 'amount' => 700, 'currency' => 'AZN', 'rate' => 1, 'amount_azn' => 700, 'cbar_rate' => 1, 'cbar_amount_azn' => 700]);
+            $tx = BankTransaction::create(['bank_account_id' => $account->id, 'direction' => 'in', 'kind' => 'regular', 'transaction_date' => '2025-03-10', 'amount' => 700, 'currency' => 'AZN', 'applied_rate' => 1, 'amount_azn' => 700, 'cbar_rate' => 1, 'cbar_amount_azn' => 700]);
             PlAdjustment::create(['adjustment_date' => '2025-05-31', 'line' => '217.2', 'amount' => 1000, 'description' => 'akt', 'sources' => [
                 ['tx' => $tx->id, 't' => 'Buyer LLC · bank çıxarışı 10.03.2025', 'c' => '700 × 1', 'v' => 700], ['tx' => 999999, 't' => 'Other', 'v' => 200, 'd' => '2025-04-15']]]);
             $line = (new ProfitLossReport)->build('2025-04', '2025-05')['lines']['217.2'];

@@ -21,6 +21,14 @@
         @endif
     @endif
 
+    @if(! $editing && ($from ?? null))
+        <div class="card border-brand/30 bg-brand-soft/50 p-4 mb-6 text-sm flex gap-2" role="status">
+            <x-icon name="check" class="size-5 shrink-0 text-brand"/> <span>{{ __('Məlumatlar :v1 sifarişindən dolduruldu — yoxlayın, lazım olanı dəyişin.', ['v1' => $from->code]) }}</span>
+        </div>
+    @elseif(! $editing && ($earlier ?? null)?->isNotEmpty() && ! session()->hasOldInput())
+        @include('deals._fill-from')
+    @endif
+
     <form method="POST" enctype="multipart/form-data" action="{{ $editing ? route('deals.update', $deal) : route('deals.store', $project) }}"
           class="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start" x-data="{ busy: false }" @submit="busy = true">
         @csrf

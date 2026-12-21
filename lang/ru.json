@@ -3941,5 +3941,11 @@
     "Qalan hissə": "Остаток",
     "Qalan hissə yeni məzənnə ilə": "Остаток по новому курсу",
     "Yekun (avans + qalan)": "Итог (аванс + остаток)",
-    "Bank əməliyyatı tapılmayan hissə": "Часть без найденной банковской операции"
+    "Bank əməliyyatı tapılmayan hissə": "Часть без найденной банковской операции",
+    "Köhnə sifarişdən doldurulsun?": "Заполнить из прежнего заказа?",
+    "Bu məlumatlar yeni sifarişdə də eynidirsə, «Bəli» vurun — forma avtomatik dolacaq.": "Если в новом заказе эти данные те же, нажмите «Да» — форма заполнится автоматически.",
+    "Hansı sifarişdən": "Из какого заказа",
+    "Kod, ad və tarix yeni olacaq. Yaratmazdan əvvəl hər sahəni dəyişə bilərsiniz.": "Код, название и дата будут новыми. До создания можно изменить любое поле.",
+    "Bəli, doldur": "Да, заполнить",
+    "Məlumatlar :v1 sifarişindən dolduruldu — yoxlayın, lazım olanı dəyişin.": "Данные заполнены из заказа :v1 — проверьте и измените, что нужно."
 }

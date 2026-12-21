@@ -37,19 +37,27 @@ class DealController extends Controller
         $this->authorize('projects.create');
         $project->load('counterparty', 'supplier', 'saleContract', 'purchaseContract');
 
-        // The project's sides are the natural default; what the project does not name comes from its
-        // latest Trade (same buyer and seller, usually the same contracts and currencies).
-        $last = $project->deals()->with('counterparty', 'supplier', 'saleContract', 'purchaseContract')->latest('deal_date')->latest('id')->first();
+        // The project's own sides are filled at once. The rest of an earlier order (sides, contracts, currencies) only
+        // when the person says so: the page asks «köhnə sifarişdən doldurum?», «Bəli» opens it again with ?from=<order>.
+        $earlier = $this->earlierDeals($project);
+        $from = $request->filled('from') ? $earlier->firstWhere('id', $request->integer('from')) : null;
+        $users = self::users();
         $deal = new Deal([
             'code' => $numbers->next('deal'), 'title' => 'Sifariş — '.$project->name, 'deal_date' => today(),
-            'currency' => $last?->currency ?? 'EUR', 'sale_currency' => $last?->sale_currency ?? 'RUB',
-            'status' => 'draft', 'responsible_id' => $request->user()->id,
+            'currency' => $from?->currency ?? 'EUR', 'sale_currency' => $from?->sale_currency ?? 'RUB',
+            'status' => 'draft', 'responsible_id' => $from && isset($users[$from->responsible_id]) ? $from->responsible_id : $request->user()->id,
         ]);
         $deal->setRelation('project', $project);
-        foreach (['counterparty' => 'counterparty_id', 'supplier' => 'supplier_id', 'saleContract' => 'sale_contract_id', 'purchaseContract' => 'purchase_contract_id'] as $rel => $key) {
-            $source = $project->{$key} ? $project : $last;
-            $deal->{$key} = $source?->{$key};
-            $deal->setRelation($rel, $source?->{$rel});
+        foreach (['counterparty' => ['counterparty_id', 'saleContract', 'sale_contract_id'], 'supplier' => ['supplier_id', 'purchaseContract', 'purchase_contract_id']] as $rel => [$key, $contract, $contractKey]) {
+            $party = self::kept($from?->{$rel}) ?? $project->{$rel};
+            $signed = self::kept($from?->{$contract});
+            if (! $signed || $signed->counterparty_id !== $party?->id) {
+                $signed = $project->{$contract}?->counterparty_id === $party?->id ? $project->{$contract} : null;
+            }
+            $deal->{$key} = $party?->id;
+            $deal->setRelation($rel, $party);
+            $deal->{$contractKey} = $signed?->id;
+            $deal->setRelation($contract, $signed);
         }
         // Code and name from the sides' initials (FAP/01 …); kept in hidden fields so the store can
         // tell an untouched suggestion (recomputed from the sides finally chosen) from a typed one.
@@ -58,7 +66,22 @@ class DealController extends Controller
             $deal->title = $s['title'];
         }
 
-        return view('deals.form', ['deal' => $deal, 'project' => $project]);
+        return view('deals.form', ['deal' => $deal, 'project' => $project, 'from' => $from, 'earlier' => $earlier]);
+    }
+
+    /** Orders a new one can be filled from, the latest first: the project's, and those of other projects with its buyer and seller. */
+    private function earlierDeals(Project $project): \Illuminate\Support\Collection
+    {
+        return Deal::with('counterparty', 'supplier', 'saleContract', 'purchaseContract', 'responsible')->where('status', '!=', 'cancelled')
+            ->where(fn ($q) => $q->where('project_id', $project->id)
+                ->when($project->counterparty_id && $project->supplier_id, fn ($w) => $w->orWhere(fn ($o) => $o->where('counterparty_id', $project->counterparty_id)->where('supplier_id', $project->supplier_id))))
+            ->latest('deal_date')->latest('id')->limit(20)->get();
+    }
+
+    /** A company or contract deleted since is not put into a new order. */
+    private static function kept(?\Illuminate\Database\Eloquent\Model $m): ?\Illuminate\Database\Eloquent\Model
+    {
+        return $m && ! $m->trashed() ? $m : null;
     }
 
     public function store(Request $request, Project $project, NumberGenerator $numbers): RedirectResponse

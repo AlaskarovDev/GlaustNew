@@ -198,7 +198,7 @@ class SalesDocumentTest extends TestCase
         $this->get(route('counterparties.edit', $buyer))->assertOk()->assertSee('Direktorun adı, soyadı');
     }
 
-    /** The Trade's sale currency drives the conversion step and the buyer documents; a new Trade takes the last one's sides. */
+    /** The Trade's sale currency drives the conversion step and the buyer documents; a new Trade is filled from an earlier one when asked. */
     public function test_sale_currency_and_prefill_from_the_last_trade(): void
     {
         [$admin, $inv] = $this->calculated();
@@ -210,14 +210,31 @@ class SalesDocumentTest extends TestCase
         $this->assertSame('USD', $pf->currency);
         $this->get(route('deals.show', $deal))->assertOk()->assertSee('Satış valyutası');
 
-        // the project names no sides here: the next Trade's form starts from this Trade's buyer, seller and currencies
+        // the project names no sides here: the next Trade's form asks whether to fill it from this Trade, and does so only on «Bəli»
         $project = $this->inTenant($admin, function () use ($deal) {
             $p = \App\Models\Project::find($deal->project_id);
             $p->update(['counterparty_id' => null, 'supplier_id' => null, 'sale_contract_id' => null, 'purchase_contract_id' => null]);
 
             return $p;
         });
-        $this->get(route('deals.create', $project))->assertOk()
+        $this->get(route('deals.create', $project))->assertOk()->assertSee('Köhnə sifarişdən doldurulsun?')
+            ->assertSee(route('deals.create', [$project, 'from' => $deal->id]), false)
+            ->assertSee('value="RUB" selected', false)->assertDontSee('value="USD" selected', false);
+        $page = $this->get(route('deals.create', [$project, 'from' => $deal->id]))->assertOk()->assertDontSee('Köhnə sifarişdən doldurulsun?')
+            ->assertSee($deal->code.' sifarişindən dolduruldu')
             ->assertSee($deal->counterparty->name)->assertSee($deal->supplier->name)->assertSee('value="USD" selected', false);
+        $this->assertStringNotContainsString('name="code" type="text" value="'.$deal->code.'"', $page->getContent(), 'the code is a new one');
+
+        // another project with the same buyer and seller is asked too; one with other sides is not
+        [$same, $new] = $this->inTenant($admin, fn () => [
+            \App\Models\Project::create(['code' => 'EYNI', 'name' => 'Eyni tərəflər', 'status' => 'active', 'priority' => 'medium', 'currency' => 'AZN', 'counterparty_id' => $deal->counterparty_id, 'supplier_id' => $deal->supplier_id]),
+            \App\Models\Project::create(['code' => 'YENI', 'name' => 'Yeni layihə', 'status' => 'active', 'priority' => 'medium', 'currency' => 'AZN']),
+        ]);
+        $this->get(route('deals.create', $same))->assertOk()->assertSee('Köhnə sifarişdən doldurulsun?');
+        $this->get(route('deals.create', [$new, 'from' => $deal->id]))->assertOk()->assertDontSee('Köhnə sifarişdən doldurulsun?')->assertDontSee('sifarişindən dolduruldu');
+
+        // a company deleted since does not come back
+        $this->inTenant($admin, fn () => $deal->counterparty->delete());
+        $this->get(route('deals.create', [$project, 'from' => $deal->id]))->assertOk()->assertSee('value="USD" selected', false)->assertDontSee($deal->counterparty->name);
     }
 }

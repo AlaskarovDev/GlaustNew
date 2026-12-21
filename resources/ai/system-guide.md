@@ -224,6 +224,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 
 ### 3.1 Create a Trade
 - **Path:** «Layihələr» → open the project → button «Yeni sifariş». If the project has no Trades, the «Sifarişlər» tab shows «Sifariş yarat». Needs projects create.
+- **Fill from an earlier order:** when the project already has an order (or another project has one with the same buyer and seller), the page opens with the question «Köhnə sifarişdən doldurulsun?». It shows the earlier order's buyer, seller, contracts, currencies and responsible person; with several orders one is chosen in «Hansı sifarişdən». «Bəli, doldur» fills the form with them; «Xeyr» leaves only the project's own sides. The code, name and date are always new, notes are not copied. Nothing is saved until «Yarat».
 - **Form «Yeni sifariş», card «Sifariş»:**
   - «Kod»: automatic, editable, must be unique in the whole company, not only in the project. If it is taken, the error names the order, its project and the next free code, with the buttons «Sifarişə keç» and «Layihəyə keç» (they open in a new tab).
   - «Ad»: for example «Boya partiyası — oktyabr».
@@ -233,7 +234,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Sides block:**
   - «Satıcı tərəf»: pick the seller from CRM («CRM-dən seçin»). Its contract is not picked from a list: «Müqavilə faylı əlavə et» takes the file (PDF, Word, photo); AI reads it right after saving: the contract is made from it (or the one with the same number is linked), the file is kept on the contract, the **empty** fields of the company's CRM card are filled (tax number, address, director, bank…; what is already there is not changed), and for the buyer's contract its number, date and the buyer's name and address **as the contract writes them** go to the Trade's documents and their PDFs (CUSTOMER, Contract N, Cont. Date); text typed there by hand stays. The Trade's page says what was read and filled, or why not (then the file stays in the contracts tab). When a contract is already linked, the file is added to it and read the same way. Without the Claude API key the file is only kept. A file chosen by mistake is removed with the bin button beside it.
   - «Alıcı tərəf»: the same for the buyer.
-  - A contract already linked (from the project or the last Trade) is shown; ✕ («Müqaviləni ayır») unlinks it. On «Redaktə» a wrong file is removed with «Faylı sil», then «Yadda saxla»; also with the bin button in the Trade's contracts tab.
+  - A contract already linked (from the project or the earlier order it was filled from) is shown; ✕ («Müqaviləni ayır») unlinks it. On «Redaktə» a wrong file is removed with «Faylı sil», then «Yadda saxla»; also with the bin button in the Trade's contracts tab.
 - **Right column:**
   - «Status»: «Hazırlanır», «İcrada», «Fakturalanıb», «Tamamlanıb», «Ləğv».
   - «Məsul şəxs».

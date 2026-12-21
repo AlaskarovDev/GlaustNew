@@ -260,6 +260,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   3. «Logistika»
   - «₼ Maliyyə icmalı»
   - «Müqavilələr»
+- **What is missing, in red:** under the steps, and the step itself turns red. «Müqavilə əlavə edilməyib: satıcı ilə, alıcı ilə» (no contract is linked on that side), «Mədaxil olmayıb» (no incoming payment of the buyer), «Logistika ödənilməyib: amount» or «Logistika tam ödənilməyib, qalıq: amount». A click opens the tab where it is added; the warning goes away by itself once it is there. A cancelled Trade shows none, and logistics is not asked for when the goods are delivered or were calculated without logistics.
 - **Bottom of the page:** history, «Qeydlər», and the «Fayllar» attachments.
 
 ### 3.3 Tab «Data»

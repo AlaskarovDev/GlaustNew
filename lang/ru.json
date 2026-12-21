@@ -3924,5 +3924,10 @@
     "Xeyr": "Нет",
     "Ödənilməlidir": "К оплате",
     "Sifarişin mədaxillərindən avtomatik hesablanır və PDF-də «Paid» və «To be paid» sətirlərində göstərilir.": "Считается автоматически по поступлениям заказа и показывается в PDF в строках «Paid» и «To be paid».",
-    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "Нет курса ЦБА на день платежа, поэтому остаток не рассчитан и в PDF не показывается."
+    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "Нет курса ЦБА на день платежа, поэтому остаток не рассчитан и в PDF не показывается.",
+    "Müqavilə əlavə edilməyib": "Договор не добавлен",
+    "Mədaxil olmayıb": "Поступлений не было",
+    "Logistika ödənilməyib": "Логистика не оплачена",
+    "Logistika tam ödənilməyib, qalıq": "Логистика оплачена не полностью, остаток",
+    "Çatışmayanlar": "Чего не хватает"
 }

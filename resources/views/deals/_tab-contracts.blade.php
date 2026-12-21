@@ -36,7 +36,7 @@
                         </div>
                     </div>
                 @elseif($own->isEmpty())
-                    <div class="px-5 py-6 text-sm text-muted">{{ __('Müqavilə yoxdur.') }} @can('projects.update')<a href="{{ route('deals.edit', $deal) }}" class="text-brand-ink hover:underline">{{ __('Müqavilə faylı əlavə et') }}</a>@endcan</div>
+                    <div class="px-5 py-6 text-sm"><b class="text-danger">{{ __('Müqavilə əlavə edilməyib') }}.</b> @can('projects.update')<a href="{{ route('deals.edit', $deal) }}" class="text-brand-ink hover:underline">{{ __('Müqavilə faylı əlavə et') }}</a>@endcan</div>
                 @endif
                 @if($own->isNotEmpty())
                     <div class="px-5 py-4 space-y-1.5">

@@ -3924,5 +3924,10 @@
     "Xeyr": "No",
     "Ödənilməlidir": "To be paid",
     "Sifarişin mədaxillərindən avtomatik hesablanır və PDF-də «Paid» və «To be paid» sətirlərində göstərilir.": "Counted automatically from the order's incoming payments and shown on the PDF in the rows «Paid» and «To be paid».",
-    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "There is no CBAR rate for the day of the payment, so the amount left was not calculated and is not shown on the PDF."
+    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "There is no CBAR rate for the day of the payment, so the amount left was not calculated and is not shown on the PDF.",
+    "Müqavilə əlavə edilməyib": "No contract added",
+    "Mədaxil olmayıb": "No payment received",
+    "Logistika ödənilməyib": "Logistics not paid",
+    "Logistika tam ödənilməyib, qalıq": "Logistics not fully paid, left",
+    "Çatışmayanlar": "What is missing"
 }

@@ -80,11 +80,12 @@
         ];
     @endphp
     @include('deals._obligations')
+    @php $gaps = \App\Support\DealGaps::for($deal, \App\Support\DealObligations::for($deal)); @endphp
 
-    <div class="flex flex-wrap items-center gap-3 mb-6">
+    <div @class(['flex flex-wrap items-center gap-3', $gaps ? 'mb-3' : 'mb-6'])>
     <nav class="deal-steps min-w-0" aria-label="{{ __('Sifariş bölmələri') }}">
         @foreach($tabs as $key => [$no, $label, $count])
-            <a href="{{ route('deals.show', [$deal, 'tab' => $key]) }}" @class(['deal-step', 'is-active' => $tab === $key]) @if($tab === $key) aria-current="page" @endif>
+            <a href="{{ route('deals.show', [$deal, 'tab' => $key]) }}" @class(['deal-step', 'is-active' => $tab === $key, 'is-missing' => isset($gaps[$key])]) @if($tab === $key) aria-current="page" @endif>
                 <span class="deal-step-no">@if($no){{ $no }}@else<x-icon name="signature" class="size-4"/>@endif</span>
                 <span class="font-medium">{{ $label }}</span>
                 @if($count)<span class="deal-step-count">{{ $count }}</span>@endif
@@ -94,6 +95,14 @@
     </nav>
     @can('bank.create') @include('deals._exchange-popup') @endcan
     </div>
+
+    @if($gaps)
+        <ul class="flex flex-wrap gap-2 mb-6" data-testid="deal-gaps" aria-label="{{ __('Çatışmayanlar') }}">
+            @foreach($gaps as $key => $text)
+                <li><a href="{{ route('deals.show', [$deal, 'tab' => $key]) }}" class="inline-flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-1.5 text-sm font-medium text-danger hover:border-danger"><x-icon name="alert" class="size-4 shrink-0"/> {{ $text }}</a></li>
+            @endforeach
+        </ul>
+    @endif
 
     @if($tab === 'invoices')
         @include('deals._tab-invoices')

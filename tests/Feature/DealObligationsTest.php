@@ -15,6 +15,27 @@ class DealObligationsTest extends TestCase
 {
     use CalculatedInvoice, RefreshDatabase;
 
+    public function test_what_an_order_lacks_is_shown_in_red(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $deal = $this->inTenant($admin, fn () => Deal::find($inv->deal_id));
+        $url = route('deals.show', $deal);
+        $this->get($url)->assertOk()->assertSee('deal-gaps')->assertSee('Mədaxil olmayıb')->assertSee('Logistika ödənilməyib: '.money(10200, 'EUR'))
+            ->assertDontSee('Müqavilə əlavə edilməyib');   // both contracts are there
+
+        $this->inTenant($admin, function () use ($deal) {
+            $deal->update(['purchase_contract_id' => null]);
+            $acc = BankAccount::create(['name' => 'RUB', 'bank_name' => 'Kapital Bank', 'currency' => 'RUB', 'is_active' => true]);
+            BankTransaction::create(['bank_account_id' => $acc->id, 'deal_id' => $deal->id, 'direction' => 'in', 'kind' => 'regular', 'transaction_date' => today(),
+                'currency' => 'RUB', 'amount' => 100, 'cbar_rate' => 1, 'applied_rate' => 1, 'amount_azn' => 100, 'cbar_amount_azn' => 100]);
+        });
+        $this->get($url)->assertOk()->assertSee('Müqavilə əlavə edilməyib: satıcı ilə')->assertDontSee('satıcı ilə, alıcı ilə')->assertDontSee('Mədaxil olmayıb');
+
+        $this->inTenant($admin, fn () => $deal->update(['status' => 'cancelled']));
+        $this->get($url)->assertOk()->assertDontSee('deal-gaps');
+    }
+
     public function test_obligations_follow_documents_and_payments(): void
     {
         [$admin, $inv] = $this->calculated();

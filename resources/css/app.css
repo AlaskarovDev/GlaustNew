@@ -292,6 +292,11 @@
     .deal-step.is-active { @apply border-brand/40 bg-brand-soft/60 text-brand-ink; box-shadow: var(--shadow-card); }
     .deal-step.is-active .deal-step-no { @apply bg-brand text-white; }
 
+    .deal-step.is-missing { @apply border-danger/50 text-danger; }
+    .deal-step.is-missing .deal-step-no { @apply bg-danger-soft text-danger; }
+    .deal-step.is-missing.is-active { @apply bg-danger-soft/60; }
+    .deal-step.is-missing.is-active .deal-step-no { @apply bg-danger text-white; }
+
     /* Rates block shaped like the company's sheet: date | CB EUR / Proq RUB | AZN per unit */
     .rate-table { @apply w-full text-[13px] border-separate border-spacing-0; }
     .rate-table td { @apply py-1 px-2 border-b border-line text-ink-2; }

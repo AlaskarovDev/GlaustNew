@@ -3,7 +3,7 @@
         <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-brand-soft border-b-2 border-brand/30 border-l-4 border-l-brand">
             <div>
                 <h2 class="text-base font-semibold text-brand-ink flex items-center gap-2"><x-icon name="sheet" class="size-5"/> {{ __('Məhsul qiyməti formalaşdırma mərhələsi') }} <span class="font-mono font-normal text-sm opacity-70">{{ $supplierInvoices->count() }}</span></h2>
-                <p class="text-xs text-ink-2">{{ __('Satıcının fakturası → logistika, komissiya, RUB konvertasiyası → alıcıya satış qiyməti. Alış müqaviləsi:') }} {{ $deal->purchaseContract?->number ?? __('seçilməyib') }}</p>
+                <p class="text-xs text-ink-2">{{ __('Satıcının fakturası → logistika, komissiya, RUB konvertasiyası → alıcıya satış qiyməti. Alış müqaviləsi:') }} @if($deal->purchaseContract){{ $deal->purchaseContract->number }}@else<b class="text-danger">{{ __('Müqavilə əlavə edilməyib') }}</b>@endif</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('invoices.template') }}" class="btn btn-secondary btn-sm"><x-icon name="download" class="size-4"/> {{ __('Excel şablonu') }}</a>
@@ -122,7 +122,7 @@
         @include('partials.doc-preview')
         <header class="px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
             <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->listedDocuments()->count() }}</span></h2>
-            <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}{{ $deal->saleContract?->number ?? __('seçilməyib') }}{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
+            <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}@if($deal->saleContract){{ $deal->saleContract->number }}@else<b class="text-danger">{{ __('Müqavilə əlavə edilməyib') }}</b>@endif{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
         </header>
         @if($deal->listedDocuments()->isNotEmpty())
             <div class="overflow-x-auto">

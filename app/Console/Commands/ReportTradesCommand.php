@@ -228,6 +228,9 @@ class ReportTradesCommand extends Command
             }
             if (is_array($x) && is_array($y)) {
                 foreach (array_unique(array_merge(array_keys($x), array_keys($y))) as $k) {
+                    if ($k === 'u') {   // a link (a bank operation now opens its order): not a figure
+                        continue;
+                    }
                     $walk($x[$k] ?? null, $y[$k] ?? null, $path.'.'.$k);
                 }
             } elseif ($x !== $y) {

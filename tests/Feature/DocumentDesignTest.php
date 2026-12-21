@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\SalesDocument;
+use App\Support\Invoices\InvoicePayments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -59,10 +60,60 @@ class DocumentDesignTest extends TestCase
         $this->assertStringContainsString('Discount:', $html);
         $this->assertStringNotContainsString('Insurance:', $html);
 
+        // the packing list: the red sheet on Letter, the sums under the table, a roll per row of a reel list
+        $pl = $this->inTenant($admin, fn () => SalesDocument::where('kind', 'packing')->firstOrFail());
+        $pl->forceFill(['packing_table' => ['columns' => [['label' => 'reel number', 'role' => 'other'], ['label' => 'filmtype', 'role' => 'other'], ['label' => 'weight net (kg)', 'role' => 'net'], ['label' => 'weight gross (kg)', 'role' => 'gross']],
+            'rows' => [['kind' => 'item', 'cells' => ['R1', 'TF-1', '1230.59', '1300']], ['kind' => 'item', 'cells' => ['R2', 'TF-1', '229,50', '0']]], 'totals' => []]])->save();
+        $this->assertStringContainsString('MediaBox [0.000 0.000 612.000 792.000]', $this->get(route('sales-documents.pdf', $pl))->assertOk()->getContent());
+        $html = view('pdf.red.packing', ['doc' => $pl, 'marks' => []])->render();
+        foreach (['TEST LLC', 'BUYER:', '>1230,59<', '>1.460,09<', '>1.300,00<', 'Total Nr of Rolls:</td><td>2<', '>1460,09<'] as $part) {
+            $this->assertStringContainsString($part, $html);
+        }
+
         // taken off again
         $this->put(route('settings.company'), ['name' => $company->name, 'remove_stamp' => '1'])->assertSessionHasNoErrors();
         $company->refresh();
         $this->assertNull($company->setting('documents.stamp'));
         $this->assertNotNull($company->setting('documents.signature'));
+    }
+
+    public function test_the_commercial_invoice_shows_what_was_paid_and_what_is_left(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv)->assertSessionHasNoErrors();
+        $this->inTenant($admin, function () use ($inv) {
+            $doc = SalesDocument::where('kind', 'commercial')->firstOrFail();
+            $total = $doc->grandTotal();
+            $views = ['pdf.red.commercial', 'pdf.commercial'];
+            $html = fn ($v) => view($v, ['doc' => $doc->fresh(), 'marks' => [], 'logo' => null])->render();
+            foreach ($views as $v) {
+                $this->assertStringContainsString('TOTAL (RUB):', $html($v));
+                $this->assertStringNotContainsString('To be paid', $html($v));
+            }
+
+            $account = \App\Models\BankAccount::firstOrCreate(['currency' => 'RUB'], ['name' => 'Test RUB', 'bank_name' => 'Test', 'opening_balance' => 0]);
+            $pay = fn ($cur, $amount) => \App\Models\BankTransaction::create(['bank_account_id' => $account->id, 'deal_id' => $inv->deal_id, 'direction' => 'in', 'kind' => 'regular',
+                'transaction_date' => $doc->doc_date, 'currency' => $cur, 'amount' => $amount, 'cbar_rate' => 1, 'applied_rate' => 1, 'amount_azn' => 1, 'cbar_amount_azn' => 1]);
+            $first = $pay('RUB', 400000);
+            $this->assertSame(['paid' => ['RUB' => 400000.0], 'value' => 400000.0, 'due' => round($total - 400000, 2)], InvoicePayments::for($doc->fresh()));
+            foreach ($views as $v) {
+                $this->assertStringContainsString('Paid (RUB):', $html($v));
+                $this->assertStringContainsString('To be paid (RUB):', $html($v));
+            }
+            $this->assertStringContainsString('400.000,00', $html('pdf.red.commercial'));
+            $this->assertStringNotContainsString('TOTAL (RUB):', $html('pdf.red.commercial'));
+
+            $this->assertNull(InvoicePayments::for(SalesDocument::where('kind', 'proforma')->firstOrFail()));
+            $more = $pay('RUB', $total);   // paid too much: nothing is left
+            $this->assertSame(0.0, InvoicePayments::for($doc->fresh())['due']);
+            $more->delete();
+            $first->delete();              // the payment is gone, and so is the row
+            $this->assertNull(InvoicePayments::for($doc->fresh()));
+
+            $pay('XYZ', 10);               // a currency without a rate: it is named, what is left is not made up
+            $this->assertSame(['paid' => ['XYZ' => 10.0], 'value' => null, 'due' => null], InvoicePayments::for($doc->fresh()));
+        });
+        $doc = $this->inTenant($admin, fn () => SalesDocument::where('kind', 'commercial')->firstOrFail());
+        $this->get(route('sales-documents.show', $doc))->assertOk()->assertSee('Ödənilib');
     }
 }

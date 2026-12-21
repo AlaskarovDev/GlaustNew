@@ -20,10 +20,10 @@ class DocumentDesign
         return is_string($design) && preg_match('/^[a-z]+$/', $design) && view()->exists($view) ? $view : null;
     }
 
-    /** The sheet's paper: the specification is on Letter like its Excel, the rest on A4. */
+    /** The sheet's paper: the specification and the packing list are on Letter like their Excel, the rest on A4. */
     public static function paper(string $kind): string
     {
-        return $kind === 'specification' ? 'letter' : 'a4';
+        return in_array($kind, ['specification', 'packing'], true) ? 'letter' : 'a4';
     }
 
     /** @return array{stamp: ?string, signature: ?string} data URIs */

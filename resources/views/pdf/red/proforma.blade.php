@@ -17,6 +17,24 @@
     foreach ($doc->extra_rows ?? [] as $x) {
         $sums[] = [$x['label'].':', (float) $x['amount'] ? $num($x['amount']) : '-'];
     }
+    // commercial invoice: what the buyer has paid and what is left, from the order's payments
+    $pay = \App\Support\Invoices\InvoicePayments::for($doc);
+    $final = [];
+    if ($pay) {
+        if (count($sums) > 1 || $pay['due'] === null) {
+            $sums[] = ['TOTAL ('.$cur.'):', $num($doc->grandTotal())];
+        }
+        foreach ($pay['paid'] as $c => $v) {
+            $sums[] = ['Paid ('.$c.'):', $num($v)];
+        }
+        if ($pay['value'] !== null && array_keys($pay['paid']) !== [$cur]) {
+            $sums[] = ['Paid in '.$cur.':', $num($pay['value'])];
+        }
+        $final = $pay['due'] === null ? [] : ['To be paid ('.$cur.'):', $num($pay['due'])];
+    } else {
+        $final = ['TOTAL ('.$cur.'):', $num($doc->grandTotal())];
+    }
+    $wide = $pay ? 14 : 0;   // «To be paid (RUB):» needs more room than «TOTAL (RUB):»
     $terms = array_filter([$doc->payment_terms ? 'Payment Terms: '.$doc->payment_terms : null, $doc->delivery_terms ? 'Delivery  Terms: '.$doc->delivery_terms : null, $doc->notes]);
 @endphp
 <!doctype html>
@@ -57,6 +75,7 @@
     .sums .v { width: 73.4pt; padding-right: 6pt; text-align: right; }
     .sums .total td { font-weight: bold; }
     .sums .total .v { background: #f2dcdb; }
+    .sums .due td { border-bottom: 2.2pt solid #262626; }
     .sign { position: relative; height: 112pt; margin-top: 34pt; }
     .sign div, .sign img { position: absolute; }
     .sign .box { top: 0; height: 111.4pt; border: .6pt solid #404040; }
@@ -90,18 +109,19 @@
 
 <div class="keep">
 <table class="bottom"><tr>
-    <td style="width: 343.3pt;">
+    <td style="width: {{ 343.3 - $wide }}pt;">
         <table class="terms">
-            <tr><td class="red" style="width: 320.7pt;">Special Notes, Terms of Sale</td></tr>
+            <tr><td class="red" style="width: {{ 320.7 - $wide }}pt;">Special Notes, Terms of Sale</td></tr>
             <tr><td class="t">{!! collect($terms)->map(fn ($t) => str_replace('  ', '&nbsp; ', nl2br(e($t))))->implode('<br>') !!}</td></tr>
         </table>
     </td>
     <td>
         <table class="sums">
             @foreach($sums as [$label, $v])
-                <tr><td class="k">{{ $label }}</td><td class="v">{{ $v }}</td></tr>
+                <tr><td class="k" style="width: {{ 63.4 + $wide }}pt;">{{ $label }}</td><td class="v">{{ $v }}</td></tr>
             @endforeach
-            <tr class="total"><td class="k">TOTAL ({{ $cur }}):</td><td class="v">{{ $num($doc->grandTotal()) }}</td></tr>
+            @if($pay && $final)<tr><td class="k">&nbsp;</td><td class="v"></td></tr>@endif
+            @if($final)<tr @class(['total', 'due' => $pay])><td class="k">{{ $final[0] }}</td><td class="v">{{ $final[1] }}</td></tr>@endif
         </table>
     </td>
 </tr></table>

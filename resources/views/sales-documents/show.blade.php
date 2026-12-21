@@ -31,6 +31,20 @@
         <span class="text-xs text-muted">{{ __('Son dəyişiklik:') }} {{ azdate($doc->updated_at, true) }}{{ $doc->editor ? ' · '.$doc->editor->name : '' }}</span>
     </div>
 
+    @if($pay)
+        <div class="card px-5 py-4 mb-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+            <span class="text-muted">{{ __('Ödənilib') }} <b class="text-ink tabular-nums">{{ collect($pay['paid'])->map(fn ($v, $c) => money($v, $c))->implode(' + ') }}</b>
+                @if($pay['value'] !== null && array_keys($pay['paid']) !== [$doc->currency])<span class="tabular-nums">= {{ money($pay['value'], $doc->currency) }}</span>@endif
+            </span>
+            @if($pay['due'] !== null)
+                <span class="text-muted">{{ __('Ödənilməlidir') }} <b class="text-ink tabular-nums">{{ money($pay['due'], $doc->currency) }}</b></span>
+                <span class="text-xs text-muted flex-1 min-w-[220px]">{{ __('Sifarişin mədaxillərindən avtomatik hesablanır və PDF-də «Paid» və «To be paid» sətirlərində göstərilir.') }}</span>
+            @else
+                <span class="text-xs text-saffron flex-1 min-w-[220px]">{{ __('Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.') }}</span>
+            @endif
+        </div>
+    @endif
+
     @if($stale && $canEdit)
         <div class="rounded-xl border border-saffron/40 bg-saffron-soft/50 px-4 py-3 mb-4 flex flex-wrap items-center gap-3 text-sm" role="status">
             <x-icon name="alert" class="size-4 text-saffron shrink-0"/>

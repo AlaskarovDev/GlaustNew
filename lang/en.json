@@ -3921,5 +3921,8 @@
     "Proforma sənədlər siyahısından çıxarıldı.": "The proforma was taken out of the list of documents.",
     "ehtiyac yoxdur": "not needed",
     "Bəli": "Yes",
-    "Xeyr": "No"
+    "Xeyr": "No",
+    "Ödənilməlidir": "To be paid",
+    "Sifarişin mədaxillərindən avtomatik hesablanır və PDF-də «Paid» və «To be paid» sətirlərində göstərilir.": "Counted automatically from the order's incoming payments and shown on the PDF in the rows «Paid» and «To be paid».",
+    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "There is no CBAR rate for the day of the payment, so the amount left was not calculated and is not shown on the PDF."
 }

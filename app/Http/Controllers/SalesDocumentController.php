@@ -46,6 +46,7 @@ class SalesDocumentController extends Controller
             'history' => $history,
             'sibling' => $sibling,
             'stale' => $builder->isStale($document),
+            'pay' => \App\Support\Invoices\InvoicePayments::for($document),
             'sheet' => DocumentSheet::available($document) ? DocumentSheet::config($document, old('lines'), old('sheet')) : null,
         ]);
     }
@@ -191,7 +192,7 @@ class SalesDocumentController extends Controller
         $wide = $document->hasTable() && count($document->packing_table['columns']) > 8;   // the manufacturer's many columns: landscape
 
         if ($own = DocumentDesign::view($company, $document->kind)) {   // the company's own sheet
-            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, false, $request->boolean('inline'), DocumentDesign::paper($document->kind));
+            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, $wide && count($document->packing_table['columns']) > 10, $request->boolean('inline'), DocumentDesign::paper($document->kind));
         }
 
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));

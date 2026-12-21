@@ -3921,5 +3921,8 @@
     "Proforma sənədlər siyahısından çıxarıldı.": "Проформа убрана из списка документов.",
     "ehtiyac yoxdur": "не нужна",
     "Bəli": "Да",
-    "Xeyr": "Нет"
+    "Xeyr": "Нет",
+    "Ödənilməlidir": "К оплате",
+    "Sifarişin mədaxillərindən avtomatik hesablanır və PDF-də «Paid» və «To be paid» sətirlərində göstərilir.": "Считается автоматически по поступлениям заказа и показывается в PDF в строках «Paid» и «To be paid».",
+    "Ödəniş gününün CBAR məzənnəsi yoxdur, ona görə qalıq hesablanmadı və PDF-də göstərilmir.": "Нет курса ЦБА на день платежа, поэтому остаток не рассчитан и в PDF не показывается."
 }

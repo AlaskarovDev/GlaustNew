@@ -6,6 +6,7 @@
     $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.');
     $price = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
     $cur = $doc->currency;
+    $pay = \App\Support\Invoices\InvoicePayments::for($doc);   // commercial invoice: paid and left, from the order's payments
     $block = fn ($text) => collect(preg_split('/\R/', (string) $text))->map(fn ($l) => e($l))
         ->map(fn ($l) => filter_var(trim(html_entity_decode($l)), FILTER_VALIDATE_EMAIL) ? '<span class="mail">'.$l.'</span>' : $l)->implode('<br>');
 @endphp
@@ -39,6 +40,7 @@
     .terms .b { padding: 4px 18px 14px; font-weight: bold; line-height: 1.7; }
     .totals td { padding: 2px 4px; font-size: 9.5px; }
     .totals td.v { border: 1px solid #bdbdbd; text-align: right; width: 92px; }
+    .totals tr.due td { font-weight: bold; border-bottom: 3px solid #262626; }
     .sign { margin-top: 56px; border: 1px solid #bdbdbd; }
     .sign td { border: 1px solid #bdbdbd; height: 40px; vertical-align: top; padding: 3px; font-size: 8px; }
     .sign .date { text-align: center; vertical-align: bottom; padding-bottom: 4px; font-size: 8.5px; }
@@ -102,6 +104,14 @@
                 <tr><td>Insurance:</td><td class="v">{{ (float) $doc->insurance ? $fmt($doc->insurance) : '-' }}</td></tr>
                 @foreach($doc->extra_rows ?? [] as $x)<tr><td>{{ $x['label'] }}:</td><td class="v">{{ (float) $x['amount'] ? $fmt($x['amount']) : '-' }}</td></tr>@endforeach
                 <tr><td>TOTAL ({{ $cur }}):</td><td class="v">{{ $fmt($doc->grandTotal()) }}</td></tr>
+                @if($pay)
+                    @foreach($pay['paid'] as $c => $v)<tr><td>Paid ({{ $c }}):</td><td class="v">{{ $fmt($v) }}</td></tr>@endforeach
+                    @if($pay['value'] !== null && array_keys($pay['paid']) !== [$cur])<tr><td>Paid in {{ $cur }}:</td><td class="v">{{ $fmt($pay['value']) }}</td></tr>@endif
+                    @if($pay['due'] !== null)
+                        <tr><td>&nbsp;</td><td class="v"></td></tr>
+                        <tr class="due"><td>To be paid ({{ $cur }}):</td><td class="v">{{ $fmt($pay['due']) }}</td></tr>
+                    @endif
+                @endif
             </table>
         </td>
     </tr>

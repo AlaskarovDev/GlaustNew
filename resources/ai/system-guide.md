@@ -413,7 +413,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Where they are:** on the invoice page and on the Trade «Data» tab. Buttons «Bax», «Redaktə et», «PDF».
 - **View-only preview («Bax»):** the PDF opens in a window over the page, marked «Yalnız baxış». The window has «Yeni tabda» (open in a new tab), «PDF» (download), «Redaktə et» and «Bağla».
 - **Calculation steps on the proforma and the Commercial Invoice:** the edit page has the same three cards as the seller's invoice, «Logistika xərci», «Komissiya faizi» and «EUR → RUB konvertasiya» (date, CBAR or forecast rates, «Round»), and «Round» on the columns. The table follows at once. They belong to this document only and are kept when it is saved.
-- **Own design:** a company may have its own layout of the proforma, the specification and the Commercial Invoice (set up by the platform). Then «Ayarlar» → «Şirkət» also has «Möhür» and «İmza»: the uploaded images are put on these PDFs; tick «Yüklənib — PDF-dən çıxar» and save to take one off. Such a company may also have standard payment and delivery terms: every new document starts with them, and they can be changed on the document itself.
+- **Own design:** a company may have its own layout of the proforma, the specification, the Commercial Invoice and the Packing List (set up by the platform). Then «Ayarlar» → «Şirkət» also has «Möhür» and «İmza»: the uploaded images are put on these PDFs; tick «Yüklənib — PDF-dən çıxar» and save to take one off. Such a company may also have standard payment and delivery terms: every new document starts with them, and they can be changed on the document itself.
 - **Editing a document** («Redaktə et», needs projects update). It is an editable copy, and the PDF is always made from the last saved state.
   - Header: «PDF-ə bax», «PDF yüklə».
   - «Rekvizitlər»: number, date, contract and so on. «Başlıqdakı şirkət adı» appears in capitals at the top left of the PDF.
@@ -430,6 +430,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Click «Yadda saxla». Changes are kept in the history below.
 - **Refreshing from the calculation:**
   - If the lines differ from the current calculation, the banner offers «Hesablamadan yenilə». It rewrites the lines; manual line edits are lost, and the requisites stay.
+  - **Paid / To be paid:** once a payment of the buyer is entered on the order, the Commercial Invoice shows it by itself: its PDF has the rows «Paid (currency)» and «To be paid (currency)» and the edit page «Ödənilib» / «Ödənilməlidir». Nothing has to be saved again: every new, changed or deleted payment is there the next time the PDF is opened (an already downloaded file does not change). A payment in another currency is shown in its own currency and counted at the CBAR rates of its day; without that rate the amount left is not printed. Several Commercial Invoices on one order are paid off in the order of their dates.
   - On the Commercial Invoice, «Spesifikasiyadan yenilə» rewrites it from the specification or proforma.
 - **Changing the Commercial Invoice amount:**
   - The page shows «Proforma cəmi» and «fərq».
@@ -443,6 +444,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - The user fills Netto, Brutto and the number of pallets per row and clicks «Yadda saxla».
   - Row «TOTAL»: if left empty, the PDF shows the sums of the rows (Netto, Brutto, pallets).
   - The PDF: company name, «PACKING LIST», Inv. Number / Inv. Date / Contract N / Cont. Date, SELLER / BUYER, the table, TOTAL, Signature and Date.
+  - In a company's own design the table goes on over the pages, and under it come the sums of net and gross, «Total Nr of Rolls» (or pallets), «Net Weight», «Gross Weight», the signature box, the signature and the stamp; with more than 10 columns the page lies on its side.
   - «Proforma ilə yoxlama» (an expandable block) compares the quantities with the proforma.
   - «Standart formaya qayıt» resets the list to the proforma's products.
   - Old lists that were kept by pallets open in the same form automatically.

@@ -285,6 +285,54 @@ class DocumentSheetTest extends TestCase
         $this->assertSame((float) $pf->total, (float) $saved->total);
     }
 
+    public function test_the_other_documents_follow_the_order_only_when_asked(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $names = fn (string $kind) => array_column($this->doc($admin, $kind)->lines, 'description');
+        $packed = fn () => array_map(fn ($r) => [$r['cells'][0], $r['cells'][1]], $this->doc($admin, 'packing')->packing_table['rows']);
+        $seller = fn () => $this->inTenant($admin, fn () => $inv->items()->get())->pluck('description')->all();
+        $first = $seller();
+        $n = count($first);
+        $pf = $this->doc($admin, 'proforma');
+        $this->get(route('sales-documents.show', $pf))->assertOk()->assertSee('x-ask-order="moved()"', false)->assertSee('Digər sənədlərdə də bu sıralama olsun?');
+        $this->get(route('invoices.show', $inv))->assertOk()->assertSee('data-ask', false)->assertSee('Digər sənədlərdə də bu sıralama olsun?');
+
+        // the last line first on the proforma: «Xeyr» — only there
+        $post = fn (SalesDocument $doc, string $others) => $this->save($doc, array_map(fn ($i) => ['was' => (string) $i, 'calc' => json_encode(['n' => ['G' => 1], 't' => []])] + $doc->lines[$i],
+            [$n - 1, ...range(0, $n - 2)]), ['auto' => true, 'logistics' => 10200, 'commission' => 3.5, 'rate' => 94.8], ['reorder_others' => $others])->assertSessionHasNoErrors();
+        $post($pf, '0');
+        $moved = [$first[$n - 1], ...array_slice($first, 0, $n - 1)];
+        $this->assertSame($moved, $names('proforma'));
+        $this->assertSame([$first, $first, $first], [$names('commercial'), $names('specification'), $seller()]);
+
+        // on the Commercial Invoice with «Bəli»: everywhere, no figure changes
+        $total = [(float) $this->doc($admin, 'specification')->total, (float) $this->inTenant($admin, fn () => Invoice::find($inv->id))->total];
+        $post($this->doc($admin, 'commercial'), '1');
+        foreach (['commercial', 'specification', 'proforma'] as $kind) {
+            $this->assertSame($moved, $names($kind), $kind);
+            $this->assertSame(range(1, $n), array_column($this->doc($admin, $kind)->lines, 'n'));
+        }
+        $this->assertSame($moved, $seller());
+        $this->assertSame(array_map(fn ($d, $i) => [(string) ($i + 1), $d], $moved, array_keys($moved)), $packed());
+        $this->assertSame($total, [(float) $this->doc($admin, 'specification')->total, (float) $this->inTenant($admin, fn () => Invoice::find($inv->id))->total]);
+
+        // from the seller's invoice
+        $ids = $this->inTenant($admin, fn () => $inv->items()->get())->pluck('id')->all();
+        $this->patchJson(route('invoices.items.order', $inv), ['order' => [...array_slice($ids, 1), $ids[0]], 'others' => true])->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame([$first, $first, $first, $first], [$seller(), $names('proforma'), $names('specification'), $names('commercial')]);
+    }
+
+    public function test_the_same_goods_are_found_by_quantity_and_an_unknown_line_stays_last(): void
+    {
+        $l = fn ($d, $q) => ['description' => $d, 'quantity' => $q];
+        $before = [$l('A', 1), $l('A', 2), $l('B', 3)];
+        $this->assertSame([1, 2, 0], \App\Support\Invoices\LineOrder::arrange([$l('A', 1), $l('A', 2), $l('B', 3)], $before, [1, 2, 0]));
+        $this->assertSame([3, 2, 0, 1], \App\Support\Invoices\LineOrder::arrange([$l('A', 1), $l('NEW', 5), $l('A', 2), $l('b ', 3)], $before, [2, 1, 0]));
+        $this->assertSame([2, 0, 1], \App\Support\Invoices\LineOrder::arrange([$l('Товар 1', 1), $l('Товар 2', 2), $l('Товар 3', 3)], $before, [2, 0, 1]), 'other names: by their place');
+        $this->assertNull(\App\Support\Invoices\LineOrder::arrange($before, $before, [0, 1, 2]));
+    }
+
     public function test_a_change_shows_what_was_changed(): void
     {
         [$admin, $inv] = $this->calculated();

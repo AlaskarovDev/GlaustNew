@@ -8,6 +8,7 @@ use App\Models\SalesDocument;
 use App\Support\Export\PdfExporter;
 use App\Support\Invoices\DocumentDesign;
 use App\Support\Invoices\DocumentSheet;
+use App\Support\Invoices\LineOrder;
 use App\Support\Invoices\SalesDocumentBuilder;
 use App\Support\Invoices\SellerDebt;
 use Illuminate\Http\RedirectResponse;
@@ -57,7 +58,7 @@ class SalesDocumentController extends Controller
         if ($document->isPacking()) {
             return $this->updatePacking($request, $document);
         }
-        $lines = array_values(array_filter((array) $request->input('lines', []), fn ($l) => is_array($l) && trim(implode('', array_map('strval', $l))) !== ''));
+        $lines = array_values(array_filter((array) $request->input('lines', []), fn ($l) => is_array($l) && trim(implode('', array_map('strval', array_diff_key($l, ['was' => 1])))) !== ''));
         foreach ($lines as &$l) {
             $l['quantity'] = parse_number($l['quantity'] ?? null);
             $l['unit_price'] = parse_number($l['unit_price'] ?? null);
@@ -95,6 +96,7 @@ class SalesDocumentController extends Controller
             'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.total' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'lines.*.calc' => ['nullable', 'string', 'max:3000'],
+            'lines.*.was' => ['nullable', 'integer', 'min:0'],
             'sheet' => ['nullable', 'string', 'max:1000'],
         ], ['lines.min' => __('Sənəddə ən azı bir sətir olmalıdır.')], [
             'number' => __('Nömrə'), 'doc_date' => __('Tarix'), 'lines.*.description' => __('Təsvir'), 'lines.*.quantity' => __('Miqdar'), 'lines.*.unit_price' => __('Qiymət'),
@@ -106,6 +108,7 @@ class SalesDocumentController extends Controller
         $data['sheet'] = DocumentSheet::posted($document, $data['sheet'] ?? null);
         $calc = $data['sheet'] ? array_map(fn ($l) => DocumentSheet::postedCalc($l['calc'] ?? null), $data['lines']) : [];
         $typed = fn ($l, $i) => $calc && isset($l['total']) && (! $data['sheet']['auto'] || in_array('Q', $calc[$i]['t'], true));
+        $order = array_values(array_unique(array_map('intval', array_filter(array_map(fn ($l) => $l['was'] ?? null, $data['lines']), fn ($w) => $w !== null && $w !== ''))));
         $data['lines'] = array_map(fn ($l, $i) => [
             'n' => $i + 1,
             'description' => trim($l['description']),
@@ -127,13 +130,19 @@ class SalesDocumentController extends Controller
         $before = $data['sheet'] ? SellerDebt::goods($document) : null;
         $after = $data['sheet'] ? SellerDebt::goods((clone $document)->fill($data)) : null;
         $document->adjustSeller = $document->kind === 'commercial' && $request->boolean('adjust_seller') && ($before === null || $after === null || abs($after - $before) < 0.005);
-        $adjusted = DB::transaction(function () use ($document, $data, $before, $after) {
+        // the goods dragged into another order: on the other documents too, when the user said so
+        $was = array_values($document->lines ?? []);
+        $sorted = [];
+        $adjusted = DB::transaction(function () use ($request, $document, $data, $before, $after, $was, $order, &$sorted) {
             $document->update($data);
+            if ($request->boolean('reorder_others') && $document->sourceInvoice) {
+                $sorted = LineOrder::follow($document->sourceInvoice, $was, $order, $document);
+            }
 
             return SellerDebt::follow($document, $before, $after);
         });
 
-        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.').self::debtNote($adjusted));
+        return back()->with('success', $document->title().' '.$document->number.__(' yadda saxlanıldı. PDF son vəziyyətdən yaradılacaq.').($sorted ? ' '.__('Eyni sıra tətbiq olundu: ').implode(', ', $sorted).'.' : '').self::debtNote($adjusted));
     }
 
     /** Replace the lines with the current calculation — for the commercial invoice, with the specification (header fields are kept). */

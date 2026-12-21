@@ -267,10 +267,35 @@ Alpine.data('shortcuts', () => ({
     },
 }));
 
+/* ---------- another order of the goods: only here, or on the other documents too? ----------
+ * The window is partials/reorder-ask; true — the others too, false — only here, null — not saved.
+ * A form with x-ask-order="moved" asks when it is sent and `moved` holds. */
+const askOrder = () => new Promise((resolve) => window.dispatchEvent(new CustomEvent('ask-order', { detail: resolve })));
+/** Do the lines (each with `was`: its place when the page was opened) stand in another order? */
+window.glaustMoved = (list) => { const w = list.map((r) => r.was).filter((v) => v !== null && v !== undefined && v !== '').map(Number); return w.some((v, i) => i > 0 && v < w[i - 1]); };
+Alpine.directive('ask-order', (el, { expression }, { evaluate, cleanup }) => {
+    let answered = false;
+    const onSubmit = async (e) => {
+        if (answered || !evaluate(expression)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const others = await askOrder();
+        if (others === null) return;
+        let input = el.querySelector('input[name="reorder_others"]');
+        if (!input) { input = document.createElement('input'); input.type = 'hidden'; input.name = 'reorder_others'; el.append(input); }
+        input.value = others ? '1' : '0';
+        answered = true;
+        el.requestSubmit();
+        answered = false;
+    };
+    el.addEventListener('submit', onSubmit, true);
+    cleanup(() => el.removeEventListener('submit', onSubmit, true));
+});
+
 /* ---------- table rows dragged by their handle ([data-grip]; ↑ / ↓ on it do the same) ----------
  * x-sort-rows="rows.splice(to, 0, ...rows.splice(from, 1))" on a tbody whose rows an x-for draws: only the list is moved,
  * Alpine moves the rows itself. x-sort-rows.save="/url" on a tbody drawn by the server: the new order of the rows'
- * data-id goes to the url, then the page is shown again (every figure's row number with it). */
+ * data-id goes to the url (data-ask: first asks about the other documents), then the page is shown again. */
 Alpine.directive('sort-rows', (el, { expression, modifiers }, { evaluateLater, cleanup }) => {
     const rows = () => [...el.children].filter((n) => n.tagName === 'TR');
     const saves = modifiers.includes('save');
@@ -279,8 +304,10 @@ Alpine.directive('sort-rows', (el, { expression, modifiers }, { evaluateLater, c
     const save = async () => {
         busy = true;
         sortable?.option('disabled', true);
+        const others = el.dataset.ask === undefined ? false : await askOrder();
+        if (others === null) { window.location.reload(); return; }   // not saved: the rows as they were
         try {
-            const r = await api(expression, { method: 'PATCH', body: { order: rows().map((n) => Number(n.dataset.id)) } });
+            const r = await api(expression, { method: 'PATCH', body: { order: rows().map((n) => Number(n.dataset.id)), others } });
             if (!r.ok) toast('error', r.message);
             setTimeout(() => window.location.reload(), r.ok ? 0 : 1600);
         } catch (e) { toast('error', e.message); setTimeout(() => window.location.reload(), 1600); }

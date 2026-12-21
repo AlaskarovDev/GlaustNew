@@ -12,6 +12,8 @@
             'unit_price' => rtrim(rtrim(number_format((float) ($it->base_unit_price ?? $it->unit_price), 4, ',', ''), '0'), ','),
             'total' => number_format((float) ($it->base_total ?? $it->total), 2, ',', ''), 'touched' => false,
         ])->values();
+    $places = $invoice->items->pluck('id')->flip();
+    $rowsData = $rowsData->map(fn ($r) => $r + ['was' => $places[(int) ($r['id'] ?? 0)] ?? '']);
 @endphp
 <div x-data="{
         open: {{ $failed ? 'true' : 'false' }},
@@ -26,7 +28,7 @@
     <div class="flex items-center justify-end gap-2">
         <button type="button" class="btn btn-secondary btn-sm" @click="open = !open"><x-icon name="pencil" class="size-3.5"/> <span x-text="open ? {{ \Illuminate\Support\Js::from(__('Bağla')) }} : {{ \Illuminate\Support\Js::from(__('Sətirləri redaktə et')) }}"></span></button>
     </div>
-    <form method="POST" action="{{ route('invoices.items.update', $invoice) }}" x-show="open" x-collapse @unless($failed) x-cloak @endunless class="card mt-3 overflow-hidden">
+    <form method="POST" action="{{ route('invoices.items.update', $invoice) }}" x-show="open" x-collapse @if($askOrder) x-ask-order="glaustMoved(rows)" @endif @unless($failed) x-cloak @endunless class="card mt-3 overflow-hidden">
         @csrf @method('PUT')
         <header class="px-5 py-3 border-b border-line">
             <h2 class="text-sm font-semibold">{{ __('Məhsul sətirlərinin redaktəsi') }}</h2>

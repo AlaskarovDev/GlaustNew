@@ -468,8 +468,11 @@ class InvoiceController extends Controller
 
         $hasTerms = $invoice->freight_amount !== null || $invoice->discount_percent !== null;
         $perItem = $invoice->logistics_method === 'per_item';
-        [$added, $removed] = [0, 0];
-        DB::transaction(function () use ($rows, $items, $ids, $invoice, $terms, $hasTerms, $perItem, &$added, &$removed) {
+        [$added, $removed, $sorted] = [0, 0, []];
+        DB::transaction(function () use ($request, $rows, $items, $ids, $invoice, $terms, $hasTerms, $perItem, &$added, &$removed, &$sorted) {
+            if ($request->boolean('reorder_others')) {   // the goods were dragged: the documents too (found by the lines as they were)
+                $sorted = $this->orderDocuments($invoice, $items, $ids);
+            }
             foreach ($items->except($ids) as $gone) {
                 $gone->delete();
                 $removed++;
@@ -503,12 +506,12 @@ class InvoiceController extends Controller
         $this->documentsReady($invoice);
 
         return back()->with('success', __('Sətirlər yeniləndi').($added ? __(' (:n əlavə edildi)', ['n' => $added]) : '').($removed ? __(' (:n silindi)', ['n' => $removed]) : '')
-            .__('. Fakturanın cəmi: ').money($invoice->total, $invoice->currency).'.');
+            .__('. Fakturanın cəmi: ').money($invoice->total, $invoice->currency).'.'.($sorted ? ' '.__('Eyni sıra tətbiq olundu: ').implode(', ', $sorted).'.' : ''));
     }
 
     /**
      * The goods dragged into another order: every line of the invoice, numbered 1…n again. No figure changes, and the
-     * documents already made keep their own order.
+     * documents already made follow only when asked to (`others`).
      */
     public function orderItems(Request $request, Invoice $invoice): JsonResponse
     {
@@ -521,14 +524,30 @@ class InvoiceController extends Controller
         if (count($order) !== $items->count() || array_diff($items->keys()->all(), $order)) {   // changed meanwhile in another window
             return response()->json(['ok' => false, 'message' => __('Fakturanın sətirləri dəyişib — səhifə yenilənir, yenidən cəhd edin.')]);
         }
-        DB::transaction(function () use ($order, $items) {
+        $sorted = [];
+        DB::transaction(function () use ($request, $order, $items, $invoice, &$sorted) {
             foreach ($order as $n => $id) {
                 $items[$id]->update(['line_no' => $n + 1]);
             }
+            if ($request->boolean('others')) {
+                $sorted = $this->orderDocuments($invoice, $items, $order);
+            }
         });
-        $request->session()->flash('success', __('Malların sırası dəyişdirildi. Hazır sənədlərin öz sırası var — onu sənədin səhifəsində dəyişin.'));
+        $request->session()->flash('success', __('Malların sırası dəyişdirildi.').($sorted ? ' '.__('Eyni sıra tətbiq olundu: ').implode(', ', $sorted).'.' : ''));
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\InvoiceItem>  $items  by id, in the order before
+     * @param  list<int>  $ids  the new order
+     */
+    private function orderDocuments(Invoice $invoice, \Illuminate\Support\Collection $items, array $ids): array
+    {
+        $place = array_flip($items->keys()->all());
+
+        return \App\Support\Invoices\LineOrder::follow($invoice, $items->values()->map(fn ($it) => ['description' => $it->description, 'quantity' => $it->quantity])->all(),
+            array_map(fn ($id) => $place[$id], $ids), $invoice);
     }
 
     /**

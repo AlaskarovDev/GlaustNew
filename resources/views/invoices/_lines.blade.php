@@ -58,6 +58,7 @@
         && $invoice->status !== 'cancelled' && collect($liveCols)->filter()->isNotEmpty();
     // the goods are dragged into another order
     $canSort = ! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->count() > 1 && auth()->user()->can('projects.update') && $invoice->status !== 'cancelled';
+    $askOrder = $canSort && \App\Models\SalesDocument::where('source_invoice_id', $invoice->id)->exists();   // the order on the other documents too?
     $ovrFailed = collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'parsed.'));
     $typedCount = $invoice->items->sum(fn ($it) => count($it->overrides ?? []));
     // how every figure was obtained, for the panel opened by a click on it
@@ -85,6 +86,7 @@
 @if(! $readonly && $invoice->type === 'supplier' && ! $manual && $invoice->items->isNotEmpty() && auth()->user()->can('projects.update') && $invoice->status !== 'cancelled')
     @include('invoices._items_edit')
 @endif
+@if($askOrder)@include('partials.reorder-ask')@endif
 @if($canOverride)
 {{-- untouched prefilled cells are not sent: they stay on the formula --}}
 <form method="POST" action="{{ route('invoices.items.overrides', $invoice) }}" x-data="{ ovr: {{ $ovrFailed ? 'true' : 'false' }} }"
@@ -116,7 +118,7 @@
                 @endforeach
             </tr>
             </thead>
-            <tbody @if($canSort) x-sort-rows.save="{{ route('invoices.items.order', $invoice) }}" @endif>
+            <tbody @if($canSort) x-sort-rows.save="{{ route('invoices.items.order', $invoice) }}" @if($askOrder) data-ask @endif @endif>
             @foreach($invoice->items as $it)
                 <tr data-id="{{ $it->id }}">
                     <td class="font-mono">{{ $invoice->number }}</td>

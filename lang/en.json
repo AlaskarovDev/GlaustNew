@@ -3943,5 +3943,11 @@
     "Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)": "Move the line (up / down arrow keys)",
     "Malın yerini dəyişmək üçün N-in yanındakı nöqtələrdən tutub sürüşdürün.": "To move a product, drag it by the dots beside N.",
     "Fakturanın sətirləri dəyişib — səhifə yenilənir, yenidən cəhd edin.": "The invoice's lines have changed — the page is reloading, try again.",
-    "Malların sırası dəyişdirildi. Hazır sənədlərin öz sırası var — onu sənədin səhifəsində dəyişin.": "The order of the goods has been changed. Documents already made keep their own order — change it on the document's page."
+    "Digər sənədlərdə də bu sıralama olsun?": "Use this order on the other documents too?",
+    "«Bəli» — bu fakturanın bütün sənədlərində (satıcının fakturası, proforma, spesifikasiya, Commercial Invoice, Packing List) mallar eyni sıraya düzülür. «Xeyr» — sıra yalnız bu sənəddə dəyişir. Rəqəmlər dəyişmir.": "“Yes” puts the goods in the same order on all documents of this invoice (the seller's invoice, proforma, specification, Commercial Invoice, Packing List). “No” changes the order on this document only. No figure changes.",
+    "Xeyr, yalnız bu sənəddə": "No, only this one",
+    "Bəli, hamısında": "Yes, on all",
+    "Eyni sıra tətbiq olundu: ": "The same order applied to: ",
+    "satıcının fakturası": "seller's invoice",
+    "Malların sırası dəyişdirildi.": "The order of the goods has been changed."
 }

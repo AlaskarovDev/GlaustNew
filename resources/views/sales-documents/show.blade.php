@@ -2,7 +2,8 @@
     $pf = in_array($doc->kind, ['proforma', 'commercial'], true);   // English layout (the commercial invoice follows the proforma)
     $prefix = $doc->kind === 'commercial' ? 'Inv.' : 'Proforma Inv.';
     $canEdit = auth()->user()->can('projects.update');
-    $linesData = collect(old('lines', $doc->lines))->map(fn ($l) => [
+    $linesData = collect(old('lines', $doc->lines))->values()->map(fn ($l, $i) => [
+        'was' => (string) (old('lines') === null ? $i : ($l['was'] ?? '')),
         'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
         'quantity' => isset($l['quantity']) && $l['quantity'] !== '' ? (string) (is_numeric($l['quantity']) ? (float) $l['quantity'] : $l['quantity']) : '',
         'unit_price' => isset($l['unit_price']) && $l['unit_price'] !== '' ? (string) (is_numeric($l['unit_price']) ? (float) $l['unit_price'] : $l['unit_price']) : '',
@@ -76,11 +77,12 @@
             subtotal() { return Math.round(this.lines.reduce((s, l) => s + this.lineTotal(l), 0) * 100) / 100; },
             total() { return Math.round((this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)) * 100) / 100; },
             diff() { return this.proformaTotal === null ? null : Math.round((this.total() - this.proformaTotal) * 100) / 100; },
-            add() { this.lines.push({ description: '', hs_code: '', uom: this.lines.at(-1)?.uom || '', quantity: '', unit_price: '' }); this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus()); },
+            add() { this.lines.push({ description: '', hs_code: '', uom: this.lines.at(-1)?.uom || '', quantity: '', unit_price: '', was: '' }); this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus()); },
             remove(i) { if (this.lines.length > 1) this.lines.splice(i, 1); },
             move(i, d) { const j = i + d; if (j < 0 || j >= this.lines.length) return; [this.lines[i], this.lines[j]] = [this.lines[j], this.lines[i]]; },
+            moved() { return glaustMoved(this.lines); },
             fmt: (v) => glaustFmt.fmt(v, 2),
-         } @endif">
+         } @endif" @if($canEdit && $doc->source_invoice_id) x-ask-order="moved()" @endif>
         @csrf @method('PUT')
         <fieldset @disabled(! $canEdit) class="space-y-6 min-w-0">
             <div class="grid lg:grid-cols-2 gap-6">
@@ -163,7 +165,7 @@
                         <tbody @if($canEdit) x-sort-rows="lines.splice(to, 0, ...lines.splice(from, 1))" @endif>
                         <template x-for="(l, i) in lines" :key="i">
                             <tr class="align-top">
-                                <td class="font-mono pt-4 whitespace-nowrap">@if($canEdit)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="lines.length > 1"><x-icon name="grip" class="size-3.5"/></span>@endif<span x-text="i + 1"></span></td>
+                                <td class="font-mono pt-4 whitespace-nowrap">@if($canEdit)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="lines.length > 1"><x-icon name="grip" class="size-3.5"/></span>@endif<span x-text="i + 1"></span><input type="hidden" :name="`lines[${i}][was]`" :value="l.was"></td>
                                 <td><textarea :name="`lines[${i}][description]`" x-model="l.description" rows="1" class="input !h-auto min-h-9 py-1.5 text-[13px] resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea></td>
                                 @if($pf)<td><input :name="`lines[${i}][hs_code]`" x-model="l.hs_code" class="input !h-9 font-mono" :aria-label="{{ \Illuminate\Support\Js::from(__('Gömrük kodu, sətir ')) }} + (i + 1)"></td>@else<input type="hidden" :name="`lines[${i}][hs_code]`" :value="l.hs_code">@endif
                                 <td><input :name="`lines[${i}][quantity]`" x-model="l.quantity" inputmode="decimal" class="input !h-9 font-mono text-right" :aria-label="{{ \Illuminate\Support\Js::from(__('Miqdar, sətir ')) }} + (i + 1)"></td>
@@ -270,6 +272,8 @@
             </div>
         @endif
     </form>
+
+    @if($canEdit && $doc->source_invoice_id)@include('partials.reorder-ask')@endif
 
     <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start mt-6">
         @include('partials.history', ['history' => $history])

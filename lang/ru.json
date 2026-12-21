@@ -3943,5 +3943,11 @@
     "Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)": "Переместить строку (стрелки вверх / вниз)",
     "Malın yerini dəyişmək üçün N-in yanındakı nöqtələrdən tutub sürüşdürün.": "Чтобы изменить место товара, потяните за точки рядом с N.",
     "Fakturanın sətirləri dəyişib — səhifə yenilənir, yenidən cəhd edin.": "Строки счёта изменились — страница обновляется, попробуйте ещё раз.",
-    "Malların sırası dəyişdirildi. Hazır sənədlərin öz sırası var — onu sənədin səhifəsində dəyişin.": "Порядок товаров изменён. У готовых документов свой порядок — измените его на странице документа."
+    "Digər sənədlərdə də bu sıralama olsun?": "Применить этот порядок и в других документах?",
+    "«Bəli» — bu fakturanın bütün sənədlərində (satıcının fakturası, proforma, spesifikasiya, Commercial Invoice, Packing List) mallar eyni sıraya düzülür. «Xeyr» — sıra yalnız bu sənəddə dəyişir. Rəqəmlər dəyişmir.": "«Да» — товары встанут в том же порядке во всех документах этого счёта (счёт поставщика, проформа, спецификация, Commercial Invoice, Packing List). «Нет» — порядок изменится только в этом документе. Суммы не меняются.",
+    "Xeyr, yalnız bu sənəddə": "Нет, только в этом",
+    "Bəli, hamısında": "Да, во всех",
+    "Eyni sıra tətbiq olundu: ": "Тот же порядок применён: ",
+    "satıcının fakturası": "счёт поставщика",
+    "Malların sırası dəyişdirildi.": "Порядок товаров изменён."
 }

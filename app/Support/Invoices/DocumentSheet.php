@@ -37,6 +37,7 @@ class DocumentSheet
             $calc = $sheet ? self::decode($l['calc'] ?? null) : null;
             $qty = parse_number($l['quantity'] ?? null);
             $rows[] = [
+                'was' => $oldLines === null ? $i : ($l['was'] ?? ''),
                 'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
                 'E' => $qty, 'P' => parse_number($l['unit_price'] ?? null), 'Q' => parse_number($l['total'] ?? null),
             ] + (isset($calc['n']) ? ['n' => (object) $calc['n'], 't' => array_values((array) ($calc['t'] ?? []))]

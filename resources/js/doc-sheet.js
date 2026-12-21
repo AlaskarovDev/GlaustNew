@@ -29,7 +29,7 @@ export default (cfg, fmt) => ({
 
     init() {
         for (const k of Object.keys(this.par)) this.par[k] = this.trim(cfg[k], k === 'rate' || k === 'proforma_rate' ? 8 : 4, 0);
-        this.rows = cfg.rows.map((r) => this.row(r));
+        this.rows = cfg.rows.map((r) => this.row(r));   // was: the place a line had when the page was opened
         if (this.auto) {
             this.compute();
             // what the document says stands: a price or a total the formulas do not give is kept as typed by hand
@@ -48,7 +48,7 @@ export default (cfg, fmt) => ({
         n.E = Number(r.E ?? 0);
         if (r.P !== null) n.P = Number(r.P);
         if (r.Q !== null) n.Q = Number(r.Q);
-        return { key: ++this.seq, description: r.description, hs_code: r.hs_code, uom: r.uom, n, t, v: {}, blank: !!r.blank };
+        return { key: ++this.seq, was: r.was ?? '', description: r.description, hs_code: r.hs_code, uom: r.uom, n, t, v: {}, blank: !!r.blank };
     },
     num(v) { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; },
     trim(v, max, min) {
@@ -164,6 +164,8 @@ export default (cfg, fmt) => ({
 
     /** A row dragged to another place. */
     place(from, to) { this.rows.splice(to, 0, ...this.rows.splice(from, 1)); },
+
+    moved() { return window.glaustMoved(this.rows); },
 
     calc(r) {
         const n = {}, b = {};

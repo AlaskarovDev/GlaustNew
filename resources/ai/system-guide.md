@@ -403,7 +403,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - Lines are renumbered from 1. Freight, discount, logistics and commission are recalculated.
   - At least one line must remain.
   - Only for imported seller invoices, not «Fakturasız».
-- **Order of the goods:** drag a line by the dots beside its N (or focus the dots and press ↑ / ↓). It is saved at once and the lines are numbered 1, 2, 3… again; no figure changes. The dots are in the «Sətirləri redaktə et» window too (saved with «Yadda saxla»). Documents already made keep their own order.
+- **Order of the goods:** drag a line by the dots beside its N (or focus the dots and press ↑ / ↓). It is saved at once and the lines are numbered 1, 2, 3… again; no figure changes. The dots are in the «Sətirləri redaktə et» window too (saved with «Yadda saxla»). The system asks «Digər sənədlərdə də bu sıralama olsun?»: «Bəli, hamısında» puts the goods in the same order on all documents of this invoice (seller's invoice, proforma, specification, Commercial Invoice, and a Packing List with one row a product; one grouped by pallets keeps its rows); «Xeyr, yalnız bu sənəddə» changes only this one; «Ləğv et» saves nothing. On the documents the question comes on «Yadda saxla».
 - Existing documents' lines are refreshed with «Yenilə» on the document.
 
 ### 3.6 Buyer documents (proforma, specification, Commercial Invoice, Packing List)

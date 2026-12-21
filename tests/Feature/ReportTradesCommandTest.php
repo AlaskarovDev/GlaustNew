@@ -63,8 +63,10 @@ class ReportTradesCommandTest extends TestCase
         ]));
         $id = (string) $admin->company_id;
 
-        $this->artisan('glaust:report-trades', ['company' => $id, 'file' => $file, '--tag' => 'R1', '--years' => $years, '--dry' => true])
-            ->expectsOutputToContain('hesabatlar eynidir — heç nə yazılmadı')->assertSuccessful();
+        $code = \Illuminate\Support\Facades\Artisan::call('glaust:report-trades', ['company' => $id, 'file' => $file, '--tag' => 'R1', '--years' => $years, '--dry' => true]);
+        $said = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertSame(0, $code, $said);
+        $this->assertStringContainsString('hesabatlar eynidir — heç nə yazılmadı', $said);
         $this->assertSame(0, $this->inTenant($admin, fn () => Deal::count()), 'the dry run leaves nothing');
 
         $this->artisan('glaust:report-trades', ['company' => $id, 'file' => $file, '--tag' => 'R1', '--years' => $years])

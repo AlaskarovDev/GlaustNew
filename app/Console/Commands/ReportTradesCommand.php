@@ -62,7 +62,8 @@ class ReportTradesCommand extends Command
             $user && auth()->setUser($user);
             $years = array_values(array_filter(array_map('intval', explode(',', (string) $this->option('years')))));
 
-            $data = json_decode((string) @file_get_contents((string) $this->argument('file')), true);
+            $file = (string) $this->argument('file');
+            $data = $file !== '' ? json_decode((string) @file_get_contents($file), true) : null;
             if ($this->option('undo')) {
                 return Deal::where('act_source', $tag)->exists() ? $this->undoActs($tag, $years, is_array($data) ? $data : []) : $this->undo($tag, $years);
             }

@@ -848,6 +848,7 @@
     "Excel və ya CSV faylını seçin": "Выберите файл Excel или CSV",
     "Excel şablonu": "Шаблон Excel",
     "Excel əvəzinə yalnız Total məbləği yazılır (mallar və sənədlər hazırlanmır). Sonra fakturada logistika, komissiya və RUB çevirməsi adi qaydada tətbiq olunur.": "Вместо Excel вводится только сумма Total (товары и документы не готовятся). Затем в счёте как обычно применяются логистика, комиссия и конвертация в RUB.",
+    "Excel yüklə": "Скачать Excel",
     "Exceli yüklə": "Загрузить Excel",
     "Eyni VÖEN ilə ikinci kontragent yaradıla bilməz.": "Нельзя создать второго контрагента с тем же ИНН (VÖEN).",
     "Eyni şəxs axında iki dəfə ola bilməz.": "Один и тот же человек не может быть в цепочке дважды.",

@@ -141,6 +141,53 @@ class SalesDocumentTest extends TestCase
         $this->postJson(route('ajax.line-notes'), ['items' => [$items[0]]])->assertOk()->assertJson(['ok' => false]);
     }
 
+    /** Every buyer's document downloads as Excel too: the goods as numbers, TOTAL a formula that comes to the PDF's figure. */
+    public function test_documents_download_as_excel(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $docs = $this->inTenant($admin, fn () => SalesDocument::all()->keyBy('kind'));
+        $sp = $docs['specification'];
+        $lines = $sp->lines;
+        $lines[0]['note'] = 'самоклеящаяся плёнка в рулонах';
+        $this->put(route('sales-documents.update', $sp), ['number' => $sp->number, 'doc_date' => $sp->doc_date->toDateString(), 'lines' => $lines])->assertSessionHasNoErrors();
+
+        foreach (['proforma' => 'Proforma', 'commercial' => 'Commercial Invoice', 'specification' => 'Specification', 'packing' => 'Packing List'] as $kind => $file) {
+            $res = $this->get(route('sales-documents.xlsx', $docs[$kind]))->assertOk();
+            $this->assertStringContainsString('spreadsheetml', $res->headers->get('Content-Type'));
+            $this->assertStringContainsString($file.' ', $res->headers->get('Content-Disposition'));
+            $path = tempnam(sys_get_temp_dir(), 'doc').'.xlsx';
+            file_put_contents($path, $res->streamedContent());
+            $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+            @unlink($path);
+            $cells = [];
+            foreach ($sheet->getRowIterator() as $row) {
+                foreach ($row->getCellIterator() as $c) {
+                    $cells[] = [$c->getCoordinate(), $c->getValue(), $c->getCalculatedValue()];
+                }
+            }
+            $text = implode("\n", array_map(fn ($c) => (string) $c[1], $cells));
+            $doc = $this->inTenant($admin, fn () => SalesDocument::find($docs[$kind]->id));
+            if ($kind === 'packing') {
+                $this->assertStringContainsString('TOTAL', $text);
+                $this->assertStringContainsString($doc->number, $text);
+
+                continue;
+            }
+            $this->assertStringContainsString($doc->lines[0]['description'], $text, $kind);
+            $label = $kind === 'specification' ? 'ИТОГО:' : 'TOTAL ('.$doc->currency.')';
+            $at = array_search($label, array_column($cells, 1), true);
+            $this->assertNotFalse($at, $kind.': '.$label);
+            $row = (int) preg_replace('/\D/', '', $cells[$at][0]);
+            $total = collect($cells)->first(fn ($c) => (int) preg_replace('/\D/', '', $c[0]) === $row && is_string($c[1]) && str_starts_with($c[1], '='));
+            $this->assertNotNull($total, $kind.': the total is a formula');
+            $this->assertEqualsWithDelta($doc->grandTotal(), (float) $total[2], 0.005, $kind);
+            if ($kind === 'specification') {
+                $this->assertStringContainsString('самоклеящаяся плёнка в рулонах', $text);
+            }
+        }
+    }
+
     public function test_deleted_documents_can_be_recreated_and_other_tenants_cannot_see_them(): void
     {
         [$admin, $inv] = $this->calculated();

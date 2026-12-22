@@ -140,6 +140,7 @@
                                 <button type="button" class="btn btn-ghost btn-sm" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })"><x-icon name="eye" class="size-3.5"/> {{ __('Bax') }}</button>
                                 <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Redaktə et') }}</a>
                                 <a href="{{ route('sales-documents.pdf', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
+                                <a href="{{ route('sales-documents.xlsx', $d) }}" class="btn btn-ghost btn-sm" data-testid="doc-xlsx"><x-icon name="sheet" class="size-4"/> Excel</a>
                             </td>
                         </tr>
                     @endforeach

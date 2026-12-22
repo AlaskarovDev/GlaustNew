@@ -243,6 +243,24 @@ class SalesDocumentController extends Controller
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
     }
 
+    /** The document as an Excel sheet laid out like its PDF (the goods as numbers, the totals as formulas). */
+    public function xlsx(SalesDocument $document, SalesDocumentBuilder $builder): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $document->load('deal');
+        $builder->ensurePackingTable($document);
+        $book = (new \App\Support\Invoices\DocumentXlsx)->build($document);
+        $name = ['proforma' => 'Proforma ', 'specification' => 'Specification ', 'commercial' => 'Commercial Invoice ', 'packing' => 'Packing List '][$document->kind].Str::slug($document->number).'.xlsx';
+
+        return new \Symfony\Component\HttpFoundation\StreamedResponse(function () use ($book) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+            $book->disconnectWorksheets();
+        }, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+            'Cache-Control' => 'max-age=0, no-store',
+        ]);
+    }
+
     /** Packing list: the header and its table (our PL form, or the manufacturer's list brought in by the AI). */
     private function updatePacking(Request $request, SalesDocument $document): RedirectResponse
     {

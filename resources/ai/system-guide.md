@@ -269,7 +269,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Section «Məhsul qiyməti formalaşdırma mərhələsi»** lists the seller invoices (proformas).
   - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and «Faktura import et» (once an invoice exists).
   - Each invoice row has «Mərhələyə daxil ol» or «Aç», which opens its calculation page (3.5).
-- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF».
+- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms).
 - **Section «Proforma və Commercial Invoice məbləğləri»:**
   - «İlk məbləğ», «Cari məbləğ», «Dəyişiklik», and «Fərq (CI − proforma)».
   - «Dəyişikliklər» lists every change of the totals. «Ətraflı bax» on a change shows exactly which figures changed: the inputs of the calculation (logistics, commission, rate) and every changed line, before and after with the difference.
@@ -420,7 +420,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 - **Advance on the Commercial Invoice («Alıcının avansı»):** what the buyer paid beforehand stays at the proforma's rate and only the rest is converted at the invoice's rate. «Avans» starts from the buyer's payments on the order (on a document already saved, click «Avans kimi götür»), «Proformanın məzənnəsi» from the proforma; both can be typed. Advance ÷ proforma rate = the part already covered; the rest × new rate + the advance = the final sum; the unit price = the final sum ÷ quantity, rounded to 2 digits. «Ödənilməlidir» is what is left to pay. Without an advance, or with the same rate, the price is ROUND(unit price × rate; 2).
 - **Own design:** a company may have its own layout of the proforma, the specification, the Commercial Invoice and the Packing List (set up by the platform). Then «Ayarlar» → «Şirkət» also has «Möhür» and «İmza»: the uploaded images are put on these PDFs; tick «Yüklənib — PDF-dən çıxar» and save to take one off. Such a company may also have standard payment and delivery terms: every new document starts with them, and they can be changed on the document itself.
 - **Editing a document** («Redaktə et», needs projects update). It is an editable copy, and the PDF is always made from the last saved state.
-  - Header: «PDF-ə bax», «PDF yüklə».
+  - Header: «PDF-ə bax», «Excel yüklə» (the document as an Excel sheet laid out like its PDF), «PDF yüklə».
   - **Number or date changed on the Commercial Invoice:** «Yadda saxla» asks «Bu dəyişiklik digər sənədlərdə də olsun?», showing the old and the new value and the documents of the same invoice (Packing List, specification, proforma) with a tick each. Those that had the same value are ticked; one with its own number (usually the proforma) is not, and can be ticked. «Bəli, işarələnənlərdə də» changes them too, «Xeyr, yalnız bu sənəddə» only the Commercial Invoice, «Ləğv et» saves nothing.
   - «Rekvizitlər»: number, date, contract and so on. «Başlıqdakı şirkət adı» appears in capitals at the top left of the PDF.
   - «Tərəflər»: «SELLER» and «CUSTOMER» text blocks (each line is a PDF line), and «Signature». The signature comes automatically from the director in the company settings and the CRM card.

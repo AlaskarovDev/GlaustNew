@@ -29,6 +29,7 @@
                 <a href="{{ route('sales-documents.show', $sibling) }}" class="btn btn-secondary"><x-icon name="contract" class="size-4"/> {{ $sibling->title() }}</a>
             @endif
             <a href="{{ route('sales-documents.pdf', [$doc, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-secondary"><x-icon name="eye" class="size-4"/> {{ __('PDF-ə bax') }}</a>
+            <a href="{{ route('sales-documents.xlsx', $doc) }}" class="btn btn-secondary"><x-icon name="sheet" class="size-4"/> {{ __('Excel yüklə') }}</a>
             <a href="{{ route('sales-documents.pdf', $doc) }}" class="btn btn-primary"><x-icon name="file-pdf" class="size-4"/> {{ __('PDF yüklə') }}</a>
         </x-slot:actions>
     </x-page-header>

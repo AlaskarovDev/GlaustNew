@@ -848,6 +848,7 @@
     "Excel və ya CSV faylını seçin": "Select an Excel or CSV file",
     "Excel şablonu": "Excel template",
     "Excel əvəzinə yalnız Total məbləği yazılır (mallar və sənədlər hazırlanmır). Sonra fakturada logistika, komissiya və RUB çevirməsi adi qaydada tətbiq olunur.": "Instead of Excel, only the Total amount is entered (no goods or documents). Then logistics, commission and the RUB conversion are applied on the invoice as usual.",
+    "Excel yüklə": "Download Excel",
     "Exceli yüklə": "Upload the Excel",
     "Eyni VÖEN ilə ikinci kontragent yaradıla bilməz.": "A second counterparty with the same Tax ID (VÖEN) cannot be created.",
     "Eyni şəxs axında iki dəfə ola bilməz.": "The same person cannot appear in the flow twice.",

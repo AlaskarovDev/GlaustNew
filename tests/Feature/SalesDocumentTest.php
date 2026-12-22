@@ -100,6 +100,47 @@ class SalesDocumentTest extends TestCase
         $this->assertSame('Генеральный директор Gadirov Ayaz', $sp->seller_signatory);
     }
 
+    /** «Sətir təsvirləri»: the AI guesses the line under each good's name; it is saved with the line, printed as a second row and kept by a refresh. */
+    public function test_specification_line_notes(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        $sp = $this->inTenant($admin, fn () => SalesDocument::where('kind', 'specification')->firstOrFail());
+        $this->get(route('sales-documents.show', $sp))->assertOk()->assertSee('data-testid="line-notes"', false);
+
+        $lines = $sp->lines;
+        $lines[0]['note'] = 'самоклеящаяся плёнка в рулонах';
+        $this->put(route('sales-documents.update', $sp), ['number' => $sp->number, 'doc_date' => $sp->doc_date->toDateString(), 'lines' => $lines])->assertSessionHasNoErrors();
+        $sp = $this->inTenant($admin, fn () => SalesDocument::find($sp->id));
+        $this->assertSame('самоклеящаяся плёнка в рулонах', $sp->lines[0]['note']);
+        $this->assertArrayNotHasKey('note', $sp->lines[1], 'an empty description is not kept');
+        $this->inTenant($admin, function () use ($sp) {
+            foreach (['pdf.specification' => ['logo' => null], 'pdf.red.specification' => ['marks' => []]] as $view => $more) {
+                $html = view($view, ['doc' => $sp] + $more)->render();
+                $this->assertStringContainsString('самоклеящаяся плёнка в рулонах', $html);
+                $this->assertStringContainsString('rowspan="2"', $html, $view);
+            }
+        });
+        $this->assertStringStartsWith('%PDF', $this->get(route('sales-documents.pdf', $sp))->getContent());
+
+        // the calculation put back: the good keeps its description
+        $this->post(route('sales-documents.refresh', $sp))->assertSessionHasNoErrors();
+        $this->assertSame('самоклеящаяся плёнка в рулонах', $this->inTenant($admin, fn () => SalesDocument::find($sp->id))->lines[0]['note']);
+
+        // the AI's guess for every line, in the order sent
+        config(['services.anthropic.key' => 'sk-ant-test']);
+        \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory);
+        \Illuminate\Support\Facades\Http::fake(['api.anthropic.com/*' => \Illuminate\Support\Facades\Http::response(['id' => 'm', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5',
+            'stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode(['notes' => ['самоклеящаяся плёнка в рулонах.', 'самоклеящаяся бумага в рулонах']])]],
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 5]])]);
+        $items = [['name' => 'PP NG TOP WHITE S445N-BG45WH FSC', 'uom' => 'м2'], ['name' => 'THERMAL 200RDX/L NP FSC', 'uom' => 'м2']];
+        $this->postJson(route('ajax.line-notes'), ['items' => $items])->assertOk()
+            ->assertExactJson(['ok' => true, 'notes' => ['самоклеящаяся плёнка в рулонах', 'самоклеящаяся бумага в рулонах']]);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->data()['system'] ?? '', 'Спецификация') && str_contains($r->data()['messages'][0]['content'] ?? '', 'THERMAL'));
+        // an answer of another length is refused (200 {ok:false})
+        $this->postJson(route('ajax.line-notes'), ['items' => [$items[0]]])->assertOk()->assertJson(['ok' => false]);
+    }
+
     public function test_deleted_documents_can_be_recreated_and_other_tenants_cannot_see_them(): void
     {
         [$admin, $inv] = $this->calculated();

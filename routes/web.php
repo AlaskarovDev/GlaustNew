@@ -111,6 +111,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     Route::prefix('ajax')->name('ajax.')->middleware('throttle:ajax')->group(function () {
         Route::post('/payment-terms/translate', [AjaxController::class, 'translateTerms'])->name('terms.translate');
+        Route::post('/line-notes', [AjaxController::class, 'lineNotes'])->name('line-notes');
         Route::get('/ticker', [AjaxController::class, 'ticker'])->name('ticker');
         Route::get('/my-day', [AjaxController::class, 'myDay'])->name('my-day');
         Route::get('/search', [AjaxController::class, 'search'])->name('search');

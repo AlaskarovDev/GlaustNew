@@ -87,7 +87,10 @@ class SalesDocumentBuilder
         if (! $invoice || ! $invoice->rubReady()) {
             throw new \RuntimeException(__('Mənbə fakturanın hesablaması tam deyil.'));
         }
-        $lines = $this->computedLines($invoice, $doc->kind);
+        // the line under a good's name (specification) stays with the good of the same name
+        $notes = collect($doc->lines ?? [])->filter(fn ($l) => trim((string) ($l['note'] ?? '')) !== '')
+            ->mapWithKeys(fn ($l) => [mb_strtolower(trim((string) ($l['description'] ?? ''))) => $l['note']]);
+        $lines = array_map(fn ($l) => $l + ($notes->has($k = mb_strtolower(trim($l['description']))) ? ['note' => $notes[$k]] : []), $this->computedLines($invoice, $doc->kind));
         $doc->update(['lines' => $lines, 'sheet' => null, 'total' => $this->total($lines, $doc->freight, $doc->insurance, $doc->extra_rows), 'updated_by' => auth()->id()]);
     }
 

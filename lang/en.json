@@ -3958,5 +3958,15 @@
     "Sənədin tarixi": "Document date",
     "Mənfəət-zərərə artıq daxildir.": "Already in the profit and loss.",
     "Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.": "This order was brought in from the company's own report: its payments are bound to the operations of the bank statement. The profit and loss, balance, cash flow and founders' report do not count it a second time.",
-    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "This payment is bound to an operation of the bank statement and cannot be changed."
+    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "This payment is bound to an operation of the bank statement and cannot be changed.",
+    "Sətir təsvirləri yazıldı — yoxlayıb yadda saxlayın.": "Line descriptions filled in — check them and save.",
+    "AI yazır…": "AI is writing…",
+    "Sətir təsvirləri": "Line descriptions",
+    "AI ilə yenidən yaz": "Rewrite with AI",
+    "Təsvirləri sil": "Remove descriptions",
+    "Hər məhsulun adının altına onun növü yazılsınmı? Məsələn:": "Write each product's kind under its name? For example:",
+    "AI hər sətir üçün məhsulun adına görə təxmin edəcək; yadda saxlamazdan əvvəl düzəldə bilərsiniz.": "The AI will guess it from each product's name; you can correct it before saving.",
+    "Bəli, AI ilə yaz": "Yes, fill in with AI",
+    "Sətrin təsviri, sətir ": "Line description, line ",
+    "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Could not get the line descriptions — try again later."
 }

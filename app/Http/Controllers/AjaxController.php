@@ -76,6 +76,26 @@ class AjaxController extends Controller
         }
     }
 
+    /** A specification's goods: what kind of product each line is (the line under its name), guessed by the AI; the form is saved by the user. */
+    public function lineNotes(Request $request, \App\Support\Invoices\LineNoteGuesser $guesser): JsonResponse
+    {
+        abort_unless($request->user()->can('projects.update'), 403);
+        $items = $request->input('items');
+        if (! is_array($items) || $items === [] || count($items) > 200) {
+            return response()->json(['ok' => false, 'message' => __('Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.')]);
+        }
+        $items = array_map(fn ($i) => [
+            'name' => mb_substr(trim((string) (is_array($i) && is_scalar($i['name'] ?? null) ? $i['name'] : '')), 0, 500),
+            'hs_code' => mb_substr(trim((string) (is_array($i) && is_scalar($i['hs_code'] ?? null) ? $i['hs_code'] : '')), 0, 32),
+            'uom' => mb_substr(trim((string) (is_array($i) && is_scalar($i['uom'] ?? null) ? $i['uom'] : '')), 0, 16),
+        ], array_values($items));
+        try {
+            return response()->json(['ok' => true, 'notes' => $guesser->guess($items)]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()]);
+        }
+    }
+
     /** A Trade's currency needs for the exchange form: due, bought for it and not spent, still to buy. */
     public function dealFx(\App\Models\Deal $deal): JsonResponse
     {

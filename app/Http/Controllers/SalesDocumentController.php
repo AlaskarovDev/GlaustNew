@@ -95,6 +95,7 @@ class SalesDocumentController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.total' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'lines.*.note' => ['nullable', 'string', 'max:'.\App\Support\Invoices\LineNoteGuesser::MAX],
             'lines.*.calc' => ['nullable', 'string', 'max:3000'],
             'lines.*.was' => ['nullable', 'integer', 'min:0'],
             'sheet' => ['nullable', 'string', 'max:1000'],
@@ -120,7 +121,7 @@ class SalesDocumentController extends Controller
             'quantity' => (float) $l['quantity'],
             'unit_price' => (float) $l['unit_price'],
             'total' => round($typed($l, $i) ? (float) $l['total'] : round((float) $l['quantity'] * (float) $l['unit_price'], $data['sheet']['round']['Q'] ?? 2), 2),
-        ] + ($calc ? ['calc' => $calc[$i]] : []), $data['lines'], array_keys($data['lines']));
+        ] + (($note = trim((string) ($l['note'] ?? ''))) !== '' ? ['note' => $note] : []) + ($calc ? ['calc' => $calc[$i]] : []), $data['lines'], array_keys($data['lines']));
         $data['total'] = $builder->total($data['lines'], $data['freight'] ?? null, $data['insurance'] ?? null, $data['extra_rows']);
         $data['updated_by'] = $request->user()->id;
 

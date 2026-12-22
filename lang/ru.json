@@ -3958,5 +3958,15 @@
     "Sənədin tarixi": "Дата документа",
     "Mənfəət-zərərə artıq daxildir.": "Уже включено в прибыли и убытки.",
     "Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.": "Этот заказ перенесён из собственного отчёта компании: его платежи привязаны к операциям банковской выписки. Прибыли и убытки, баланс, движение денег и отчёт учредителей не учитывают его второй раз.",
-    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "Этот платёж привязан к операции банковской выписки, его нельзя изменить."
+    "Bu ödəniş bank çıxarışındakı əməliyyata bağlıdır, dəyişdirilə bilməz.": "Этот платёж привязан к операции банковской выписки, его нельзя изменить.",
+    "Sətir təsvirləri yazıldı — yoxlayıb yadda saxlayın.": "Описания строк заполнены — проверьте и сохраните.",
+    "AI yazır…": "AI пишет…",
+    "Sətir təsvirləri": "Описания строк",
+    "AI ilə yenidən yaz": "Переписать с AI",
+    "Təsvirləri sil": "Удалить описания",
+    "Hər məhsulun adının altına onun növü yazılsınmı? Məsələn:": "Писать под названием каждого товара его вид? Например:",
+    "AI hər sətir üçün məhsulun adına görə təxmin edəcək; yadda saxlamazdan əvvəl düzəldə bilərsiniz.": "AI определит его по названию товара для каждой строки; до сохранения можно исправить.",
+    "Bəli, AI ilə yaz": "Да, заполнить с AI",
+    "Sətrin təsviri, sətir ": "Описание строки, строка ",
+    "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Не удалось получить описания строк — попробуйте позже."
 }

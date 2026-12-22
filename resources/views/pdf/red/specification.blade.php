@@ -4,6 +4,8 @@
     $num = fn ($v, int $max = 2) => \App\Support\Invoices\DocumentDesign::num($v, $max);
     $money = $doc->currency === 'RUB' ? 'рубли' : $doc->currency;
     $total = $doc->grandTotal();
+    // a line under the good's name (what kind of product it is): the name and it are two rows, the other cells span both
+    $noted = collect($doc->lines)->contains(fn ($l) => trim((string) ($l['note'] ?? '')) !== '');
     $fonts = array_filter(['Regular' => 'normal; font-weight: normal', 'Bold' => 'normal; font-weight: bold', 'Italic' => 'italic; font-weight: normal'],
         fn ($f) => is_file(resource_path("fonts/LiberationSerif-{$f}.ttf")), ARRAY_FILTER_USE_KEY);
 @endphp
@@ -30,6 +32,8 @@
     .items .a { font-family: Helvetica, 'DejaVu Sans', sans-serif; font-size: 6.57pt; line-height: 8pt; }
     .items td.r { text-align: right; padding-right: 3.4pt; }
     .items tr, .keep { page-break-inside: avoid; }
+    .items tr.two td { height: 16.9pt; }
+    .items tr.two td.nm { line-height: 8.6pt; }
     .items tr.sum td { height: 8.76pt; line-height: 8.4pt; font-weight: bold; }
     .words { margin-top: 37.5pt; width: 508pt; }
     .words td { vertical-align: top; height: 30.6pt; }
@@ -55,7 +59,12 @@
     </tr></thead>
     <tbody>
     @foreach($doc->lines as $l)
-        <tr><td>{{ $l['n'] }}</td><td class="a">{{ $l['description'] }}</td><td>{{ $l['uom'] ?? '' }}</td><td class="a r" style="padding-right: 4.4pt;">{{ $num($l['quantity'], 3) }}</td><td class="r">{{ $num($l['unit_price'], 4) }}</td><td class="r">{{ $num($l['total']) }}</td></tr>
+        @if($noted)
+            <tr class="two"><td rowspan="2">{{ $l['n'] }}</td><td class="nm">{{ $l['description'] }}</td><td rowspan="2">{{ $l['uom'] ?? '' }}</td><td rowspan="2" class="r" style="padding-right: 4.4pt;">{{ $num($l['quantity'], 3) }}</td><td rowspan="2" class="r">{{ $num($l['unit_price'], 4) }}</td><td rowspan="2" class="r">{{ $num($l['total']) }}</td></tr>
+            <tr class="two"><td class="nm">{{ $l['note'] ?? '' }}</td></tr>
+        @else
+            <tr><td>{{ $l['n'] }}</td><td class="a">{{ $l['description'] }}</td><td>{{ $l['uom'] ?? '' }}</td><td class="a r" style="padding-right: 4.4pt;">{{ $num($l['quantity'], 3) }}</td><td class="r">{{ $num($l['unit_price'], 4) }}</td><td class="r">{{ $num($l['total']) }}</td></tr>
+        @endif
     @endforeach
     @foreach(array_filter(['Фрахт:' => (float) $doc->freight, 'Страхование:' => (float) $doc->insurance]) as $label => $v)
         <tr class="sum"><td class="r" colspan="5" style="padding-right: 1.4pt;">{{ $label }}</td><td class="r">{{ $num($v) }}</td></tr>

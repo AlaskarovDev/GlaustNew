@@ -4,10 +4,14 @@
     $canEdit = auth()->user()->can('projects.update');
     $linesData = collect(old('lines', $doc->lines))->values()->map(fn ($l, $i) => [
         'was' => (string) (old('lines') === null ? $i : ($l['was'] ?? '')),
-        'description' => (string) ($l['description'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
+        'description' => (string) ($l['description'] ?? ''), 'note' => (string) ($l['note'] ?? ''), 'hs_code' => (string) ($l['hs_code'] ?? ''), 'uom' => (string) ($l['uom'] ?? ''),
         'quantity' => isset($l['quantity']) && $l['quantity'] !== '' ? (string) (is_numeric($l['quantity']) ? (float) $l['quantity'] : $l['quantity']) : '',
         'unit_price' => isset($l['unit_price']) && $l['unit_price'] !== '' ? (string) (is_numeric($l['unit_price']) ? (float) $l['unit_price'] : $l['unit_price']) : '',
     ])->values();
+    // the specification: a line under each good's name (what kind of product it is), filled by the AI on request
+    $noteMode = $doc->kind === 'specification' && ! $sheet;
+    $notesCfg = ['on' => $linesData->contains(fn ($l) => $l['note'] !== ''), 'url' => route('ajax.line-notes', [], false),
+        'done' => __('Sətir təsvirləri yazıldı — yoxlayıb yadda saxlayın.')];
     $extras = collect(old('extra_rows', $doc->extra_rows ?? []))->map(fn ($x) => ['label' => (string) ($x['label'] ?? ''), 'amount' => is_numeric($x['amount'] ?? null) ? str_replace('.', ',', (string) (float) $x['amount']) : (string) ($x['amount'] ?? '')])->values();
     $proformaTotal = $doc->isProforma() || $doc->sourceInvoice?->hidesProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
     // the number or the date of the Commercial Invoice changed: the other documents of the invoice are asked about
@@ -83,7 +87,7 @@
             subtotal() { return Math.round(this.lines.reduce((s, l) => s + this.lineTotal(l), 0) * 100) / 100; },
             total() { return Math.round((this.subtotal() + this.num(this.freight) + this.num(this.insurance) + this.extras.reduce((s, x) => s + this.num(x.amount), 0)) * 100) / 100; },
             diff() { return this.proformaTotal === null ? null : Math.round((this.total() - this.proformaTotal) * 100) / 100; },
-            add() { this.lines.push({ description: '', hs_code: '', uom: this.lines.at(-1)?.uom || '', quantity: '', unit_price: '', was: '' }); this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus()); },
+            add() { this.lines.push({ description: '', note: '', hs_code: '', uom: this.lines.at(-1)?.uom || '', quantity: '', unit_price: '', was: '' }); this.$nextTick(() => this.$root.querySelector('tbody tr:last-child textarea')?.focus()); },
             remove(i) { if (this.lines.length > 1) this.lines.splice(i, 1); },
             move(i, d) { const j = i + d; if (j < 0 || j >= this.lines.length) return; [this.lines[i], this.lines[j]] = [this.lines[j], this.lines[i]]; },
             moved() { return glaustMoved(this.lines); },
@@ -144,13 +148,36 @@
             @if($sheet)
                 @include('sales-documents._sheet')
             @else
-            <section class="card overflow-hidden">
+            <section class="card overflow-hidden" @if($noteMode) x-data="lineNotes(@js($notesCfg))" @endif>
                 <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
                     <div>
                         <h2 class="text-sm font-semibold">{{ __('Sətirlər') }} <span class="font-mono text-muted font-normal" x-text="lines.length"></span></h2>
                         <p class="text-xs text-muted">{{ __('Məbləğ = miqdar × qiymət, qəpiyə qədər. Sətir əlavə etmək, silmək və yerini dəyişmək olar.') }}</p>
                     </div>
-                    @if($canEdit)<button type="button" class="btn btn-secondary btn-sm" @click="add()"><x-icon name="plus" class="size-4"/> {{ __('Sətir əlavə et') }}</button>@endif
+                    @if($canEdit)
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if($noteMode)
+                                <div class="relative">
+                                    <button type="button" class="btn btn-secondary btn-sm" x-show="!on" @click="ask = !ask" :disabled="busy" aria-haspopup="dialog" :aria-expanded="ask"
+                                            data-testid="line-notes"><x-icon name="sparkles" class="size-4"/> <span x-text="busy ? {{ \Illuminate\Support\Js::from(__('AI yazır…')) }} : {{ \Illuminate\Support\Js::from(__('Sətir təsvirləri')) }}"></span></button>
+                                    <div x-show="on" x-cloak class="flex items-center gap-1">
+                                        <button type="button" class="btn btn-ghost btn-sm" @click="fill()" :disabled="busy"><x-icon name="sparkles" class="size-4"/> <span x-text="busy ? {{ \Illuminate\Support\Js::from(__('AI yazır…')) }} : {{ \Illuminate\Support\Js::from(__('AI ilə yenidən yaz')) }}"></span></button>
+                                        <button type="button" class="btn btn-ghost btn-sm text-danger" @click="clear()" :disabled="busy"><x-icon name="x" class="size-4"/> {{ __('Təsvirləri sil') }}</button>
+                                    </div>
+                                    <div x-show="ask" x-cloak x-transition @click.outside="ask = false" @keydown.escape.window="ask = false" role="dialog" aria-label="{{ __('Sətir təsvirləri') }}"
+                                         class="absolute right-0 top-full mt-2 z-30 w-80 card !shadow-[var(--shadow-pop)] p-4 space-y-3 text-sm">
+                                        <p>{{ __('Hər məhsulun adının altına onun növü yazılsınmı? Məsələn:') }} <span class="italic" lang="ru">самоклеящаяся плёнка в рулонах</span>.</p>
+                                        <p class="text-xs text-muted">{{ __('AI hər sətir üçün məhsulun adına görə təxmin edəcək; yadda saxlamazdan əvvəl düzəldə bilərsiniz.') }}</p>
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button" class="btn btn-ghost btn-sm" @click="ask = false">{{ __('Xeyr') }}</button>
+                                            <button type="button" class="btn btn-primary btn-sm" @click="fill()"><x-icon name="sparkles" class="size-4"/> {{ __('Bəli, AI ilə yaz') }}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                            <button type="button" class="btn btn-secondary btn-sm" @click="add()"><x-icon name="plus" class="size-4"/> {{ __('Sətir əlavə et') }}</button>
+                        </div>
+                    @endif
                 </header>
                 @error('lines')<p class="field-error px-5 pt-3">{{ $message }}</p>@enderror
                 @foreach($errors->get('lines.*') as $msgs)<p class="field-error px-5 pt-1">{{ $msgs[0] }}</p>@endforeach
@@ -172,7 +199,9 @@
                         <template x-for="(l, i) in lines" :key="i">
                             <tr class="align-top">
                                 <td class="font-mono pt-4 whitespace-nowrap">@if($canEdit)<span role="button" tabindex="0" data-grip class="inline-grid place-items-center size-6 -ml-1 rounded cursor-grab active:cursor-grabbing touch-none text-faint hover:text-ink hover:bg-surface-2 align-middle" title="{{ __('Sürüşdürüb yerini dəyişin') }}" aria-label="{{ __('Sətrin yerini dəyiş (yuxarı / aşağı ox düymələri)') }}" x-show="lines.length > 1"><x-icon name="grip" class="size-3.5"/></span>@endif<span x-text="i + 1"></span><input type="hidden" :name="`lines[${i}][was]`" :value="l.was"></td>
-                                <td><textarea :name="`lines[${i}][description]`" x-model="l.description" rows="1" class="input !h-auto min-h-9 py-1.5 text-[13px] resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea></td>
+                                <td><textarea :name="`lines[${i}][description]`" x-model="l.description" rows="1" class="input !h-auto min-h-9 py-1.5 text-[13px] resize-y" :aria-label="{{ \Illuminate\Support\Js::from(__('Təsvir, sətir ')) }} + (i + 1)"></textarea>
+                                    @if($noteMode)<input x-show="on" x-cloak :name="on ? `lines[${i}][note]` : null" x-model="l.note" maxlength="{{ \App\Support\Invoices\LineNoteGuesser::MAX }}" lang="ru" placeholder="самоклеящаяся плёнка в рулонах"
+                                        class="input !h-8 mt-1 text-[12px] italic" :aria-label="{{ \Illuminate\Support\Js::from(__('Sətrin təsviri, sətir ')) }} + (i + 1)">@endif</td>
                                 @if($pf)<td><input :name="`lines[${i}][hs_code]`" x-model="l.hs_code" class="input !h-9 font-mono" :aria-label="{{ \Illuminate\Support\Js::from(__('Gömrük kodu, sətir ')) }} + (i + 1)"></td>@else<input type="hidden" :name="`lines[${i}][hs_code]`" :value="l.hs_code">@endif
                                 <td><input :name="`lines[${i}][quantity]`" x-model="l.quantity" inputmode="decimal" class="input !h-9 font-mono text-right" :aria-label="{{ \Illuminate\Support\Js::from(__('Miqdar, sətir ')) }} + (i + 1)"></td>
                                 <td><input :name="`lines[${i}][uom]`" x-model="l.uom" class="input !h-9" :aria-label="{{ \Illuminate\Support\Js::from(__('Ölçü vahidi, sətir ')) }} + (i + 1)"></td>

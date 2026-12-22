@@ -4,6 +4,7 @@
     $price = fn ($v) => number_format((float) $v, abs((float) $v - round((float) $v, 2)) < 1e-9 ? 2 : 4, ',', ' ');   // «Round» with 3–4 digits
     $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ' '), '0'), ',');
     $total = $doc->grandTotal();
+    $noted = collect($doc->lines)->contains(fn ($l) => trim((string) ($l['note'] ?? '')) !== '');   // a line under each good's name
 @endphp
 <!doctype html>
 <html lang="ru">
@@ -48,10 +49,18 @@
     </thead>
     <tbody>
     @foreach($doc->lines as $l)
+        @if($noted)
+            <tr>
+                <td class="c" rowspan="2">{{ $l['n'] }}</td><td class="c">{{ $l['description'] }}</td><td class="c" rowspan="2">{{ $l['uom'] ?? '' }}</td>
+                <td class="r" rowspan="2">{{ $qty($l['quantity']) }}</td><td class="r" rowspan="2">{{ $price($l['unit_price']) }}</td><td class="r" rowspan="2">{{ $fmt($l['total']) }}</td>
+            </tr>
+            <tr><td class="c">{{ $l['note'] ?? '' }}</td></tr>
+        @else
         <tr>
             <td class="c">{{ $l['n'] }}</td><td>{{ $l['description'] }}</td><td class="c">{{ $l['uom'] ?? '' }}</td>
             <td class="r">{{ $qty($l['quantity']) }}</td><td class="r">{{ $price($l['unit_price']) }}</td><td class="r">{{ $fmt($l['total']) }}</td>
         </tr>
+        @endif
     @endforeach
     @if((float) $doc->freight)<tr><td colspan="5">Фрахт</td><td class="r">{{ $fmt($doc->freight) }}</td></tr>@endif
     @if((float) $doc->insurance)<tr><td colspan="5">Страхование</td><td class="r">{{ $fmt($doc->insurance) }}</td></tr>@endif

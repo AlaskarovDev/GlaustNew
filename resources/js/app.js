@@ -1016,6 +1016,26 @@ Alpine.data('assistant', (cfg) => ({
 
 // the calculation table on a proforma / commercial invoice
 Alpine.data('docSheet', (cfg) => docSheet(cfg, fmt));
+// the specification's line under each good's name: asked, then guessed by the AI for every line (the form is saved by the user)
+Alpine.data('lineNotes', (cfg) => ({
+    on: !!cfg.on, ask: false, busy: false,
+    async fill() {
+        this.ask = false;
+        this.busy = true;
+        try {
+            const d = await api(cfg.url, { method: 'POST', body: { items: this.lines.map((l) => ({ name: l.description, hs_code: l.hs_code, uom: l.uom })) } });
+            if (!d.ok) { window.toast('error', d.message); return; }
+            this.lines.forEach((l, i) => { l.note = d.notes[i] ?? ''; });
+            this.on = true;
+            window.toast('success', cfg.done);
+        } catch (e) {
+            window.toast('error', e.message);
+        } finally {
+            this.busy = false;
+        }
+    },
+    clear() { this.lines.forEach((l) => { l.note = ''; }); this.on = false; },
+}));
 
 // every Alpine.data above: components registered after start are unknown to the page
 Alpine.start();

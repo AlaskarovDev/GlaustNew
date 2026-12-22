@@ -72,7 +72,7 @@ class ProfitCalculator
         }
         $weightSum = array_sum($weights) ?: 1;
 
-        $saleOf = fn (Invoice $inv): ?SalesDocument => $deal->salesDocuments->where('source_invoice_id', $inv->id)->firstWhere('kind', 'proforma')
+        $saleOf = fn (Invoice $inv): ?SalesDocument => SalesDocument::proformaOf($deal->salesDocuments, $inv->id)
             ?? $deal->salesDocuments->where('source_invoice_id', $inv->id)->firstWhere('kind', 'commercial');
         $saleWeights = [];
         foreach ($invoices as $inv) {

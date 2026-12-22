@@ -121,7 +121,7 @@ class SalesDocumentBuilder
     /** The commercial invoice's lines as the specification (else the proforma) gives them now, in English units. */
     public function commercialLines(?int $invoiceId): ?array
     {
-        $docs = SalesDocument::where('source_invoice_id', $invoiceId)->whereIn('kind', ['proforma', 'specification'])->get()->keyBy('kind');
+        $docs = SalesDocument::where('source_invoice_id', $invoiceId)->whereIn('kind', ['proforma', 'specification'])->current()->get()->keyBy('kind');
         $base = $docs->get('specification') ?? $docs->get('proforma');
 
         return $base ? array_map(fn ($l) => ['uom' => $this->enUnit((string) ($l['uom'] ?? ''))] + $l, $base->lines ?? []) : null;
@@ -139,7 +139,7 @@ class SalesDocumentBuilder
         if ($existing) {
             return $existing;
         }
-        $docs = SalesDocument::where('source_invoice_id', $invoice->id)->get()->keyBy('kind');
+        $docs = SalesDocument::where('source_invoice_id', $invoice->id)->current()->get()->keyBy('kind');
         $proforma = $docs->get('proforma');
         $base = $docs->get('specification') ?? $proforma;
         if (! $proforma || ! $base) {
@@ -187,7 +187,7 @@ class SalesDocumentBuilder
      */
     public function createPacking(Invoice $invoice): SalesDocument
     {
-        $proforma = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'proforma')->firstOrFail();
+        $proforma = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'proforma')->current()->firstOrFail();
         $commercial = SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'commercial')->first();
 
         return SalesDocument::create([
@@ -207,7 +207,7 @@ class SalesDocumentBuilder
         if (! $doc->isPacking() || ($doc->hasTable() && ! $fresh)) {
             return;
         }
-        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first();
+        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->current()->first();
         $lines = $proforma ? $this->packingSource($proforma) : [];
         $pallets = array_filter($doc->pallets(), fn ($p) => ! empty($p['items']));
         $table = ! $fresh && $pallets ? PackingTable::fromPallets($pallets, $lines) : PackingTable::standard($lines);
@@ -231,7 +231,7 @@ class SalesDocumentBuilder
     public function refreshCommercial(SalesDocument $commercial): void
     {
         $lines = $this->commercialLines($commercial->source_invoice_id);
-        $proforma = SalesDocument::where('source_invoice_id', $commercial->source_invoice_id)->where('kind', 'proforma')->first();
+        $proforma = SalesDocument::where('source_invoice_id', $commercial->source_invoice_id)->where('kind', 'proforma')->current()->first();
         if ($lines === null || ! $proforma) {
             throw new \RuntimeException(__('Proforma faktura tapılmadı.'));
         }
@@ -270,7 +270,7 @@ class SalesDocumentBuilder
 
         $previous = SalesDocument::where('kind', $kind)->latest('id')->first();
         $previousForBuyer = $buyer ? SalesDocument::where('kind', $kind)->where('counterparty_id', $buyer->id)->latest('id')->first() : null;
-        $proforma = $kind === 'specification' ? SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'proforma')->first() : null;
+        $proforma = $kind === 'specification' ? SalesDocument::where('source_invoice_id', $invoice->id)->where('kind', 'proforma')->current()->first() : null;
 
         $lines = $this->computedLines($invoice, $kind);
         $ru = $kind === 'specification';
@@ -308,7 +308,7 @@ class SalesDocumentBuilder
     /** "P{n}/{ddmm}" like the company's P23/0804: n = proformas so far + 1. */
     private function nextNumber(\DateTimeInterface $date): string
     {
-        $n = SalesDocument::withTrashed()->where('kind', 'proforma')->count() + 1;
+        $n = SalesDocument::withTrashed()->where('kind', 'proforma')->where('version', 1)->count() + 1;   // a later version keeps its proforma's number
 
         return 'P'.$n.'/'.$date->format('dm');
     }

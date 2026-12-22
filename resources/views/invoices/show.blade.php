@@ -19,7 +19,7 @@
     </x-page-header>
 
     @php
-        $ourInvoice = ($invoice->hidesProforma() ? $invoice->salesDocuments->firstWhere('kind', 'commercial') : null) ?? $invoice->salesDocuments->firstWhere('kind', 'proforma');
+        $ourInvoice = ($invoice->hidesProforma() ? $invoice->salesDocuments->firstWhere('kind', 'commercial') : null) ?? \App\Models\SalesDocument::proformaOf($invoice->salesDocuments, $invoice->id);
         $ourTotal = $ourInvoice?->grandTotal();
         $manual = $invoice->isManual();
         $saleCur = $invoice->saleCurrency();

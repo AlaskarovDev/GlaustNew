@@ -369,7 +369,7 @@ class InvoiceController extends Controller
         $history = AuditLog::with('user')->where('auditable_type', 'invoice')->where('auditable_id', $invoice->id)->latest('created_at')->limit(15)->get();
 
         // The proforma is a snapshot (it may hold hand edits); flag it when the calculation has moved on.
-        $proforma = $invoice->salesDocuments->firstWhere('kind', 'proforma');
+        $proforma = \App\Models\SalesDocument::proformaOf($invoice->salesDocuments, $invoice->id);
         $proformaStale = $proforma && ! $invoice->hidesProforma() && app(\App\Support\Invoices\SalesDocumentBuilder::class)->isStale($proforma->setRelation('sourceInvoice', $invoice));
 
         return view('invoices.show', ['invoice' => $invoice, 'history' => $history, 'columns' => SupplierInvoiceSheet::COLUMNS, 'proformaStale' => $proformaStale]);

@@ -61,7 +61,7 @@ class DocumentSheet
         }
         $sheet = self::decode($oldSheet) ?? $doc->sheet;
         $paid = (float) ($pay['paid'][$doc->currency] ?? 0);
-        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first();
+        $proforma = SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->current()->first();
         $rate = (float) ($proforma?->sheet['rate'] ?? 0) ?: (float) $doc->sourceInvoice->fx_rate;
 
         return ['withAdvance' => true, 'paid' => $paid, 'advance' => (float) ($sheet ? $sheet['advance'] ?? 0 : $paid), 'proforma_rate' => (float) ($sheet['proforma_rate'] ?? 0) ?: $rate];

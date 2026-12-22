@@ -251,7 +251,7 @@ class TradeReport
         $this->fc = null;
         $cur = $inv->currency;
         $sale = $deal->salesDocuments->where('source_invoice_id', $inv->id)->firstWhere('kind', 'commercial')
-            ?? $deal->salesDocuments->where('source_invoice_id', $inv->id)->firstWhere('kind', 'proforma');
+            ?? \App\Models\SalesDocument::proformaOf($deal->salesDocuments, $inv->id);
         $saleCur = $sale?->currency ?? ($inv->isManual() ? $inv->saleCurrency() : $deal->saleCurrency());
         $mul = fn (...$v) => in_array(null, $v, true) ? null : array_product($v);
         $sub = fn ($a, ...$b) => $a === null || in_array(null, $b, true) ? null : $a - array_sum($b);

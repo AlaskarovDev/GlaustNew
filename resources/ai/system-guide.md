@@ -269,7 +269,7 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 - **Section «Məhsul qiyməti formalaşdırma mərhələsi»** lists the seller invoices (proformas).
   - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and «Faktura import et» (once an invoice exists).
   - Each invoice row has «Mərhələyə daxil ol» or «Aç», which opens its calculation page (3.5).
-- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms).
+- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms), and on a Commercial Invoice «Proformaya çevir». «Proformaya çevir» (asks first): the Commercial Invoice as it stands is added as the next proforma version (the proforma's number with « v2», « v3» …); the Commercial Invoice stays to be edited and issued again (its number, payments and history stay). A Trade can thus have several proformas; the earlier versions are kept as they were, and everything (amounts, reorder, number/date prompts, specification, packing list) follows the latest one. The button is also in the Commercial Invoice's header.
 - **Section «Proforma və Commercial Invoice məbləğləri»:**
   - «İlk məbləğ», «Cari məbləğ», «Dəyişiklik», and «Fərq (CI − proforma)».
   - «Dəyişikliklər» lists every change of the totals. «Ətraflı bax» on a change shows exactly which figures changed: the inputs of the calculation (logistics, commission, rate) and every changed line, before and after with the difference.

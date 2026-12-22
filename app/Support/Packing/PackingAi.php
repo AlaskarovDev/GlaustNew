@@ -247,7 +247,7 @@ class PackingAi
     /** What we sell on the proforma: to name the HS codes and recognise the products. */
     private function task(SalesDocument $doc): string
     {
-        $proforma = $doc->deal?->salesDocuments?->firstWhere('kind', 'proforma');
+        $proforma = $doc->deal ? (SalesDocument::proformaOf($doc->deal->salesDocuments, $doc->source_invoice_id) ?? $doc->deal->salesDocuments->firstWhere('kind', 'proforma')) : null;
         $lines = collect($proforma?->lines ?? [])->map(fn ($l) => '- '.($l['description'] ?? '').' | HS '.($l['hs_code'] ?? '—').' | '.($l['quantity'] ?? '').' '.($l['uom'] ?? ''))->implode("\n");
 
         return "Convert the manufacturer's packing list above into our packing list table.\n\n"

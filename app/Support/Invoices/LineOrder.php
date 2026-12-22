@@ -31,7 +31,7 @@ class LineOrder
                 $done[] = __('satıcının fakturası').' '.$invoice->number;
             }
         }
-        foreach (SalesDocument::where('source_invoice_id', $invoice->id)->get() as $doc) {
+        foreach (SalesDocument::where('source_invoice_id', $invoice->id)->current()->get() as $doc) {   // an earlier proforma version stays as it was
             if ($from instanceof SalesDocument && $from->is($doc)) {
                 continue;
             }

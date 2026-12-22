@@ -188,6 +188,39 @@ class SalesDocumentTest extends TestCase
         }
     }
 
+    /** «Proformaya çevir»: the Commercial Invoice as it stands becomes proforma v2; it stays itself; the system follows v2. */
+    public function test_commercial_invoice_turns_into_the_next_proforma(): void
+    {
+        [$admin, $inv] = $this->calculated();
+        $this->applyRub($inv);
+        [$pf, $ci] = $this->inTenant($admin, fn () => [SalesDocument::where('kind', 'proforma')->firstOrFail(), SalesDocument::where('kind', 'commercial')->firstOrFail()]);
+        $billed = $this->inTenant($admin, fn () => \App\Support\DealObligations::for(\App\Models\Deal::find($ci->deal_id))['buyer']['billed']);
+        $this->get(route('sales-documents.show', $ci))->assertOk()->assertSee('data-testid="to-proforma"', false);
+        $this->get(route('sales-documents.show', $pf))->assertOk()->assertDontSee('data-testid="to-proforma"', false);
+
+        $this->post(route('sales-documents.to-proforma', $ci))->assertRedirect(route('sales-documents.show', $ci))->assertSessionHas('success');
+        $this->post(route('sales-documents.to-proforma', $pf))->assertSessionHas('error');
+
+        $this->inTenant($admin, function () use ($pf, $ci, $billed) {
+            $v2 = SalesDocument::where('kind', 'proforma')->where('version', 2)->firstOrFail();
+            $this->assertSame($pf->number.' v2', $v2->number);
+            $this->assertSame($ci->lines, $v2->lines);
+            $this->assertSame($ci->grandTotal(), $v2->grandTotal());
+            $this->assertNotNull(SalesDocument::find($ci->id), 'the Commercial Invoice stays');
+            $this->assertNotNull(SalesDocument::find($pf->id), 'the first proforma is kept');
+            $this->assertSame(4, SalesDocument::current()->count(), 'v1 is left out of what the system follows');
+            $this->assertTrue($pf->fresh()->isSuperseded());
+            $deal = \App\Models\Deal::find($ci->deal_id);
+            $this->assertSame($v2->id, SalesDocument::proformaOf($deal->salesDocuments, $ci->source_invoice_id)->id);
+            $this->assertSame($billed, \App\Support\DealObligations::for($deal)['buyer']['billed'], 'not billed twice');
+        });
+        $this->get(route('deals.show', [$ci->deal_id, 'tab' => 'invoices']))->assertOk()->assertSee($pf->number.' v2');
+
+        // again: v3, from the same number
+        $this->post(route('sales-documents.to-proforma', $ci))->assertSessionHas('success');
+        $this->assertSame($pf->number.' v3', $this->inTenant($admin, fn () => SalesDocument::where('kind', 'proforma')->where('version', 3)->value('number')));
+    }
+
     public function test_deleted_documents_can_be_recreated_and_other_tenants_cannot_see_them(): void
     {
         [$admin, $inv] = $this->calculated();

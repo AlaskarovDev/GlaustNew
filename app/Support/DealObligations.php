@@ -25,7 +25,7 @@ class DealObligations
 
         // Buyer: what we bill — the commercial invoice once it exists (it is final), else the proforma —
         // vs what came in. Paid more than the final bill → we owe the buyer the difference.
-        $proformas = $deal->salesDocuments->where('kind', 'proforma');
+        $proformas = \App\Models\SalesDocument::currentOf($deal->salesDocuments)->where('kind', 'proforma');
         $billedDocs = $proformas->map(fn ($pf) => $deal->salesDocuments->where('source_invoice_id', $pf->source_invoice_id)->firstWhere('kind', 'commercial') ?? $pf);
         $billed = $billedDocs->groupBy('currency')->map(fn ($g) => round($g->sum(fn ($d) => $d->grandTotal()), 2))->all();
         // manual entries have no documents: their RUR total is what we bill

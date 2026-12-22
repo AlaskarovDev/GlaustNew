@@ -255,6 +255,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('/sales-documents/{document}/refresh', [SalesDocumentController::class, 'refresh'])->name('sales-documents.refresh');
         Route::get('/sales-documents/{document}/pdf', [SalesDocumentController::class, 'pdf'])->name('sales-documents.pdf');
         Route::get('/sales-documents/{document}/xlsx', [SalesDocumentController::class, 'xlsx'])->name('sales-documents.xlsx');
+        Route::post('/sales-documents/{document}/to-proforma', [SalesDocumentController::class, 'toProforma'])->name('sales-documents.to-proforma');
         Route::delete('/sales-documents/{document}', [SalesDocumentController::class, 'destroy'])->name('sales-documents.destroy');
         Route::post('/sales-documents/{document}/packing-ai', [\App\Http\Controllers\PackingAiController::class, 'start'])->middleware('throttle:10,1')->name('packing-ai.start');
         Route::post('/sales-documents/{document}/packing-ai/undo', [\App\Http\Controllers\PackingAiController::class, 'undo'])->name('packing-ai.undo');

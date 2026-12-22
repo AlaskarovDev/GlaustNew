@@ -30,6 +30,7 @@
                             <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Redaktə et') }}</a>
                             <a href="{{ route('sales-documents.pdf', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
                             <a href="{{ route('sales-documents.xlsx', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="sheet" class="size-4"/> Excel</a>
+                            @if($d->kind === 'commercial' && $d->source_invoice_id)@can('projects.update')<form method="POST" action="{{ route('sales-documents.to-proforma', $d) }}" class="inline" data-confirm-title="{{ __('Proformaya çevrilsin?') }}" data-confirm="{{ __('Bu Commercial Invoice-un hazırkı halı proformanın yeni versiyası (v2, v3 …) kimi əlavə olunacaq, Commercial Invoice isə yenidən redaktə üçün qalacaq. Köhnə proforma silinmir.') }}" data-confirm-action="{{ __('Proformaya çevir') }}">@csrf<button class="btn btn-ghost btn-sm" data-testid="to-proforma"><x-icon name="refresh" class="size-3.5"/> {{ __('Proformaya çevir') }}</button></form>@endcan @endif
                         </div>
                     </div>
                 </div>

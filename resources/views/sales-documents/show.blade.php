@@ -13,9 +13,9 @@
     $notesCfg = ['on' => $linesData->contains(fn ($l) => $l['note'] !== ''), 'url' => route('ajax.line-notes', [], false),
         'done' => __('Sətir təsvirləri yazıldı — yoxlayıb yadda saxlayın.')];
     $extras = collect(old('extra_rows', $doc->extra_rows ?? []))->map(fn ($x) => ['label' => (string) ($x['label'] ?? ''), 'amount' => is_numeric($x['amount'] ?? null) ? str_replace('.', ',', (string) (float) $x['amount']) : (string) ($x['amount'] ?? '')])->values();
-    $proformaTotal = $doc->isProforma() || $doc->sourceInvoice?->hidesProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->first()?->grandTotal();
+    $proformaTotal = $doc->isProforma() || $doc->sourceInvoice?->hidesProforma() ? null : \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->where('kind', 'proforma')->current()->first()?->grandTotal();
     // the number or the date of the Commercial Invoice changed: the other documents of the invoice are asked about
-    $others = $doc->kind === 'commercial' && $canEdit && $doc->source_invoice_id ? \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->whereKeyNot($doc->id)->get() : collect();
+    $others = $doc->kind === 'commercial' && $canEdit && $doc->source_invoice_id ? \App\Models\SalesDocument::where('source_invoice_id', $doc->source_invoice_id)->whereKeyNot($doc->id)->current()->get() : collect();
     $askFields = $others->isEmpty() ? null : [
         'saved' => ['number' => (string) $doc->number, 'doc_date' => $doc->doc_date->toDateString()], 'labels' => ['number' => __('Sənədin nömrəsi'), 'doc_date' => __('Sənədin tarixi')],
         'docs' => $others->map(fn ($d) => ['id' => $d->id, 'title' => $d->title(), 'number' => (string) $d->number, 'doc_date' => $d->doc_date->toDateString()])->values(),
@@ -30,6 +30,7 @@
             @endif
             <a href="{{ route('sales-documents.pdf', [$doc, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-secondary"><x-icon name="eye" class="size-4"/> {{ __('PDF-ə bax') }}</a>
             <a href="{{ route('sales-documents.xlsx', $doc) }}" class="btn btn-secondary"><x-icon name="sheet" class="size-4"/> {{ __('Excel yüklə') }}</a>
+            @if($doc->kind === 'commercial' && $doc->source_invoice_id)@can('projects.update')<form method="POST" action="{{ route('sales-documents.to-proforma', $doc) }}" class="inline" data-confirm-title="{{ __('Proformaya çevrilsin?') }}" data-confirm="{{ __('Bu Commercial Invoice-un hazırkı halı proformanın yeni versiyası (v2, v3 …) kimi əlavə olunacaq, Commercial Invoice isə yenidən redaktə üçün qalacaq. Köhnə proforma silinmir.') }}" data-confirm-action="{{ __('Proformaya çevir') }}">@csrf<button class="btn btn-secondary" data-testid="to-proforma"><x-icon name="refresh" class="size-3.5"/> {{ __('Proformaya çevir') }}</button></form>@endcan @endif
             <a href="{{ route('sales-documents.pdf', $doc) }}" class="btn btn-primary"><x-icon name="file-pdf" class="size-4"/> {{ __('PDF yüklə') }}</a>
         </x-slot:actions>
     </x-page-header>

@@ -30,12 +30,12 @@ class SalesDocumentController extends Controller
     {
         $document->load(['deal.saleContract', 'project', 'sourceInvoice', 'counterparty', 'editor']);
         $history = AuditLog::with('user')->where('auditable_type', 'sales_document')->where('auditable_id', $document->id)->latest('created_at')->limit(25)->get();
-        $sibling = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('id', '!=', $document->id)
+        $sibling = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('id', '!=', $document->id)->current()
             ->when($document->sourceInvoice?->hidesProforma(), fn ($q) => $q->where('kind', '!=', 'proforma'))->first();
 
         if ($document->isPacking()) {
             $builder->ensurePackingTable($document);
-            $proforma = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('kind', 'proforma')->first();
+            $proforma = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('kind', 'proforma')->current()->first();
 
             return view('sales-documents.packing', ['doc' => $document, 'history' => $history, 'proforma' => $proforma,
                 'aiRun' => \App\Models\PackingAiRun::where('sales_document_id', $document->id)->latest('id')->first(),
@@ -169,7 +169,7 @@ class SalesDocumentController extends Controller
             if (! $ids || $old[$field] == $now[$field]) {
                 continue;
             }
-            $docs = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->whereKeyNot($document->id)->whereIn('id', array_map('intval', $ids))->get();
+            $docs = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->whereKeyNot($document->id)->current()->whereIn('id', array_map('intval', $ids))->get();
             foreach ($docs as $d) {
                 $d->update([$field => $now[$field], 'updated_by' => auth()->id()]);
             }
@@ -241,6 +241,37 @@ class SalesDocumentController extends Controller
         }
 
         return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
+    }
+
+    /**
+     * «Proformaya çevir»: the Commercial Invoice as it stands becomes the seller invoice's next proforma (the proforma's
+     * number with «v2», «v3» …) and the Commercial Invoice stays to be issued anew — its number, payments and history
+     * remain where they are. The earlier proforma is kept as it was; the system follows the latest version.
+     */
+    public function toProforma(SalesDocument $document): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        if ($document->kind !== 'commercial' || ! $document->source_invoice_id) {
+            return back()->with('error', __('Yalnız Commercial Invoice proformaya çevrilir.'));
+        }
+        $proforma = DB::transaction(function () use ($document) {
+            $versions = SalesDocument::where('source_invoice_id', $document->source_invoice_id)->where('kind', 'proforma')->lockForUpdate()->get();
+            $first = $versions->sortBy('version')->first();
+            $version = (int) $versions->max('version') + 1;
+            $base = trim((string) preg_replace('/\s+v\d+$/i', '', (string) ($first?->number ?? $document->number)));
+
+            $copy = $document->replicate(['packing_table']);
+            $copy->fill(['kind' => 'proforma', 'version' => $version, 'number' => mb_substr($base.' v'.$version, 0, 64),
+                'created_by' => auth()->id(), 'updated_by' => auth()->id()]);
+            $copy->save();
+            if ($document->sourceInvoice?->hidesProforma()) {   // a proforma is needed now: show the proformas again
+                $document->sourceInvoice->update(['needs_proforma' => true]);
+            }
+
+            return $copy;
+        });
+
+        return redirect()->route('sales-documents.show', $document)->with('success', __('Commercial Invoice :v1 proformaya çevrildi: Proforma Invoice :v2 yarandı. Commercial Invoice yenidən redaktə üçün qalır.', ['v1' => $document->number, 'v2' => $proforma->number]));
     }
 
     /** The document as an Excel sheet laid out like its PDF (the goods as numbers, the totals as formulas). */

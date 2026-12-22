@@ -72,7 +72,7 @@ class SalesDocument extends Model
 
     protected function casts(): array
     {
-        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'sheet' => 'array', 'extra_rows' => 'array', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['doc_date' => 'date', 'lines' => 'array', 'packing_table' => 'array', 'sheet' => 'array', 'extra_rows' => 'array', 'version' => 'integer', 'freight' => 'decimal:2', 'insurance' => 'decimal:2', 'total' => 'decimal:2'];
     }
 
     public function deal(): BelongsTo
@@ -103,6 +103,38 @@ class SalesDocument extends Model
     public function isProforma(): bool
     {
         return $this->kind === 'proforma';
+    }
+
+    /**
+     * Leaves out the proformas a later version of the same seller invoice stands for (the Commercial Invoice turned
+     * into a proforma): they are kept as they were, nothing follows into them and nothing is computed from them.
+     */
+    public function scopeCurrent(\Illuminate\Database\Eloquent\Builder $q): void
+    {
+        $q->where(fn ($q) => $q->where('kind', '!=', 'proforma')->orWhereNull('source_invoice_id')
+            ->orWhereNotExists(fn ($s) => $s->selectRaw('1')->from('sales_documents as later')
+                ->whereColumn('later.source_invoice_id', 'sales_documents.source_invoice_id')->where('later.kind', 'proforma')
+                ->whereColumn('later.version', '>', 'sales_documents.version')->whereNull('later.deleted_at')));
+    }
+
+    /** The same for documents already loaded (a Trade's or an invoice's list). */
+    public static function currentOf(\Illuminate\Support\Collection $docs): \Illuminate\Support\Collection
+    {
+        return $docs->reject(fn ($d) => $d->kind === 'proforma' && $d->source_invoice_id && $docs->contains(fn ($o) => $o->kind === 'proforma'
+            && $o->source_invoice_id === $d->source_invoice_id && $o->version > $d->version && ! $o->trashed()))->values();
+    }
+
+    /** The proforma the system follows for a seller invoice among loaded documents: its latest version. */
+    public static function proformaOf(\Illuminate\Support\Collection $docs, ?int $sourceId): ?self
+    {
+        return $docs->where('kind', 'proforma')->where('source_invoice_id', $sourceId)->sortByDesc('version')->first();
+    }
+
+    /** An earlier proforma: a later version of it exists. */
+    public function isSuperseded(): bool
+    {
+        return $this->kind === 'proforma' && $this->source_invoice_id && self::where('source_invoice_id', $this->source_invoice_id)
+            ->where('kind', 'proforma')->where('version', '>', $this->version)->exists();
     }
 
     public function title(): string

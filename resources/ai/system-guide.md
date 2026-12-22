@@ -825,7 +825,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - A paid bank expense creates the bank movement automatically. The account must be in the expense's currency.
   - **Pay an unpaid expense later:** click «Ödə» on the row.
   - An expense included in a cost allocation cannot be edited or deleted.
-- **Tab «Xərc kateqoriyaları»:** «Ad», «Rəng», «MZ sətri».
+- **Tab «Xərc kateqoriyaları»:** «Ad», «Rəng», «MZ sətri», «Pul axınında göstərilsin» (on by default). Turned off, the category's expenses stay out of «Cashflow» and the row shows «Pul axınında yoxdur». Use it only for money that came by mistake and went back, and turn off both sides (the receipt's category in «Tənzimləmələr» → «Kateqoriyalar» too), or the cash flow's balance will not match the bank.
 
 ### 9.6 «Təsisçi qoyuluşu» (/founders, needs bank view)
 - Money a founder puts into or takes out of a company account.
@@ -963,6 +963,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 ### 13.9 «Kateqoriyalar»
 - Bank operation categories: «Ad», «Rəng», then «Əlavə et».
 - Deleting a category leaves its operations without a category.
+- «Daxilolma kateqoriyaları» (the categories of money in): the badge «Pul axınında» / «Pul axınında yoxdur» switches whether its receipts show in «Cashflow». Same rule as for expense categories: only for a receipt by mistake and its return, both sides off.
 
 ### 13.10 «Bank komissiyası»
 - The bank's fee on outgoing payments: «Faiz» of the amount, kept between «Ən az» and «Ən çox».

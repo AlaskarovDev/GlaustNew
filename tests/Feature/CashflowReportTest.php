@@ -161,4 +161,44 @@ class CashflowReportTest extends TestCase
             ->assertSee('Digər əməliyyat gəliri (xərci)')->assertSee('Valyutanın yenidən qiymətləndirilməsi')->assertSee('('.num(abs($d['oth']['2025-01'])).')')
             ->assertSee('Net Cash (Xalis pul vəsaitləri) açıqlaması')->assertSee('Hesablarda cəmi')->assertSee(num(161516.16));
     }
+
+    /** Money that came by mistake and went back: its two categories turned off, both sides leave the cash flow and the balance stays the bank's. */
+    public function test_a_category_can_be_kept_out_of_the_cash_flow(): void
+    {
+        [$admin] = $this->row3();
+        [$in, $back] = $this->inTenant($admin, function () {
+            $acc = \App\Models\BankAccount::create(['name' => 'Manat', 'bank_name' => 'B', 'currency' => 'AZN', 'opening_balance' => 0, 'opening_date' => '2025-01-01', 'is_active' => true]);
+            $in = Category::create(['scope' => 'income', 'name' => 'Səhvən gələn məbləğ', 'color' => '#64748b', 'pl_line' => 'none']);
+            $back = Category::create(['scope' => 'expense', 'name' => 'Səhv ödənişin qaytarılması', 'color' => '#64748b', 'pl_line' => 'none']);
+            app(\App\Services\BankLedger::class)->record($acc, ['direction' => 'in', 'transaction_date' => '2025-01-10', 'amount' => 1000, 'category_id' => $in->id, 'purpose' => 'səhvən']);
+            app(\App\Services\ExpenseService::class)->save(new Expense, ['expense_date' => '2025-01-12', 'category_id' => $back->id, 'description' => 'qaytarma', 'amount' => 1000,
+                'currency' => 'AZN', 'status' => 'paid', 'payment_method' => 'bank', 'paid_at' => '2025-01-12', 'bank_account_id' => $acc->id]);
+
+            return [$in, $back];
+        });
+        $build = fn () => $this->inTenant($admin, fn () => (new CashflowReport)->build('2025-01', '2025-01'));
+        $labels = fn ($d) => array_merge(array_column($d['income'], 'label'), array_column($d['payments'], 'label'));
+        $was = $build();
+        $this->assertContains('Səhvən gələn məbləğ', $labels($was));
+        $this->assertContains('Səhv ödənişin qaytarılması', $labels($was));
+
+        $this->actingAs($admin);
+        $this->put(route('settings.categories.cashflow', $in))->assertRedirect()->assertSessionHas('success');
+        $this->put(route('expenses.categories.update', $back), ['name' => $back->name, 'color' => '#64748b', 'pl_line' => 'none'])->assertRedirect();   // the box unticked
+        $this->assertFalse($in->fresh()->inCashflow());
+        $this->assertFalse($back->fresh()->inCashflow());
+        $now = $build();
+        $this->assertNotContains('Səhvən gələn məbləğ', $labels($now));
+        $this->assertNotContains('Səhv ödənişin qaytarılması', $labels($now));
+        $this->assertEqualsWithDelta($was['in']['2025-01'] - 1000, $now['in']['2025-01'], 0.001);
+        $this->assertEqualsWithDelta($was['out']['2025-01'] - 1000, $now['out']['2025-01'], 0.001);
+        $this->assertSame($was['closing'], $now['closing'], 'the cash stays the bank\'s');
+        $this->get(route('settings.categories'))->assertOk()->assertSee('Daxilolma kateqoriyaları')->assertSee('Pul axınında yoxdur');
+        $this->get(route('expenses.categories'))->assertOk()->assertSee('Pul axınında yoxdur');
+
+        $this->put(route('expenses.categories.update', $back), ['name' => $back->name, 'color' => '#64748b', 'pl_line' => 'none', 'cashflow' => '1']);
+        $this->assertTrue($back->fresh()->inCashflow());
+        $this->post(route('expenses.categories.store'), ['name' => 'Yeni', 'color' => '#64748b', 'cashflow' => '0']);
+        $this->assertFalse($this->inTenant($admin, fn () => Category::where('name', 'Yeni')->first()->inCashflow()));
+    }
 }

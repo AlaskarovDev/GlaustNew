@@ -3976,5 +3976,13 @@
     "Sətrin təsviri, sətir ": "Описание строки, строка ",
     "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Не удалось получить описания строк — попробуйте позже.",
     "1C satış aktı": "Акт продажи 1С",
-    "1C satış aktı hələ yoxdur — ödənişlər avans sayılır.": "Акта продажи 1С ещё нет — платежи считаются авансами."
+    "1C satış aktı hələ yoxdur — ödənişlər avans sayılır.": "Акта продажи 1С ещё нет — платежи считаются авансами.",
+    "Bu kateqoriyanın pulu «Pul axını»nda göstərilmir.": "Деньги этой категории не показываются в «Движении денег».",
+    "Pul axınında yoxdur": "Не в движении денег",
+    "Söndürün: səhv gələn pul və onun qaytarılması kimi. İki tərəfi də söndürün, yoxsa qalıq bankla tutmaz.": "Отключайте для денег, пришедших по ошибке, и их возврата. Отключите обе стороны, иначе остаток не совпадёт с банком.",
+    "Pul axınında": "В движении денег",
+    "Pul axınında göstərilsin": "Показывать в движении денег",
+    "Daxilolma kateqoriyaları": "Категории поступлений",
+    "«:v1» pul axınında göstərilir.": "«:v1» показывается в движении денег.",
+    "«:v1» pul axınında göstərilmir.": "«:v1» не показывается в движении денег."
 }

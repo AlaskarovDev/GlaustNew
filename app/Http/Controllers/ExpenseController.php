@@ -167,7 +167,7 @@ class ExpenseController extends Controller
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'pl_line' => ['nullable', Rule::in([...array_keys(\App\Support\Reports\ProfitLossReport::expenseLines()), \App\Support\Reports\ProfitLossReport::NONE, \App\Support\Reports\ProfitLossReport::ASSET])],
         ], ['name.unique' => __('Bu adda kateqoriya var.')], ['name' => 'Ad']);
-        Category::create($data + ['scope' => 'expense']);
+        Category::create($data + ['scope' => 'expense', 'cashflow' => $request->boolean('cashflow', true)]);
 
         return back()->with('success', __('Kateqoriya əlavə edildi: ').$data['name'].'.');
     }
@@ -181,7 +181,7 @@ class ExpenseController extends Controller
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'pl_line' => ['nullable', Rule::in([...array_keys(\App\Support\Reports\ProfitLossReport::expenseLines()), \App\Support\Reports\ProfitLossReport::NONE, \App\Support\Reports\ProfitLossReport::ASSET])],
         ], ['name.unique' => __('Bu adda kateqoriya var.')], ['name' => 'Ad']);
-        $category->update($data + ['pl_line' => null]);
+        $category->update($data + ['pl_line' => null, 'cashflow' => $request->boolean('cashflow')]);
 
         return back()->with('success', __('Kateqoriya yeniləndi.'));
     }

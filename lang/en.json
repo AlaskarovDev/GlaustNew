@@ -3976,5 +3976,13 @@
     "Sətrin təsviri, sətir ": "Line description, line ",
     "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Could not get the line descriptions — try again later.",
     "1C satış aktı": "1C sale act",
-    "1C satış aktı hələ yoxdur — ödənişlər avans sayılır.": "No 1C sale act yet — the payments count as advances."
+    "1C satış aktı hələ yoxdur — ödənişlər avans sayılır.": "No 1C sale act yet — the payments count as advances.",
+    "Bu kateqoriyanın pulu «Pul axını»nda göstərilmir.": "This category's money is not shown in the cash flow.",
+    "Pul axınında yoxdur": "Not in cash flow",
+    "Söndürün: səhv gələn pul və onun qaytarılması kimi. İki tərəfi də söndürün, yoxsa qalıq bankla tutmaz.": "Turn off for money received by mistake and its return. Turn off both sides, or the balance will not match the bank.",
+    "Pul axınında": "In cash flow",
+    "Pul axınında göstərilsin": "Show in cash flow",
+    "Daxilolma kateqoriyaları": "Income categories",
+    "«:v1» pul axınında göstərilir.": "«:v1» is shown in the cash flow.",
+    "«:v1» pul axınında göstərilmir.": "«:v1» is not shown in the cash flow."
 }

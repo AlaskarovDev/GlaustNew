@@ -12,6 +12,14 @@ class Category extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    protected $casts = ['cashflow' => 'boolean'];
+
+    /** Its money is shown in «Pul axını» (off for a receipt that came by mistake and its return: both are hidden, the cash stays right). */
+    public function inCashflow(): bool
+    {
+        return $this->cashflow !== false;
+    }
+
     public function transactions(): HasMany
     {
         return $this->hasMany(BankTransaction::class);

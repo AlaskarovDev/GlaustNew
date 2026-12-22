@@ -18,7 +18,8 @@ use Illuminate\Support\Collection;
  *                «Ölkədaxili bank komissiyası» (bank fees not tied to a foreign transfer),
  *                «Kurs fərqi» (bank vs CBAR: currency bought / sold, seller payments at a bank cross rate),
  *                «Valyuta köçürmə komissiyası» (fees of seller and logistics transfers).
- * Transfers between own accounts and conversions are not cash flow; only their exchange result counts.
+ * Transfers between own accounts and conversions are not cash flow; only their exchange result counts. Neither is the money of a
+ * category marked «Pul axınında göstərilməsin» (a receipt that came by mistake and its return — both sides, so the cash stays right).
  * «Digər əməliyyat gəliri (xərci)» — the revaluation of the currency on the bank (IAS 21), the whole company only:
  *   every foreign currency is followed in lots at CBAR of the day it comes in (its AZN book value); a lot that leaves
  *   gives lot × (in rate − out rate), the balance at each month end gives book AZN − balance × the month-end rate.
@@ -352,14 +353,18 @@ class CashflowReport
         $handled = $supplier->pluck('transaction_id')->merge($logistics->pluck('transaction_id'))->filter()->all();
         $transferFees = $supplier->pluck('fee_expense_id')->merge($logistics->pluck('fee_expense_id'))->filter()->all();
         // a filter's expenses: booked on it, and the fees of its payments
-        $expenses = Expense::with('category', 'counterparty')->where('status', 'paid')
+        // a category kept out of the cash flow (a receipt by mistake and its return) takes its money out on both sides
+        $hidden = \App\Models\Category::where('cashflow', false)->pluck('id')->all();
+        $expenses = Expense::with('category', 'counterparty')->where('status', 'paid')->when($hidden, fn ($q) => $q->where(fn ($w) => $w->whereNull('category_id')->orWhereNotIn('category_id', $hidden)))
             ->when($dl, fn ($q) => $q->where(fn ($w) => $w->whereIn('deal_id', $dl)->orWhereIn('id', $transferFees)))
             ->when($p && ! $dl, fn ($q) => $q->where(fn ($w) => $w->where('project_id', $p)->orWhereIn('id', $transferFees)))->get();
-        $expenseTx = $expenses->pluck('bank_transaction_id')->filter()->all();
+        $expenseTx = Expense::whereNotNull('bank_transaction_id')->whereIn('category_id', $hidden ?: [0])->pluck('bank_transaction_id')
+            ->merge($expenses->pluck('bank_transaction_id'))->filter()->all();
         $party = fn ($c) => $c ? ['cp-'.$c->id, $c->name, route('counterparties.show', $c)] : null;
 
         // money in, at CBAR of the day
-        $txs = BankTransaction::with('counterparty', 'category')->where('kind', 'regular')->when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get();
+        $txs = BankTransaction::with('counterparty', 'category')->where('kind', 'regular')
+            ->when($hidden, fn ($q) => $q->where(fn ($w) => $w->whereNull('category_id')->orWhereNotIn('category_id', $hidden)))->when($p, fn ($q) => $q->where('project_id', $p))->when($dl, fn ($q) => $q->whereIn('deal_id', $dl))->get();
         foreach ($txs->where('direction', 'in') as $t) {
             // by counterparty; money without one by its category (e.g. «Faiz gəlirləri»), else «Digər daxilolmalar»
             [$key, $label, $url] = $party($t->counterparty) ?? ($t->category ? ['in-cat-'.$t->category_id, $t->category->name, null] : ['in-other', __('Digər daxilolmalar'), null]);

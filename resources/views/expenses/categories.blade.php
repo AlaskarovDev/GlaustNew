@@ -16,6 +16,7 @@
                                 <a href="{{ route('expenses.index', ['category_id' => $c->id, 'from' => '2000-01-01', 'to' => today()->addYears(5)->toDateString()]) }}" class="font-medium flex-1 min-w-0 truncate hover:text-brand-ink">{{ $c->name }}</a>
                                 @php $pl = \App\Support\Reports\ProfitLossReport::lineOf($c); @endphp
                                 <span class="badge badge-slate font-mono" title="{{ __('Mənfəət və zərər hesabatında sətir') }}: {{ $pl ? $plLines[$pl][0] ?? '' : __('MZ-yə daxil deyil') }}{{ $c->pl_line ? '' : ' ('.__('adına görə').')' }}">{{ $pl ?? '—' }}</span>
+                                @unless($c->inCashflow())<span class="badge badge-amber" title="{{ __('Bu kateqoriyanın pulu «Pul axını»nda göstərilmir.') }}">{{ __('Pul axınında yoxdur') }}</span>@endunless
                                 <span class="text-xs text-muted">{{ $c->expenses_count }} {{ __('xərc') }}</span>
                                 <span class="font-mono text-sm w-32 text-right">{{ money($c->expenses_sum_amount_azn ?? 0) }}</span>
                                 @can('expenses.update')<button type="button" class="btn btn-ghost btn-icon btn-sm" @click="edit = true" aria-label="{{ __('Adını dəyiş') }}"><x-icon name="pencil" class="size-4"/></button>@endcan
@@ -36,6 +37,7 @@
                                         <option value="none" @selected($c->pl_line === 'none')>— {{ __('MZ-yə daxil deyil') }}</option>
                                         <option value="asset" @selected($c->pl_line === 'asset')>— {{ __('Əsas vəsait (balansda, ƏDV xaric)') }}</option>
                                     </select>
+                                    <label class="flex items-center gap-1.5 text-xs whitespace-nowrap" title="{{ __('Söndürün: səhv gələn pul və onun qaytarılması kimi. İki tərəfi də söndürün, yoxsa qalıq bankla tutmaz.') }}"><input type="checkbox" name="cashflow" value="1" class="checkbox" @checked($c->inCashflow())> {{ __('Pul axınında') }}</label>
                                     <button class="btn btn-primary btn-sm">{{ __('Saxla') }}</button>
                                     <button type="button" class="btn btn-ghost btn-sm" @click="edit = false">{{ __('Ləğv') }}</button>
                                 </form>
@@ -60,6 +62,8 @@
                         <option value="asset" @selected(old('pl_line') === 'asset')>— {{ __('Əsas vəsait (balansda, ƏDV xaric)') }}</option>
                     </select>
                 </x-field>
+                <input type="hidden" name="cashflow" value="0">
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="cashflow" value="1" class="checkbox" @checked(old('cashflow', '1') === '1')> {{ __('Pul axınında göstərilsin') }}</label>
                 <button class="btn btn-primary w-full"><x-icon name="plus" class="size-4"/> {{ __('Əlavə et') }}</button>
             </form>
         @endcan

@@ -225,7 +225,17 @@ class SettingsController extends Controller
 
     public function categories(): View
     {
-        return view('settings.categories', ['categories' => Category::withCount('transactions')->where('scope', 'bank')->orderBy('name')->get()]);
+        return view('settings.categories', ['categories' => Category::withCount('transactions')->where('scope', 'bank')->orderBy('name')->get(),
+            'incomes' => Category::withCount('transactions')->where('scope', 'income')->orderBy('name')->get()]);
+    }
+
+    /** «Pul axınında göstərilsin» on / off for a bank or income category (an expense category is set on its own page). */
+    public function toggleCashflow(Category $category): RedirectResponse
+    {
+        abort_unless(in_array($category->scope, ['bank', 'income'], true), 404);
+        $category->update(['cashflow' => ! $category->inCashflow()]);
+
+        return back()->with('success', $category->cashflow ? __('«:v1» pul axınında göstərilir.', ['v1' => $category->name]) : __('«:v1» pul axınında göstərilmir.', ['v1' => $category->name]));
     }
 
     public function storeCategory(Request $request): RedirectResponse

@@ -163,6 +163,12 @@ class BookCommandTest extends TestCase
             $this->assertSame(208.34, app(\App\Support\Reports\BalanceReport::class)->build('2025-02-10')['assets']['41']['value']);
             $this->assertNotContains('1C düzəlişi · 31.01.2025 · LUNA', array_column(app(\App\Support\Reports\BalanceReport::class)->build('2025-02-10')['assets']['61']['items'], 't'));
             $this->assertFalse(collect($pl['lines'])->flatMap(fn ($l) => collect($l['items'])->flatten(1))->contains(fn ($i) => str_contains($i['t'] ?? '', 'Kompüter')), 'the computer is no expense of MZ');
+            // 1 / 2: a 1C figure stands for what was bought and worn before it (the computer of 26.01 is in it); later ones are added
+            \App\Models\BalanceEntry::create(['entry_date' => '2025-02-28', 'line' => '1', 'amount' => 8728.81, 'description' => '1C']);
+            \App\Models\BalanceEntry::create(['entry_date' => '2025-02-28', 'line' => '2', 'amount' => -1228.81, 'description' => '1C']);
+            $b = app(\App\Support\Reports\BalanceReport::class)->build('2025-02-28');
+            $this->assertSame([8728.81, -1228.81], [$b['assets']['1']['value'], $b['assets']['2']['value']]);
+            $this->assertSame([round(2499 / 1.18, 2), -529.45], [app(\App\Support\Reports\BalanceReport::class)->build('2025-02-27')['assets']['1']['value'], app(\App\Support\Reports\BalanceReport::class)->build('2025-02-27')['assets']['2']['value']]);
         });
 
         $bad = base64_encode(gzencode(json_encode(['ops' => [['type' => 'pl_adjust', 'date' => '2025-01-31', 'line' => '999', 'amount' => 1, 'description' => 'x']]])));

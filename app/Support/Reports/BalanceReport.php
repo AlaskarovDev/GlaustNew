@@ -18,6 +18,7 @@ use App\Services\Cbar\CurrencyRates;
  *              64 Alınmış avanslar — received from a buyer before the act
  *              80 Mənfəət və zərər — the year's result to the day (ProfitLossReport)
  *              68, 75, 85 … (and 41 Mallar on the assets) — the 1C figures given (Balans qalığı), the latest on or before the day
+ *              (1 / 2 too: a 1C figure stands for what was bought and worn before it)
  *              a 1C correction (Balans qalığı on 60/61/62/64/88) counts on its own day only
  *              88 Bölüşdürülməmiş mənfəət — the results of the years before, after their profit tax, less the dividends paid
  *                 (expense categories named «…dividend…»: the dividend and the tax withheld on it)
@@ -130,11 +131,14 @@ class BalanceReport
 
         // 1 / 2: the fixed assets bought (categories «Əsas vəsait»), net of the 18 % VAT, and their wear — the amortisation booked (227.10)
         $upTo = fn ($q) => $q->where(fn ($w) => $w->where('expense_date', '<=', $date.' 23:59:59'));
-        foreach (\App\Models\Expense::with('category')->whereHas('category', fn ($q) => $q->where('pl_line', ProfitLossReport::ASSET))->where('status', '!=', 'accrued')->tap($upTo)->get() as $e) {
+        // a 1C figure of 1 / 2 (Balans qalığı) stands for what was booked before it: only what comes after it is added here
+        $since = fn (string $code) => fn ($q) => ($d = \App\Models\BalanceEntry::where('line', $code)->where('entry_date', '<=', $date.' 23:59:59')->max('entry_date'))
+            ? $q->where('expense_date', '>', substr((string) $d, 0, 10).' 23:59:59') : $q;
+        foreach (\App\Models\Expense::with('category')->whereHas('category', fn ($q) => $q->where('pl_line', ProfitLossReport::ASSET))->where('status', '!=', 'accrued')->tap($upTo)->tap($since('1'))->get() as $e) {
             $gross = (float) ($e->amount_azn ?? $e->amount);
             $put($assets, '1', round($gross / 1.18, 2), 'AZN', $e->category->name.' · '.azdate($e->expense_date).' · '.__('ƏDV xaric').' ('.num($gross).' / 1,18)');
         }
-        foreach (\App\Models\Expense::with('category')->whereHas('category', fn ($q) => $q->where('pl_line', '227.10')->orWhere('name', 'like', '%mortizasiya%'))->tap($upTo)->get() as $e) {
+        foreach (\App\Models\Expense::with('category')->whereHas('category', fn ($q) => $q->where('pl_line', '227.10')->orWhere('name', 'like', '%mortizasiya%'))->tap($upTo)->tap($since('2'))->get() as $e) {
             $put($assets, '2', -(float) ($e->amount_azn ?? $e->amount), 'AZN', $e->category->name.' · '.azdate($e->expense_date).($e->description ? ' · '.$e->description : ''));
         }
 

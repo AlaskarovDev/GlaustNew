@@ -3968,5 +3968,7 @@
     "AI hər sətir üçün məhsulun adına görə təxmin edəcək; yadda saxlamazdan əvvəl düzəldə bilərsiniz.": "AI определит его по названию товара для каждой строки; до сохранения можно исправить.",
     "Bəli, AI ilə yaz": "Да, заполнить с AI",
     "Sətrin təsviri, sətir ": "Описание строки, строка ",
-    "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Не удалось получить описания строк — попробуйте позже."
+    "Sətir təsvirləri alınmadı — bir az sonra yenidən cəhd edin.": "Не удалось получить описания строк — попробуйте позже.",
+    "1C satış aktı": "Акт продажи 1С",
+    "1C satış aktı hələ yoxdur — ödənişlər avans sayılır.": "Акта продажи 1С ещё нет — платежи считаются авансами."
 }

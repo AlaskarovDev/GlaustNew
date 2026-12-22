@@ -35,6 +35,9 @@ use Illuminate\Validation\ValidationException;
  * Payload (JSON file): parties [{key, name, type}], projects [{key, code, name, currency}], deals [{key, project, title,
  * date, seller, buyer, currency, sale_currency, completed, invoices [{number, date, amount, final: {amount, currency, number, date}}],
  * receipts [tx id], payments [{tx, amount, date}], logistics [{party, number, date, amount, currency, act_number, act_date, invoice, payments [{tx, amount}]}]}].
+ * Or, for Trades already brought in: acts [{deal (code), number, date, receipts [tx id], payments [{tx, amount}]}] — the 1C sale act that
+ * finishes each (TradeReport: until then its money is an advance) and the act's own bank operations not bound yet. --undo takes them
+ * back (give the same file for its receipts).
  */
 class ReportTradesCommand extends Command
 {
@@ -59,16 +62,16 @@ class ReportTradesCommand extends Command
             $user && auth()->setUser($user);
             $years = array_values(array_filter(array_map('intval', explode(',', (string) $this->option('years')))));
 
-            if ($this->option('undo')) {
-                return $this->undo($tag, $years);
-            }
             $data = json_decode((string) @file_get_contents((string) $this->argument('file')), true);
+            if ($this->option('undo')) {
+                return Deal::where('act_source', $tag)->exists() ? $this->undoActs($tag, $years, is_array($data) ? $data : []) : $this->undo($tag, $years);
+            }
             if (! is_array($data)) {
                 $this->error('Məlumat oxunmadı.');
 
                 return self::FAILURE;
             }
-            if (Deal::where('notes', "report:{$tag}")->exists()) {
+            if (Deal::where('notes', "report:{$tag}")->orWhere('act_source', $tag)->exists()) {
                 $this->error("«{$tag}» artıq yazılıb — əvvəlcə --undo.");
 
                 return self::FAILURE;
@@ -126,8 +129,48 @@ class ReportTradesCommand extends Command
 
             return $t;
         };
-        $n = ['deals' => 0, 'invoices' => 0, 'receipts' => 0, 'payments' => 0, 'acts' => 0, 'logistics' => 0];
-        foreach ($data['deals'] as $d) {
+        $n = ['deals' => 0, 'invoices' => 0, 'receipts' => 0, 'payments' => 0, 'acts' => 0, 'logistics' => 0, 'sale_acts' => 0];
+        $receipt = function (Deal $deal, int $id) use ($tx, &$used, &$n) {
+            $t = $tx($id, 'in');
+            if ($t->deal_id || isset($used['in'][$t->id])) {
+                throw new \RuntimeException("mədaxil #{$t->id} artıq sifarişə bağlıdır");
+            }
+            $used['in'][$t->id] = true;
+            BankTransaction::whereKey($t->id)->update(['deal_id' => $deal->id]);   // only the link: amount, date, project and party stay
+            $n['receipts']++;
+        };
+        $payment = function (Deal $deal, array $p) use ($tx, $rates, $tag, $userId, &$n) {
+            $t = $tx((int) $p['tx'], (float) $p['amount'] < 0 ? 'in' : 'out');
+            $amount = round((float) $p['amount'], 2);
+            $acc = $t->account;
+            if ($acc->currency !== $deal->currency) {
+                throw new \RuntimeException("satıcıya ödəniş #{$t->id}: hesab {$acc->currency}, faktura {$deal->currency}");
+            }
+            $rate = $rates->rate($deal->currency, $t->transaction_date->format('Y-m-d'));
+            SupplierPayment::create([
+                'deal_id' => $deal->id, 'counterparty_id' => $deal->supplier_id, 'payment_date' => $t->transaction_date->format('Y-m-d'), 'currency' => $deal->currency, 'amount' => $amount,
+                'bank_account_id' => $acc->id, 'account_currency' => $acc->currency, 'cbar_rate' => $rate, 'cbar_account_rate' => $rate, 'cbar_cross' => 1, 'bank_rate' => 1,
+                'account_amount_cbar' => $amount, 'account_amount' => $amount, 'difference' => 0, 'difference_azn' => 0, 'fee_amount' => 0, 'fee_account_amount' => 0,
+                'transaction_id' => $t->id, 'reference' => Deal::LINKED.$tag, 'purpose' => mb_substr((string) $t->purpose, 0, 250), 'created_by' => $userId ?: null,
+            ]);
+            $n['payments']++;
+        };
+        // the 1C sale acts of Trades already brought in: the act and its day, and the act's own bank operations not bound yet
+        foreach ($data['acts'] ?? [] as $a) {
+            $deal = Deal::where('code', $a['deal'])->where('pl_external', true)->first() ?? throw new \RuntimeException("sifariş {$a['deal']} tapılmadı");
+            if ($deal->act_date) {
+                throw new \RuntimeException("sifariş {$deal->code}: 1C aktı artıq var");
+            }
+            $deal->update(['act_number' => mb_substr((string) $a['number'], 0, 64), 'act_date' => $a['date'], 'act_source' => $tag]);
+            $n['sale_acts']++;
+            foreach ($a['receipts'] ?? [] as $id) {
+                $receipt($deal, (int) $id);
+            }
+            foreach ($a['payments'] ?? [] as $p) {
+                $payment($deal, $p);
+            }
+        }
+        foreach ($data['deals'] ?? [] as $d) {
             $seller = isset($d['seller']) ? $this->party[$d['seller']] : null;
             $name = DealCode::suggest($seller, $this->party[$d['buyer']]);   // FGP/01 … as a new order of these sides is named
             $deal = Deal::create([
@@ -148,29 +191,10 @@ class ReportTradesCommand extends Command
                 $n['invoices']++;
             }
             foreach ($d['receipts'] as $id) {
-                $t = $tx((int) $id, 'in');
-                if ($t->deal_id || isset($used['in'][$t->id])) {
-                    throw new \RuntimeException("mədaxil #{$t->id} artıq sifarişə bağlıdır");
-                }
-                $used['in'][$t->id] = true;
-                BankTransaction::whereKey($t->id)->update(['deal_id' => $deal->id]);   // only the link: amount, date, project and party stay
-                $n['receipts']++;
+                $receipt($deal, (int) $id);
             }
             foreach ($d['payments'] as $p) {
-                $t = $tx((int) $p['tx'], (float) $p['amount'] < 0 ? 'in' : 'out');
-                $amount = round((float) $p['amount'], 2);
-                $acc = $t->account;
-                if ($acc->currency !== $d['currency']) {
-                    throw new \RuntimeException("satıcıya ödəniş #{$t->id}: hesab {$acc->currency}, faktura {$d['currency']}");
-                }
-                $rate = $rates->rate($d['currency'], $t->transaction_date->format('Y-m-d'));
-                SupplierPayment::create([
-                    'deal_id' => $deal->id, 'counterparty_id' => $deal->supplier_id, 'payment_date' => $t->transaction_date->format('Y-m-d'), 'currency' => $d['currency'], 'amount' => $amount,
-                    'bank_account_id' => $acc->id, 'account_currency' => $acc->currency, 'cbar_rate' => $rate, 'cbar_account_rate' => $rate, 'cbar_cross' => 1, 'bank_rate' => 1,
-                    'account_amount_cbar' => $amount, 'account_amount' => $amount, 'difference' => 0, 'difference_azn' => 0, 'fee_amount' => 0, 'fee_account_amount' => 0,
-                    'transaction_id' => $t->id, 'reference' => Deal::LINKED.$tag, 'purpose' => mb_substr((string) $t->purpose, 0, 250), 'created_by' => $userId ?: null,
-                ]);
-                $n['payments']++;
+                $payment($deal, $p);
             }
             foreach ($d['logistics'] as $l) {
                 $act = app(LogisticsService::class)->createAct($deal, [
@@ -200,7 +224,29 @@ class ReportTradesCommand extends Command
             }
             $deal->update(['status' => ! empty($d['completed']) ? 'completed' : 'invoiced']);
         }
-        $this->line("{$n['deals']} sifariş, {$n['invoices']} satıcı fakturası, {$n['receipts']} mədaxil, {$n['payments']} satıcıya ödəniş, {$n['acts']} logistika invoysu, {$n['logistics']} logistika ödənişi bağlandı.");
+        $this->line(($n['sale_acts'] ? "{$n['sale_acts']} sifarişə 1C satış aktı, " : '')."{$n['deals']} sifariş, {$n['invoices']} satıcı fakturası, {$n['receipts']} mədaxil, {$n['payments']} satıcıya ödəniş, {$n['acts']} logistika invoysu, {$n['logistics']} logistika ödənişi bağlandı.");
+    }
+
+    /** The 1C sale acts written with this tag taken back: the act, the payments made for it and the receipts its file bound. */
+    private function undoActs(string $tag, array $years, array $data): int
+    {
+        $before = $this->snapshot($years);
+        DB::beginTransaction();
+        $deals = Deal::where('act_source', $tag)->get();
+        $payments = SupplierPayment::where('reference', Deal::LINKED.$tag)->whereIn('deal_id', $deals->pluck('id'))->get();
+        $payments->each->delete();   // the bank operations stay
+        $receipts = collect($data['acts'] ?? [])->flatMap(fn ($a) => $a['receipts'] ?? [])->map(fn ($id) => (int) $id)->all();
+        $unbound = $receipts ? BankTransaction::whereIn('id', $receipts)->whereIn('deal_id', $deals->pluck('id'))->update(['deal_id' => null]) : 0;
+        Deal::whereIn('id', $deals->pluck('id'))->update(['act_number' => null, 'act_date' => null, 'act_source' => null]);
+        if (! $this->same($before, $this->snapshot($years)) && ! $this->confirm('Hesabatlar dəyişir. Yenə də geri alınsın?', false)) {
+            DB::rollBack();
+
+            return self::FAILURE;
+        }
+        DB::commit();
+        $this->info("Geri alındı: {$deals->count()} sifarişin 1C aktı, {$payments->count()} satıcıya ödəniş, {$unbound} mədaxil.");
+
+        return self::SUCCESS;
     }
 
     /** The books as the reports show them: every year's P&L, cash flow, balance at its end and founders' report; the accounts today. */

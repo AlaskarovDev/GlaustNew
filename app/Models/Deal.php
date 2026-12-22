@@ -21,7 +21,7 @@ class Deal extends Model
 
     protected function casts(): array
     {
-        return ['deal_date' => 'date', 'pl_external' => 'boolean'];
+        return ['deal_date' => 'date', 'pl_external' => 'boolean', 'act_date' => 'date'];
     }
 
     /** Trades of the books: not those brought in from a report whose money is already in the P&L («mənfəət-zərərə artıq daxildir»). */

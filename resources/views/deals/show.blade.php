@@ -33,7 +33,8 @@
     @if($deal->pl_external)
         <div data-testid="pl-external" class="card p-4 mb-6 text-sm flex items-start gap-2 border-brand/30 bg-brand-soft/40">
             <x-icon name="info" class="size-5 shrink-0"/>
-            <span><b>{{ __('Mənfəət-zərərə artıq daxildir.') }}</b> {{ __('Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.') }}</span>
+            <span><b>{{ __('Mənfəət-zərərə artıq daxildir.') }}</b> {{ __('Bu sifariş şirkətin öz hesabatından köçürülüb: ödənişləri bank çıxarışındakı əməliyyatlara bağlanıb. Mənfəət-zərər, balans, pul axını və təsisçi hesabatı onu ikinci dəfə saymır.') }}
+                <span class="block mt-1" data-testid="sale-act">@if($deal->act_date){{ __('1C satış aktı') }} № {{ $deal->act_number }} · {{ azdate($deal->act_date) }}@else{{ __('1C satış aktı hələ yoxdur — ödənişlər avans sayılır.') }}@endif</span></span>
         </div>
     @endif
 

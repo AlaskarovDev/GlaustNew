@@ -364,10 +364,11 @@ class TradeReport
         $r['BH'] = $act?->act_number;
         // the act's own date only: a logistics invoice without an act does not finish the Trade (1C recognises the sale at
         // the act; until then the buyer's money is an advance received, 64)
-        $r['BI'] = $BI = $act?->act_date;
+        // a Trade brought in from the company's own report is finished by the 1C sale act given for it (none yet: not finished)
+        $r['BI'] = $BI = $deal->pl_external ? $deal->act_date : $act?->act_date;
         $actReal = $BI;   // the 1C method works with the real act, never a month end standing in for it
         $r['provisional'] = false;
-        if ($this->asOf && (! $act?->act_date || $act->act_date->format('Y-m-d') > $this->asOf)) {
+        if ($this->asOf && (! $BI || $BI->format('Y-m-d') > $this->asOf)) {
             $r['BI'] = $BI = \Carbon\Carbon::parse($this->asOf);   // not finished by the month end: valued as of it
             $r['provisional'] = true;
         }

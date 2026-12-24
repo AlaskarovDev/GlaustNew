@@ -107,7 +107,23 @@
             <p class="text-xs text-muted">{{ $manual ? __('Yalnız yadda saxlanılır — cədvələ və yekun məbləğə təsir etmir') : __('Hər addım tətbiq olunduqca cədvəldəki uyğun sütunlar dolur') }}</p>
         </div>
         <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6 items-stretch">
-            @include('invoices._logistics')
+            @if($invoice->isAdditional())
+                <section class="card step-card" data-testid="additional-step">
+                    <header class="step-head">
+                        <span class="step-no">1</span>
+                        <div class="min-w-0">
+                            <h2 class="step-title">{{ __('Əlavə invoice') }}</h2>
+                            <p class="step-sub">{{ __('Logistika yoxdur — yalnız komissiya') }}</p>
+                        </div>
+                        <span class="badge badge-blue ml-auto shrink-0">{{ __('Logistika: 0') }}</span>
+                    </header>
+                    <div class="step-summary">
+                        <div class="step-meta">{{ __('Komissiya hər sətirdə Total × faiz kimi hesablanır; kurs və yuvarlaqlaşdırma əsas fakturadan götürülüb. Komissiyanı və kursu burada dəyişmək olar.') }}</div>
+                    </div>
+                </section>
+            @else
+                @include('invoices._logistics')
+            @endif
             @include('invoices._commission')
             @include('invoices._rub')
         </div>

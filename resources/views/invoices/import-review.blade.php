@@ -12,7 +12,7 @@
         ->map(fn ($d) => ($documents ? $d['name'].' — ' : '').collect($d['adjustments'])->map(fn ($x) => $x['label'].($x['percent'] !== '' ? ' '.$x['percent'].'%' : '').' '.($x['amount'] < 0 ? '−' : '+').num(abs($x['amount'])))->implode('; '));
 @endphp
 <x-layouts.app :title="__('Faktura importu — yoxlama')" wide>
-    <x-page-header :title="__('Satıcının fakturası — yoxlayın və təsdiq edin')" :back="route('deals.show', $deal)"
+    <x-page-header :title="$additional ? __('Əlavə invoice — yoxlayın və təsdiq edin') : __('Satıcının fakturası — yoxlayın və təsdiq edin')" :back="route('deals.show', $deal)"
                    :subtitle="$import['name'].' · '.(! empty($analysis['ai']) ? __('AI oxudu').(! empty($analysis['seller']) ? ' · '.$analysis['seller'] : '') : '').($analysis['sheet'] ? __('vərəq').' «'.$analysis['sheet'].'»' : '').($analysis['header_row'] ? ' · '.__('başlıq sətri').' '.$analysis['header_row'] : '').' · Sifariş '.$deal->code"/>
 
     <form method="POST" action="{{ route('invoices.import.confirm', [$deal, $token]) }}" class="space-y-6" x-data="{
@@ -117,6 +117,31 @@
             </div>
         </fieldset>
         <input type="hidden" name="rows_json" :value="JSON.stringify(rows)">
+
+        {{-- «Əlavə invoice»: no logistics, only our commission — the same Total × % as on the main invoice --}}
+        @if($additional)
+            @php $mainRate = $main && $main->hasRub() ? '1 '.$main->currency.' = '.rate_fmt($main->fx_rate).' '.\App\Support\Invoices\RubConverter::target($main) : null; @endphp
+            <section class="card p-5 border-2 border-brand/40 bg-brand-soft/30" data-testid="additional-commission">
+                <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+                    <div class="flex-1 min-w-[240px]">
+                        <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="plus" class="size-5 text-brand"/> {{ __('Əlavə invoice — yalnız komissiya') }}</h2>
+                        <p class="text-xs text-ink-2">{{ __('Logistika yoxdur. Komissiya əsas fakturadakı kimi hesablanır: hər sətir Total × faiz. Kurs və yuvarlaqlaşdırma əsas fakturadan götürülür; alıcı üçün sənədlər dərhal hazırlanır.') }}</p>
+                        @if($main)
+                            <p class="text-xs text-muted mt-1">{{ __('Əsas faktura') }}: <b class="font-mono">{{ $main->number }}</b> · {{ __('komissiya') }} {{ $main->commissionLabel() }}%@if($mainRate) · {{ $mainRate }}@endif</p>
+                        @endif
+                    </div>
+                    <div class="w-44">
+                        <label class="field-label" for="ad-rate">{{ __('Komissiya faizi') }} <span class="text-danger">*</span></label>
+                        <div class="relative">
+                            <input id="ad-rate" name="commission_rate" value="{{ old('commission_rate', $main?->commissionLabel()) }}" required inputmode="decimal" placeholder="3,5" autocomplete="off"
+                                   class="input font-mono text-right !pr-9 @error('commission_rate') is-invalid @enderror">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-muted font-mono pointer-events-none">%</span>
+                        </div>
+                        @error('commission_rate')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+            </section>
+        @endif
 
         {{-- The document's parties are not this Trade's --}}
         @if($warnings)

@@ -267,7 +267,8 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
 
 ### 3.3 Tab «Data»
 - **Section «Məhsul qiyməti formalaşdırma mərhələsi»** lists the seller invoices (proformas).
-  - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and «Faktura import et» (once an invoice exists).
+  - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and, once an invoice exists, «Əlavə invoice yarat» and «Faktura import et».
+  - An additional invoice carries the badge «Əlavə invoice».
   - Each invoice row has «Mərhələyə daxil ol» or «Aç», which opens its calculation page (3.5).
 - **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms), and on a Commercial Invoice «Proformaya çevir». «Proformaya çevir» (asks first): the Commercial Invoice as it stands is added as the next proforma version (the proforma's number with « v2», « v3» …); the Commercial Invoice stays to be edited and issued again (its number, payments and history stay). A Trade can thus have several proformas; the earlier versions are kept as they were, and everything (amounts, reorder, number/date prompts, specification, packing list) follows the latest one. The button is also in the Commercial Invoice's header.
 - **Section «Proforma və Commercial Invoice məbləğləri»:**
@@ -309,6 +310,13 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - The uploaded file is attached to the invoice.
   - The Trade status becomes «Fakturalanıb».
   - «Excel şablonu» downloads an optional template.
+- **Additional invoice, «Əlavə invoice yarat»:** a further seller invoice of the same Trade whose goods carry only our commission.
+  1. Click «Əlavə invoice yarat». A window opens: choose the Excel or PDF file(s) and «Faktura tarixi», then «Yüklə və oxu».
+  2. The file is read as in any import (AI reads a PDF) and the review page «Əlavə invoice — yoxlayın və təsdiq edin» opens. Besides the usual checks it asks only «Komissiya faizi» (filled in from the main invoice).
+  3. Click «Uyğundur — təsdiq et və yarat».
+  - There is no logistics: it is booked as 0 and the logistics step is not offered. The commission is worked as on any invoice: each line's Total × %.
+  - The conversion rate and the column rounding are taken from the main invoice (the first non-additional seller invoice of the Trade in the same currency). Without one, the CBAR rate of the invoice date is used; if CBAR has no rate, apply the rate on the invoice page.
+  - The buyer documents (proforma, specification, Commercial Invoice, packing list) are created at once. The commission and the rate can still be changed on the invoice page.
 - **No-invoice amount, «Fakturasız məbləğ»:** used when only a total is known.
   1. Click «Fakturasız məbləğ».
   2. Fill «Nömrə (istəyə bağlı)», «Faktura tarixi», «Valyuta» and «Total».
@@ -413,7 +421,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
   - «Спецификация»: the specification to the contract, in Russian.
   - «Commercial Invoice»: in English.
   - «Packing List»: pallets and weights, in English.
-- **When they are created:** automatically, once all 3 steps (logistics, commission, conversion) are applied on an imported seller invoice. If some are missing or were deleted, click «Hesablamadan yarat» in «Alıcı üçün sənədlər». They are not made for «Fakturasız» amounts.
+- **When they are created:** automatically, once all 3 steps (logistics, commission, conversion) are applied on an imported seller invoice. For an «Əlavə invoice» they are created right after the import (logistics 0, commission, the main invoice's rate). If some are missing or were deleted, click «Hesablamadan yarat» in «Alıcı üçün sənədlər». They are not made for «Fakturasız» amounts.
 - **Where they are:** on the invoice page and on the Trade «Data» tab. Buttons «Bax», «Redaktə et», «PDF».
 - **View-only preview («Bax»):** the PDF opens in a window over the page, marked «Yalnız baxış». The window has «Yeni tabda» (open in a new tab), «PDF» (download), «Redaktə et» and «Bağla».
 - **Calculation steps on the proforma and the Commercial Invoice:** the edit page has the same three cards as the seller's invoice, «Logistika xərci», «Komissiya faizi» and «EUR → RUB konvertasiya» (date, CBAR or forecast rates, «Round»), and «Round» on the columns. The table follows at once. They belong to this document only and are kept when it is saved. A rate taken from the CBAR or forecast figures is rounded to 2 digits for RUB; the other columns are not rounded (only shown with 2 digits) except the final unit price, as in the company's Excel.

@@ -1,5 +1,5 @@
     {{-- Once an invoice exists the import form folds into a button (a second proforma can still come in). --}}
-    <section class="card overflow-hidden mb-6" x-data="{ importing: {{ ($supplierInvoices->isEmpty() || session('import_errors') || $errors->has('file')) && ! $errors->has('amount') ? 'true' : 'false' }}, manual: {{ $errors->has('amount') ? 'true' : 'false' }} }">
+    <section class="card overflow-hidden mb-6" x-data="{ importing: {{ ($supplierInvoices->isEmpty() || session('import_errors') || $errors->has('file')) && ! $errors->has('amount') && ! old('additional') ? 'true' : 'false' }}, manual: {{ $errors->has('amount') ? 'true' : 'false' }}, extra: {{ old('additional') ? 'true' : 'false' }} }">
         <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-brand-soft border-b-2 border-brand/30 border-l-4 border-l-brand">
             <div>
                 <h2 class="text-base font-semibold text-brand-ink flex items-center gap-2"><x-icon name="sheet" class="size-5"/> {{ __('Məhsul qiyməti formalaşdırma mərhələsi') }} <span class="font-mono font-normal text-sm opacity-70">{{ $supplierInvoices->count() }}</span></h2>
@@ -9,6 +9,7 @@
                 <a href="{{ route('invoices.template') }}" class="btn btn-secondary btn-sm"><x-icon name="download" class="size-4"/> {{ __('Excel şablonu') }}</a>
                 @can('projects.create')<button type="button" class="btn btn-secondary btn-sm" @click="manual = !manual; if (manual) importing = false" :aria-expanded="manual"><x-icon name="pencil" class="size-4"/> {{ __('Fakturasız məbləğ') }}</button>@endcan
                 @if($supplierInvoices->isNotEmpty())
+                    @can('projects.create')<button type="button" class="btn btn-primary btn-sm" @click="extra = true; importing = false; manual = false" data-testid="additional-invoice"><x-icon name="plus" class="size-4"/> {{ __('Əlavə invoice yarat') }}</button>@endcan
                     @can('projects.create')<button type="button" class="btn btn-primary btn-sm" @click="importing = !importing; if (importing) manual = false" :aria-expanded="importing"><x-icon name="upload" class="size-4"/> <span x-text="importing ? {{ \Illuminate\Support\Js::from(__('Bağla')) }} : 'Faktura import et'"></span></button>@endcan
                 @endif
             </div>
@@ -24,7 +25,8 @@
                             <td data-label="Proforma №"><span class="inline-flex flex-wrap items-center gap-2">
                                 <a href="{{ route('invoices.show', $inv) }}" class="btn btn-primary btn-sm" title="{{ __('Logistika, komissiya, konvertasiya və qiymət hesablaması — bu mərhələdə nə baş verdiyinə baxın') }}"><x-icon name="arrow-right" class="size-3.5"/> {{ __('Mərhələyə daxil ol') }}</a>
                                 <a href="{{ route('invoices.show', $inv) }}" class="font-mono font-semibold text-brand-ink underline decoration-brand/40 underline-offset-4 group-hover:decoration-brand">{{ $inv->number }}</a></span>
-                                @if($inv->isManual())<span class="badge badge-slate ml-1">{{ __('Fakturasız') }}</span>@endif</td>
+                                @if($inv->isManual())<span class="badge badge-slate ml-1">{{ __('Fakturasız') }}</span>@endif
+                                @if($inv->isAdditional())<span class="badge badge-blue ml-1" title="{{ __('Logistika yoxdur — yalnız komissiya') }}">{{ __('Əlavə invoice') }}</span>@endif</td>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($inv->invoice_date) }}</td>
                             <td data-label="{{ __('Sətir') }}" class="num">{{ $inv->isManual() ? '—' : $inv->items_count }}</td>
                             <td data-label="{{ __('Məbləğ') }}" class="num">{{ money($inv->total, $inv->currency) }}</td>
@@ -112,6 +114,44 @@
                     </div>
                 @endif
             </form>
+
+            {{-- «Əlavə invoice yarat»: the seller's further invoice, read like any other; the review asks only for our commission --}}
+            @if($supplierInvoices->isNotEmpty())
+                <div x-cloak x-show="extra" class="fixed inset-0 z-[75] grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="extra-title" @keydown.escape.window="extra = false">
+                    <div class="absolute inset-0 bg-night/50 backdrop-blur-sm" @click="extra = false"></div>
+                    <form method="POST" action="{{ route('invoices.import', $deal) }}" enctype="multipart/form-data" x-show="extra" x-trap.noscroll="extra"
+                          x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                          class="relative w-full max-w-lg card !shadow-[var(--shadow-pop)]" data-testid="additional-form" x-data="{
+                            files: [], busy: false,
+                            pdf(n) { return /\.(pdf|png|jpe?g|webp)$/i.test(n); },
+                            label() { return this.files.length === 0 ? @js(__('Excel və ya PDF fayllarını seçin (.xlsx, .pdf)')) : (this.files.length === 1 ? this.files[0].name : @js(__(':n sənəd seçildi')).replace(':n', this.files.length)); },
+                         }" @submit="busy = true">
+                        @csrf
+                        <input type="hidden" name="additional" value="1">
+                        <header class="flex items-start justify-between gap-4 px-6 py-4 border-b border-line">
+                            <div>
+                                <h2 id="extra-title" class="text-lg font-semibold">{{ __('Əlavə invoice yarat') }}</h2>
+                                <p class="text-xs text-muted">{{ __('Satıcının əlavə fakturasını seçin — Excel və ya PDF. AI oxuyur, sonra yalnız komissiya faizini soruşur: logistika yoxdur, hesablama əsas fakturadakı kimidir.') }}</p>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-icon" @click="extra = false" aria-label="{{ __('Bağla') }}"><x-icon name="x" class="size-5"/></button>
+                        </header>
+                        <div class="px-6 py-5 space-y-4">
+                            <label class="flex items-center gap-3 h-11 px-3 rounded-[10px] border border-dashed border-line-strong bg-surface cursor-pointer hover:border-brand min-w-0">
+                                <x-icon name="sheet" class="size-5 text-success shrink-0" x-show="! files.length || ! files.every(f => pdf(f.name))"/>
+                                <x-icon name="file-pdf" class="size-5 text-danger shrink-0" x-show="files.length && files.every(f => pdf(f.name))" x-cloak/>
+                                <span class="text-sm truncate" :class="! files.length && 'text-faint'" x-text="label()"></span>
+                                <input type="file" name="files[]" multiple accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" class="sr-only" required @change="files = Array.from($event.target.files || []).slice(0, {{ \App\Support\Invoices\InvoiceBundle::MAX_FILES }})">
+                            </label>
+                            <x-input name="invoice_date" id="extra-date" type="date" :label="__('Faktura tarixi')" :value="today()" required :max="today()->format('Y-m-d')" fresh/>
+                            @if(old('additional'))@error('file')<p class="field-error">{{ $message }}</p>@enderror @endif
+                        </div>
+                        <footer class="flex justify-end gap-2 px-6 py-4 border-t border-line">
+                            <button type="button" class="btn btn-ghost" @click="extra = false">{{ __('Ləğv et') }}</button>
+                            <button class="btn btn-primary" :disabled="busy || ! files.length"><x-icon name="upload" class="size-4"/> {{ __('Yüklə və oxu') }}</button>
+                        </footer>
+                    </form>
+                </div>
+            @endif
         @endcan
     </section>
 

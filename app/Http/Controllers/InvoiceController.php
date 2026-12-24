@@ -119,7 +119,8 @@ class InvoiceController extends Controller
             $f->storeAs(self::importDir(), $list[$i]['stored'], 'local');
         }
         self::putImport($token, ['deal_id' => $deal->id, 'user_id' => $request->user()->id, 'name' => mb_substr(implode(', ', array_column($list, 'name')), 0, 190), 'files' => $list,
-            'invoice_date' => $request->input('invoice_date'), 'status' => $toRead ? 'reading' : 'ready', 'created' => now()->toIso8601String(), 'analysis' => $analysis]);
+            'invoice_date' => $request->input('invoice_date'), 'status' => $toRead ? 'reading' : 'ready', 'created' => now()->toIso8601String(), 'analysis' => $analysis,
+            'additional' => $request->boolean('additional')]);   // «Əlavə invoice»: the review asks only for the commission
         if ($toRead) {   // kept, and Claude reads them right after this response; the review page waits for it
             ReadInvoicePdf::dispatchAfterResponse($token, tenant()->id);
         }
@@ -167,6 +168,7 @@ class InvoiceController extends Controller
             'deal' => $deal, 'token' => $token, 'import' => $import, 'analysis' => $a,
             'rows' => AnyInvoiceSheet::rows($a['raw'], $a['map']), 'fields' => AnyInvoiceSheet::FIELDS,
             'warnings' => PartyCheck::warnings($a, $deal, request()->user()),
+            'additional' => ! empty($import['additional']), 'main' => self::mainInvoice($deal, 'commission_rate'),
         ]);
     }
 
@@ -182,7 +184,12 @@ class InvoiceController extends Controller
         if (is_array($lines = json_decode((string) $request->input('rows_json'), true))) {
             $request->merge(['rows' => $lines, 'rows_json' => null]);
         }
+        $additional = ! empty($import['additional']);
+        if ($additional) {
+            $request->merge(['commission_rate' => parse_number(str_replace('%', '', (string) $request->input('commission_rate')))]);
+        }
         $data = $request->validate([
+            'commission_rate' => [Rule::requiredIf($additional), 'nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,4'],
             'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
             'currency' => ['nullable', Rule::in(config('glaust.currencies'))],
             'number' => ['nullable', 'string', 'max:60'],
@@ -191,7 +198,7 @@ class InvoiceController extends Controller
             'payment_terms_lang' => ['nullable', Rule::in(array_keys(TermsTranslator::LANGUAGES))],
             'plan' => ['nullable', 'array', 'max:24'],
             'needs_proforma' => ['required', 'boolean'],
-        ], ['needs_proforma.required' => __('Proformaya ehtiyac olub-olmadığını seçin.')], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri')]);
+        ], ['needs_proforma.required' => __('Proformaya ehtiyac olub-olmadığını seçin.')], ['invoice_date' => __('Faktura tarixi'), 'currency' => __('Valyuta'), 'number' => __('Proforma nömrəsi'), 'payment_terms' => __('Ödəniş şərtləri'), 'commission_rate' => __('Komissiya faizi')]);
         $a = $import['analysis'];
         // another seller's document, or one billed to another company: only after the person says it is right
         if (! $request->boolean('party_ok') && PartyCheck::warnings($a, $deal, $request->user())) {
@@ -234,7 +241,7 @@ class InvoiceController extends Controller
         }
 
         $dir = self::importDir();
-        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token, $terms, $plan, $data) {
+        $created = DB::transaction(function () use ($parsed, $deal, $request, $currency, $rate, $date, $import, $dir, $token, $terms, $plan, $data, $additional) {
             $out = [];
             foreach ($parsed['invoices'] as $number => $items) {
                 $total = round(array_sum(array_column($items, 'total')), 2);
@@ -245,6 +252,7 @@ class InvoiceController extends Controller
                     'cbar_rate' => $rate, 'total_azn' => round($total * $rate, 2), 'status' => 'draft',
                     'source_file' => $import['name'], 'created_by' => $request->user()->id, 'payment_terms' => $terms !== '' ? $terms : null,
                     'payment_terms_lang' => $data['payment_terms_lang'] ?? null, 'needs_proforma' => (bool) $data['needs_proforma'],
+                    'additional' => $additional,
                 ]);
                 $invoice->items()->createMany($items);
                 PaymentPlan::store($invoice, $plan);
@@ -271,6 +279,11 @@ class InvoiceController extends Controller
         $msg = count($created) === 1
             ? __('Faktura :v1 import edildi: :v2 sətir, ', ['v1' => $created[0]->number, 'v2' => $lines]).money($created[0]->total, $currency).'.'
             : count($created).__(' faktura import edildi (:v1 sətir).', ['v1' => $lines]);
+        if ($additional) {
+            $missing = array_filter(array_map(fn (Invoice $inv) => $this->additionalCalculation($inv, (float) $data['commission_rate']), $created));
+            $msg .= ' '.__('Əlavə invoice: komissiya :p% tətbiq olundu, logistika yoxdur.', ['p' => $created[0]->refresh()->commissionLabel()])
+                .($missing ? ' '.reset($missing) : '');
+        }
 
         return redirect()->route(count($created) === 1 ? 'invoices.show' : 'deals.show', count($created) === 1 ? $created[0] : $deal)->with('success', $msg);
     }
@@ -289,6 +302,41 @@ class InvoiceController extends Controller
         abort_unless(is_array($import) && (int) ($import['deal_id'] ?? 0) === $deal->id, 404);
 
         return $import;
+    }
+
+    /** The Trade's main seller invoice an additional one follows: the first one not additional with `$with` set (in `$currency`, for a rate). */
+    private static function mainInvoice(Deal $deal, string $with, ?string $currency = null): ?Invoice
+    {
+        return $deal->invoices()->where('type', 'supplier')->where('additional', false)->where('status', '!=', 'cancelled')
+            ->whereNotNull($with)->when($currency, fn ($q) => $q->where('currency', $currency))->orderBy('id')->first();
+    }
+
+    /**
+     * «Əlavə invoice»: logistics 0, our commission % on every line as on any invoice (Total × %), the conversion and the
+     * column rounding of the main invoice (no main one in this currency: the CBAR rate of the invoice date) — then the
+     * buyer's documents. @return string|null what is left to do by hand
+     */
+    private function additionalCalculation(Invoice $invoice, float $rate): ?string
+    {
+        $main = self::mainInvoice($invoice->deal, 'fx_rate', $invoice->currency);
+        if ($main?->column_rounding) {
+            $invoice->update(['column_rounding' => $main->column_rounding]);
+        }
+        app(\App\Support\Invoices\LogisticsAllocator::class)->apply($invoice, 'actual', 'total', $invoice->currency, 0.0);
+        app(\App\Support\Invoices\CommissionCalculator::class)->apply($invoice->refresh(), $rate);
+        $left = null;
+        if ($main) {
+            $invoice->update(Arr::only($main->getAttributes(), ['fx_source', 'fx_date', 'fx_bulletin_date', 'fx_base_azn', 'fx_target_azn', 'fx_rate']) + ['fx_updated_at' => now()]);
+        } else {
+            try {
+                app(\App\Support\Invoices\RubConverter::class)->apply($invoice, 'cbar', $invoice->invoice_date->toDateString());
+            } catch (ValidationException $e) {
+                $left = collect($e->errors())->flatten()->first().' '.__('Kursu fakturada tətbiq edin — sənədlər ondan sonra yaranacaq.');
+            }
+        }
+        $this->documentsReady($invoice->refresh());
+
+        return $left;
     }
 
     /** Fakturasız: only the Total (as in the Total column) without lines; logistics, commission and RUB follow as usual. */
@@ -393,6 +441,9 @@ class InvoiceController extends Controller
         $this->authorize('projects.update');
         if ($invoice->status === 'cancelled') {
             return back()->with('error', __('Ləğv edilmiş fakturaya xərc əlavə olunmur.'));
+        }
+        if ($invoice->isAdditional()) {
+            return back()->with('error', __('Əlavə invoice-də logistika olmur — yalnız komissiya.'));
         }
         $request->merge([
             'logistics_amount' => parse_number($request->input('logistics_amount')),
@@ -612,6 +663,9 @@ class InvoiceController extends Controller
     public function clearLogistics(Invoice $invoice, \App\Support\Invoices\LogisticsAllocator $allocator): RedirectResponse
     {
         $this->authorize('projects.update');
+        if ($invoice->isAdditional()) {
+            return back()->with('error', __('Əlavə invoice-də logistika olmur — yalnız komissiya.'));
+        }
         $allocator->clear($invoice);
 
         return back()->with('success', __('Logistika xərci silindi.'));

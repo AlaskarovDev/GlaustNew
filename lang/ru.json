@@ -3984,5 +3984,19 @@
     "Pul axınında göstərilsin": "Показывать в движении денег",
     "Daxilolma kateqoriyaları": "Категории поступлений",
     "«:v1» pul axınında göstərilir.": "«:v1» показывается в движении денег.",
-    "«:v1» pul axınında göstərilmir.": "«:v1» не показывается в движении денег."
+    "«:v1» pul axınında göstərilmir.": "«:v1» не показывается в движении денег.",
+    "Əlavə invoice yarat": "Создать дополнительный инвойс",
+    "Əlavə invoice": "Дополнительный инвойс",
+    "Logistika yoxdur — yalnız komissiya": "Без логистики — только комиссия",
+    "Satıcının əlavə fakturasını seçin — Excel və ya PDF. AI oxuyur, sonra yalnız komissiya faizini soruşur: logistika yoxdur, hesablama əsas fakturadakı kimidir.": "Выберите дополнительный счёт продавца — Excel или PDF. AI прочитает его, затем спросит только процент комиссии: логистики нет, расчёт как в основном счёте.",
+    "Əlavə invoice — yoxlayın və təsdiq edin": "Дополнительный инвойс — проверьте и подтвердите",
+    "Əlavə invoice — yalnız komissiya": "Дополнительный инвойс — только комиссия",
+    "Logistika yoxdur. Komissiya əsas fakturadakı kimi hesablanır: hər sətir Total × faiz. Kurs və yuvarlaqlaşdırma əsas fakturadan götürülür; alıcı üçün sənədlər dərhal hazırlanır.": "Логистики нет. Комиссия считается как в основном счёте: каждая строка Total × %. Курс и округление берутся из основного счёта; документы для покупателя готовятся сразу.",
+    "Əsas faktura": "Основной счёт",
+    "komissiya": "комиссия",
+    "Logistika: 0": "Логистика: 0",
+    "Komissiya hər sətirdə Total × faiz kimi hesablanır; kurs və yuvarlaqlaşdırma əsas fakturadan götürülüb. Komissiyanı və kursu burada dəyişmək olar.": "Комиссия в каждой строке — Total × %; курс и округление взяты из основного счёта. Комиссию и курс можно изменить здесь.",
+    "Əlavə invoice: komissiya :p% tətbiq olundu, logistika yoxdur.": "Дополнительный инвойс: применена комиссия :p%, логистики нет.",
+    "Kursu fakturada tətbiq edin — sənədlər ondan sonra yaranacaq.": "Примените курс в счёте — документы появятся после этого.",
+    "Əlavə invoice-də logistika olmur — yalnız komissiya.": "В дополнительном инвойсе нет логистики — только комиссия."
 }

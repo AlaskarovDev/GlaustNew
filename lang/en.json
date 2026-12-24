@@ -3984,5 +3984,19 @@
     "Pul axınında göstərilsin": "Show in cash flow",
     "Daxilolma kateqoriyaları": "Income categories",
     "«:v1» pul axınında göstərilir.": "«:v1» is shown in the cash flow.",
-    "«:v1» pul axınında göstərilmir.": "«:v1» is not shown in the cash flow."
+    "«:v1» pul axınında göstərilmir.": "«:v1» is not shown in the cash flow.",
+    "Əlavə invoice yarat": "Create an additional invoice",
+    "Əlavə invoice": "Additional invoice",
+    "Logistika yoxdur — yalnız komissiya": "No logistics — commission only",
+    "Satıcının əlavə fakturasını seçin — Excel və ya PDF. AI oxuyur, sonra yalnız komissiya faizini soruşur: logistika yoxdur, hesablama əsas fakturadakı kimidir.": "Choose the seller's additional invoice — Excel or PDF. AI reads it, then asks only for the commission %: no logistics, the calculation is the main invoice's.",
+    "Əlavə invoice — yoxlayın və təsdiq edin": "Additional invoice — check and confirm",
+    "Əlavə invoice — yalnız komissiya": "Additional invoice — commission only",
+    "Logistika yoxdur. Komissiya əsas fakturadakı kimi hesablanır: hər sətir Total × faiz. Kurs və yuvarlaqlaşdırma əsas fakturadan götürülür; alıcı üçün sənədlər dərhal hazırlanır.": "No logistics. The commission is worked as on the main invoice: each line Total × %. The rate and rounding come from the main invoice; the buyer's documents are made at once.",
+    "Əsas faktura": "Main invoice",
+    "komissiya": "commission",
+    "Logistika: 0": "Logistics: 0",
+    "Komissiya hər sətirdə Total × faiz kimi hesablanır; kurs və yuvarlaqlaşdırma əsas fakturadan götürülüb. Komissiyanı və kursu burada dəyişmək olar.": "The commission on each line is Total × %; the rate and rounding were taken from the main invoice. The commission and the rate can be changed here.",
+    "Əlavə invoice: komissiya :p% tətbiq olundu, logistika yoxdur.": "Additional invoice: commission :p% applied, no logistics.",
+    "Kursu fakturada tətbiq edin — sənədlər ondan sonra yaranacaq.": "Apply the rate on the invoice — the documents follow.",
+    "Əlavə invoice-də logistika olmur — yalnız komissiya.": "An additional invoice has no logistics — commission only."
 }

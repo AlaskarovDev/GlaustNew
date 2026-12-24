@@ -453,6 +453,46 @@ class DealInvoiceTest extends TestCase
         $this->assertSame([['commercial', 'packing', 'proforma', 'specification'], true], $kinds());
     }
 
+    /** «Əlavə invoice yarat»: a further invoice of the Trade gets only our commission — logistics 0, the main invoice's rate — and its documents at once. */
+    public function test_an_additional_invoice_carries_only_the_commission(): void
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $this->actingAs($admin);
+        $this->get(route('deals.show', $deal))->assertOk()->assertDontSee('data-testid="additional-invoice"', false);
+        $this->importAndConfirm($deal, $this->companySheet(self::ROWS), now()->subDay()->toDateString())->assertSessionMissing('error');
+        $main = $this->inTenant($admin, fn () => Invoice::sole());
+        $this->post(route('invoices.logistics', $main), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '1000', 'logistics_currency' => 'EUR']);
+        $this->post(route('invoices.commission', $main), ['commission_rate' => '3,5']);
+        $this->post(route('invoices.rub', $main), ['fx_source' => 'forecast', 'fx_date' => today()->addDays(5)->toDateString(), 'fx_base_azn' => '2,0005', 'fx_target_azn' => '0,0211']);
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('data-testid="additional-invoice"', false)->assertSee('Əlavə invoice yarat');
+
+        $rows = [['221620', 1, 'Ink Magenta', '32151900', 100, 'kg', 5, 500], ['221620', 2, 'Ink Yellow', '32151900', 200, 'kg', 2.5, 500]];
+        $url = $this->post(route('invoices.import', $deal), ['files' => [$this->companySheet($rows)], 'invoice_date' => now()->subDay()->toDateString(), 'additional' => 1])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error')->headers->get('Location');
+        $this->get($url)->assertOk()->assertSee('data-testid="additional-commission"', false)->assertSee('value="3,5"', false)->assertSee('Əlavə invoice — yoxlayın və təsdiq edin');
+        $this->post($url, ['needs_proforma' => 1, 'commission_rate' => ''])->assertSessionHasErrors('commission_rate');
+        $this->post($url, ['needs_proforma' => 1, 'commission_rate' => '2'])->assertSessionHasNoErrors()->assertSessionMissing('error');
+
+        $extra = $this->inTenant($admin, fn () => Invoice::where('number', '221620')->with('salesDocuments', 'items')->sole());
+        $main->refresh();
+        $this->assertTrue($extra->isAdditional());
+        $this->assertFalse($main->isAdditional());
+        $this->assertSame([0.0, 2.0, 20.0], [(float) $extra->logistics_total, (float) $extra->commission_rate, (float) $extra->commission_total], 'no logistics; 2% of 1 000');
+        $this->assertEqualsWithDelta((float) $main->fx_rate, (float) $extra->fx_rate, 1e-9, 'the rate of the main invoice');
+        $this->assertSame('forecast', $extra->fx_source);
+        $this->assertSame(['commercial', 'packing', 'proforma', 'specification'], $extra->salesDocuments->pluck('kind')->sort()->values()->all(), 'documents at once');
+        $this->assertSame(0.0, (float) $extra->items->sum('logistics'));
+
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('Əlavə invoice');
+        $this->get(route('invoices.show', $extra))->assertOk()->assertSee('data-testid="additional-step"', false);
+        $this->post(route('invoices.logistics', $extra), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '50', 'logistics_currency' => 'EUR'])
+            ->assertSessionHas('error');
+        $this->assertSame(0.0, (float) $extra->refresh()->logistics_total);
+    }
+
     /** Several documents uploaded together (an Excel and a PDF): one review, one invoice with the goods of all of them. */
     public function test_several_documents_become_one_invoice(): void
     {

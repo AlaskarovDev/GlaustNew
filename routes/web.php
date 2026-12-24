@@ -254,6 +254,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('/sales-documents/{document}', [SalesDocumentController::class, 'update'])->name('sales-documents.update');
         Route::post('/sales-documents/{document}/refresh', [SalesDocumentController::class, 'refresh'])->name('sales-documents.refresh');
         Route::get('/sales-documents/{document}/pdf', [SalesDocumentController::class, 'pdf'])->name('sales-documents.pdf');
+        Route::post('/sales-documents/{document}/email', [SalesDocumentController::class, 'email'])->middleware('throttle:10,1')->name('sales-documents.email');
         Route::get('/sales-documents/{document}/xlsx', [SalesDocumentController::class, 'xlsx'])->name('sales-documents.xlsx');
         Route::post('/sales-documents/{document}/to-proforma', [SalesDocumentController::class, 'toProforma'])->name('sales-documents.to-proforma');
         Route::delete('/sales-documents/{document}', [SalesDocumentController::class, 'destroy'])->name('sales-documents.destroy');

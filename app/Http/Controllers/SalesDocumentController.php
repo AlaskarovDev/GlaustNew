@@ -222,6 +222,14 @@ class SalesDocumentController extends Controller
 
     public function pdf(Request $request, SalesDocument $document, PdfExporter $pdf, SalesDocumentBuilder $builder): Response
     {
+        [$view, $data, $landscape, $paper] = $this->pdfSource($document, $builder);
+
+        return $pdf->render($view, $data, \App\Support\Mail\DocumentMailer::fileName($document), $landscape, $request->boolean('inline'), $paper);
+    }
+
+    /** What the document's PDF is made of: the company's own sheet or ours. @return array{0: string, 1: array, 2: bool, 3: string} */
+    private function pdfSource(SalesDocument $document, SalesDocumentBuilder $builder): array
+    {
         $document->load('deal');
         $builder->ensurePackingTable($document);
         $company = tenant();
@@ -232,15 +240,49 @@ class SalesDocumentController extends Controller
                 $logo = 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($company->logo_path));
             }
         }
-        $name = ['proforma' => 'Proforma ', 'specification' => 'Specification ', 'commercial' => 'Commercial Invoice ', 'packing' => 'Packing List '][$document->kind].Str::slug($document->number).'.pdf';
 
         $wide = $document->hasTable() && count($document->packing_table['columns']) > 8;   // the manufacturer's many columns: landscape
 
         if ($own = DocumentDesign::view($company, $document->kind)) {   // the company's own sheet
-            return $pdf->render($own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $name, $wide && count($document->packing_table['columns']) > 10, $request->boolean('inline'), DocumentDesign::paper($document->kind));
+            return [$own, ['doc' => $document, 'marks' => DocumentDesign::marks($company)], $wide && count($document->packing_table['columns']) > 10, DocumentDesign::paper($document->kind)];
         }
 
-        return $pdf->render('pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $name, $wide, $request->boolean('inline'));
+        return ['pdf.'.$document->kind, ['doc' => $document, 'logo' => $logo], $wide, 'a4'];
+    }
+
+    /**
+     * «E-poçtla göndər»: the letter as the user left it, from their own connected mailbox, the document's PDF attached.
+     * Without a connected mailbox nothing is sent; a server that refuses is said so, and the letter stays in the window.
+     */
+    public function email(Request $request, SalesDocument $document, PdfExporter $pdf, SalesDocumentBuilder $builder, \App\Support\Mail\DocumentMailer $mailer): RedirectResponse
+    {
+        $this->authorize('projects.update');
+        $account = \App\Models\MailAccount::mine();
+        if (! $account) {
+            return back()->with('error', __('Sənədi e-poçtla göndərmək üçün əvvəlcə «Poçt qutusu» bölməsində e-poçtunuzu qoşun.'));
+        }
+        $list = fn ($v) => array_values(array_unique(array_filter(array_map(fn ($e) => mb_strtolower(trim($e)), preg_split('/[,;\s]+/', (string) $v)))));
+        $request->merge(['to_list' => $list($request->input('to')), 'cc_list' => $list($request->input('cc'))]);
+        $data = $request->validate([
+            'to_list' => ['required', 'array', 'min:1', 'max:10'], 'to_list.*' => ['email:rfc'],
+            'cc_list' => ['array', 'max:10'], 'cc_list.*' => ['email:rfc'],
+            'subject' => ['required', 'string', 'max:250'],
+            'body' => ['required', 'string', 'max:20000'],
+        ], ['to_list.required' => __('Kimə göndərildiyini yazın.')], ['to_list' => __('Kimə'), 'to_list.*' => __('Kimə'), 'cc_list' => __('Surət'), 'cc_list.*' => __('Surət'), 'subject' => __('Mövzu'), 'body' => __('Məktubun mətni')]);
+
+        [$view, $vars, $landscape, $paper] = $this->pdfSource($document, $builder);
+        @set_time_limit(120);
+        try {
+            $mailer->send($account, $request->user(), $data['to_list'], $data['cc_list'] ?? [], trim($data['subject']), $data['body'],
+                $pdf->bytes($view, $vars, $landscape, $paper), \App\Support\Mail\DocumentMailer::fileName($document));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()->with('mail_doc', $document->id)->with('error', __('Məktub göndərilmədi: poçt serveri qəbul etmədi (:s). Poçt qutusunun ayarlarını yoxlayın — Gmail, Yandex, Mail.ru-da «tətbiq parolu» lazımdır.', ['s' => $account->smtp()['host']]));
+        }
+        SalesDocument::whereKey($document->id)->update(['emailed_at' => now(), 'emailed_to' => mb_substr(implode(', ', $data['to_list']), 0, 500)]);   // no revision: nothing in the document changed
+
+        return back()->with('success', __(':d e-poçtla göndərildi: :to.', ['d' => $document->title().' '.$document->number, 'to' => implode(', ', $data['to_list'])]));
     }
 
     /**

@@ -47,11 +47,23 @@ class PdfExporter
 
     public function render(string $view, array $data, string $filename, bool $landscape = false, bool $inline = false, string $paper = 'a4'): Response
     {
-        File::ensureDirectoryExists(storage_path('fonts'));   // where dompdf keeps the fonts a view brings with it
-        $pdf = Pdf::loadView($view, $data + ['company' => tenant()])
-            ->setPaper($paper, $landscape ? 'landscape' : 'portrait')
-            ->setOption(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false, 'isPhpEnabled' => true, 'isFontSubsettingEnabled' => true, 'dpi' => 96]);
+        $pdf = $this->make($view, $data, $landscape, $paper);
 
         return $inline ? $pdf->stream($filename) : $pdf->download($filename);
+    }
+
+    /** The same PDF as bytes (an e-mail attachment). */
+    public function bytes(string $view, array $data, bool $landscape = false, string $paper = 'a4'): string
+    {
+        return $this->make($view, $data, $landscape, $paper)->output();
+    }
+
+    private function make(string $view, array $data, bool $landscape, string $paper): \Barryvdh\DomPDF\PDF
+    {
+        File::ensureDirectoryExists(storage_path('fonts'));   // where dompdf keeps the fonts a view brings with it
+
+        return Pdf::loadView($view, $data + ['company' => tenant()])
+            ->setPaper($paper, $landscape ? 'landscape' : 'portrait')
+            ->setOption(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false, 'isPhpEnabled' => true, 'isFontSubsettingEnabled' => true, 'dpi' => 96]);
     }
 }

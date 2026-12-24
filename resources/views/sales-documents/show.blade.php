@@ -32,6 +32,7 @@
             <a href="{{ route('sales-documents.xlsx', $doc) }}" class="btn btn-secondary"><x-icon name="sheet" class="size-4"/> {{ __('Excel yüklə') }}</a>
             @if($doc->kind === 'commercial' && $doc->source_invoice_id)@can('projects.update')<form method="POST" action="{{ route('sales-documents.to-proforma', $doc) }}" class="inline" data-confirm-title="{{ __('Proformaya çevrilsin?') }}" data-confirm="{{ __('Bu Commercial Invoice-un hazırkı halı proformanın yeni versiyası (v2, v3 …) kimi əlavə olunacaq, Commercial Invoice isə yenidən redaktə üçün qalacaq. Köhnə proforma silinmir.') }}" data-confirm-action="{{ __('Proformaya çevir') }}">@csrf<button class="btn btn-secondary" data-testid="to-proforma"><x-icon name="refresh" class="size-3.5"/> {{ __('Proformaya çevir') }}</button></form>@endcan @endif
             <a href="{{ route('sales-documents.pdf', $doc) }}" class="btn btn-primary"><x-icon name="file-pdf" class="size-4"/> {{ __('PDF yüklə') }}</a>
+            @if($canEdit)<button type="button" class="btn btn-primary" x-data data-testid="doc-email" @click="$dispatch('mail-doc', {{ \Illuminate\Support\Js::from(\App\Support\Mail\DocumentMailer::payload($doc, auth()->user())) }})"><x-icon name="mail" class="size-4"/> {{ __('E-poçtla göndər') }}</button>@endif
         </x-slot:actions>
     </x-page-header>
 
@@ -328,4 +329,5 @@
             @endcan
         </div>
     </div>
+    @if($canEdit)@include('sales-documents._email-modal')@endif
 </x-layouts.app>

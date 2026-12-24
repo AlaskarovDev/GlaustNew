@@ -160,6 +160,7 @@
     {{-- Documents for the buyer, generated from each calculated seller invoice --}}
     <section class="card overflow-hidden mb-6" x-data>
         @include('partials.doc-preview')
+        @can('projects.update')@include('sales-documents._email-modal')@endcan
         <header class="px-5 py-4 bg-saffron-soft border-b-2 border-saffron/40 border-l-4 border-l-saffron">
             <h2 class="text-base font-semibold flex items-center gap-2"><x-icon name="send" class="size-5 text-saffron"/> {{ __('Alıcı üçün sənədlər') }} <span class="font-mono font-normal text-sm opacity-70">{{ $deal->listedDocuments()->count() }}</span></h2>
             <p class="text-xs text-ink-2">{{ __('Proforma, spesifikasiya, Commercial Invoice və Packing List — satış müqaviləsinə (') }}@if($deal->saleContract){{ $deal->saleContract->number }}@else<b class="text-danger">{{ __('Müqavilə əlavə edilməyib') }}</b>@endif{{ __(') görə; redaktə edilə bilən sənədlərdir') }}</p>
@@ -171,7 +172,8 @@
                     <tbody>
                     @foreach($deal->listedDocuments() as $d)
                         <tr>
-                            <td data-label="{{ __('Sənəd') }}"><button type="button" class="font-medium text-ink hover:text-brand-ink text-left" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">{{ $d->title() }}</button><div class="text-[11px] text-muted">{{ $d->label() }}</div></td>
+                            <td data-label="{{ __('Sənəd') }}"><button type="button" class="font-medium text-ink hover:text-brand-ink text-left" @click="$dispatch('open-doc', { title: @js($d->title().' '.$d->number), url: @js(route('sales-documents.pdf', [$d, 'inline' => 1])), download: @js(route('sales-documents.pdf', $d)), edit: @js(route('sales-documents.show', $d)) })">{{ $d->title() }}</button><div class="text-[11px] text-muted">{{ $d->label() }}</div>
+                                @if($d->emailed_at)<div class="text-[11px] text-success flex items-center gap-1" title="{{ $d->emailed_to }}" data-testid="doc-emailed"><x-icon name="mail" class="size-3"/> {{ __('E-poçtla göndərilib') }} · {{ azdate($d->emailed_at, true) }}</div>@endif</td>
                             <td data-label="{{ __('Nömrə') }}" class="font-mono">{{ $d->number }}</td>
                             <td data-label="{{ __('Tarix') }}" class="font-mono text-xs">{{ azdate($d->doc_date) }}</td>
                             <td data-label="{{ __('Hesablama') }}">@if($inv = $supplierInvoices->firstWhere('id', $d->source_invoice_id))<a href="{{ route('invoices.show', $inv) }}" class="font-mono text-xs hover:text-brand-ink">{{ $inv->number }}</a>@else — @endif</td>
@@ -181,6 +183,7 @@
                                 <a href="{{ route('sales-documents.show', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="pencil" class="size-3.5"/> {{ __('Redaktə et') }}</a>
                                 <a href="{{ route('sales-documents.pdf', $d) }}" class="btn btn-ghost btn-sm"><x-icon name="download" class="size-4"/> PDF</a>
                                 <a href="{{ route('sales-documents.xlsx', $d) }}" class="btn btn-ghost btn-sm" data-testid="doc-xlsx"><x-icon name="sheet" class="size-4"/> Excel</a>
+                                @can('projects.update')<button type="button" class="btn btn-ghost btn-sm" data-testid="doc-email" @click="$dispatch('mail-doc', {{ \Illuminate\Support\Js::from(\App\Support\Mail\DocumentMailer::payload($d, auth()->user())) }})"><x-icon name="mail" class="size-4"/> {{ __('E-poçtla göndər') }}</button>@endcan
                                 @if($d->kind === 'commercial' && $d->source_invoice_id)@can('projects.update')<form method="POST" action="{{ route('sales-documents.to-proforma', $d) }}" class="inline" data-confirm-title="{{ __('Proformaya çevrilsin?') }}" data-confirm="{{ __('Bu Commercial Invoice-un hazırkı halı proformanın yeni versiyası (v2, v3 …) kimi əlavə olunacaq, Commercial Invoice isə yenidən redaktə üçün qalacaq. Köhnə proforma silinmir.') }}" data-confirm-action="{{ __('Proformaya çevir') }}">@csrf<button class="btn btn-ghost btn-sm" data-testid="to-proforma"><x-icon name="refresh" class="size-3.5"/> {{ __('Proformaya çevir') }}</button></form>@endcan @endif
                             </td>
                         </tr>

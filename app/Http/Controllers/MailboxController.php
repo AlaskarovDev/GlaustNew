@@ -110,13 +110,18 @@ class MailboxController extends Controller
             'port' => ['nullable', 'integer', 'between:1,65535'],
             'encryption' => ['nullable', 'in:ssl,tls'],
             'username' => ['nullable', 'string', 'max:190'],
-        ], [], ['password' => __('Parol')]);
+            'smtp_host' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9.\-]+$/'],
+            'smtp_port' => ['nullable', 'integer', 'between:1,65535'],
+            'smtp_encryption' => ['nullable', 'in:ssl,tls'],
+        ], [], ['password' => __('Parol'), 'smtp_host' => __('SMTP server'), 'smtp_port' => __('SMTP port')]);
         $old = MailAccount::mine();
         $a = $old ?? new MailAccount(['user_id' => $request->user()->id]);
         $email = mb_strtolower(trim($data['email']));
         $changed = ! $old || $old->email !== $email;
         $a->fill(['email' => $email, 'username' => trim($data['username'] ?? '') ?: $email, 'port' => $data['port'] ?? 993,
-            'encryption' => $data['encryption'] ?? 'ssl', 'folder' => 'INBOX', 'active' => true]);
+            'encryption' => $data['encryption'] ?? 'ssl', 'folder' => 'INBOX', 'active' => true,
+            // where documents are sent from: empty — found from the IMAP server
+            'smtp_host' => filled($data['smtp_host'] ?? null) ? mb_strtolower($data['smtp_host']) : null, 'smtp_port' => $data['smtp_port'] ?? null, 'smtp_encryption' => $data['smtp_encryption'] ?? null]);
         if (filled($data['password'] ?? null)) {
             $a->password = $data['password'];
         }
@@ -141,7 +146,7 @@ class MailboxController extends Controller
         }
         if ($changed && $old) {   // another mailbox: start over
             MailboxSync::disconnect($old);
-            $a = new MailAccount($a->only(['user_id', 'email', 'username', 'port', 'encryption', 'folder', 'active', 'host']) + ['password' => $a->password]);
+            $a = new MailAccount($a->only(['user_id', 'email', 'username', 'port', 'encryption', 'folder', 'active', 'host', 'smtp_host', 'smtp_port', 'smtp_encryption']) + ['password' => $a->password]);
         }
         $a->forceFill(['last_error' => null, 'failures' => 0])->save();
         try {

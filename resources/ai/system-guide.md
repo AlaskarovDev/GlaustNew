@@ -179,7 +179,7 @@ Notes:
 - **The page «Poçt qutusu»:** filters «Hamısı», «Oxunmamış», «Layihəyə aid», «Təcili», «Reklam / bülleten»; search; «Yenilə» checks the mail now; «Poçt ayarları».
 - **A letter's page:** the text, attachments (download), the «AI hesabatı» card, the «Layihə» card with the Trade's step. «Dəyiş» sets the Trade by hand if the AI got it wrong; «Yenidən analiz et» runs the AI again.
 - **Disconnect:** «Poçt ayarları» → «Poçtu ayır»: the letters brought here are removed from the system; nothing is deleted in the mail itself.
-- Sending mail from the system is not available yet (only reading).
+- **Sending buyer documents:** the connected mailbox is also used to send a buyer document by e-mail («E-poçtla göndər», see 3.3). Sending uses the same login over SMTP; the SMTP server is found from the IMAP one (Gmail smtp.gmail.com:465, Outlook smtp.office365.com:587, imap.x → smtp.x, else the same host, port 465). It can be set under «Ətraflı ayarlar»: «SMTP server», «SMTP port», «SMTP şifrələmə». Other letters (replies, new letters) are not sent from the system.
 
 ### 2.7 Notifications by email
 - Reminders are also emailed if the user keeps «Xatırlatmalar maillə» on in the profile.
@@ -270,7 +270,13 @@ The project board «Layihə idarəetməsi» (section 4) follows these facts auto
   - Header buttons: «Excel şablonu», «Fakturasız məbləğ», and, once an invoice exists, «Əlavə invoice yarat» and «Faktura import et».
   - An additional invoice carries the badge «Əlavə invoice».
   - Each invoice row has «Mərhələyə daxil ol» or «Aç», which opens its calculation page (3.5).
-- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms), and on a Commercial Invoice «Proformaya çevir». «Proformaya çevir» (asks first): the Commercial Invoice as it stands is added as the next proforma version (the proforma's number with « v2», « v3» …); the Commercial Invoice stays to be edited and issued again (its number, payments and history stay). A Trade can thus have several proformas; the earlier versions are kept as they were, and everything (amounts, reorder, number/date prompts, specification, packing list) follows the latest one. The button is also in the Commercial Invoice's header.
+- **Section «Alıcı üçün sənədlər»** lists the buyer documents. Per document: «Bax» (view-only preview), «Redaktə et», «PDF», «Excel» (the same document as an Excel sheet: header, parties, the goods as numbers, totals as formulas, terms), «E-poçtla göndər» (needs projects update), and on a Commercial Invoice «Proformaya çevir». «Proformaya çevir» (asks first): the Commercial Invoice as it stands is added as the next proforma version (the proforma's number with « v2», « v3» …); the Commercial Invoice stays to be edited and issued again (its number, payments and history stay). A Trade can thus have several proformas; the earlier versions are kept as they were, and everything (amounts, reorder, number/date prompts, specification, packing list) follows the latest one. The button is also in the Commercial Invoice's header.
+- **«E-poçtla göndər»** (in the document list and in the document's page header) opens a window with the letter ready:
+  - It is sent from the user's **own** mailbox. Without one connected, the window says so and offers «Poçtu qoş» (menu «Poçt qutusu»); nothing is sent.
+  - «Kimə» is filled with the buyer's e-mail (the counterparty card, then its contacts, shown as «Alıcının ünvanları:» to click). Several addresses are separated by commas; «Surət» is optional. Up to 10 each.
+  - «Məktubun dili:» AZ, RU or EN writes «Mövzu» and «Məktubun mətni» in that language: the document, its number, date, amount (none for a packing list), the sale contract, and the user's name and company as signature. Russian is chosen for a specification or a buyer in Russia and the CIS, Azerbaijani for a buyer in Azerbaijan, else English. Both fields can be edited.
+  - The document's PDF (as «PDF yüklə» gives it, from the last saved state) is attached; «Bax» previews it.
+  - «Göndər» sends it. On success the row shows «E-poçtla göndərilib» with the time (the addresses on hover) and the send is in «Mail jurnalı». If the mail server refuses, nothing is marked sent and the window opens again with the letter; check the mailbox settings (an app password for Gmail, Yandex, Mail.ru).
 - **Section «Proforma və Commercial Invoice məbləğləri»:**
   - «İlk məbləğ», «Cari məbləğ», «Dəyişiklik», and «Fərq (CI − proforma)».
   - «Dəyişikliklər» lists every change of the totals. «Ətraflı bax» on a change shows exactly which figures changed: the inputs of the calculation (logistics, commission, rate) and every changed line, before and after with the difference.
@@ -988,7 +994,7 @@ The card title is "‹purchase currency› → ‹sale currency› konvertasiya"
 
 ## 14. Not available
 As far as the code shows, the system does **not** offer:
-- Sending or replying to letters from the mailbox («Poçt qutusu» only reads incoming mail). System mail is only sent automatically (reminders, summary, invites).
+- Replying to letters or writing new ones from the mailbox («Poçt qutusu» reads incoming mail; the only letters sent from it are buyer documents via «E-poçtla göndər»). System mail is only sent automatically (reminders, summary, invites).
 - A native mobile app (iOS or Android). There is only the installable web app («Yüklə»).
 - Live bank connections (online banking or an API). Bank data comes in by manual entry, Excel statement import, or the audit upload.
 - Any exchange-rate source other than CBAR for calculations, or the use of another day's rate when a rate is missing. Rates for future dates.

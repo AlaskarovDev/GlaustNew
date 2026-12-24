@@ -493,6 +493,56 @@ class DealInvoiceTest extends TestCase
         $this->assertSame(0.0, (float) $extra->refresh()->logistics_total);
     }
 
+    /** «E-poçtla göndər»: only from the user's own connected mailbox; the letter as written, the document's PDF attached. */
+    public function test_a_buyer_document_is_sent_by_email_from_the_users_mailbox(): void
+    {
+        Storage::fake('local');
+        $this->fakeCbar();
+        [$admin, $d] = $this->world();
+        $deal = $this->deal($admin, $d);
+        $this->actingAs($admin);
+        $this->inTenant($admin, fn () => $d['buyer']->update(['email' => 'Buyer@Example.com']));
+        $this->importAndConfirm($deal, $this->companySheet(self::ROWS), now()->subDay()->toDateString())->assertSessionMissing('error');
+        $inv = $this->inTenant($admin, fn () => Invoice::sole());
+        $this->post(route('invoices.logistics', $inv), ['logistics_mode' => 'actual', 'logistics_method' => 'total', 'logistics_amount' => '1000', 'logistics_currency' => 'EUR']);
+        $this->post(route('invoices.commission', $inv), ['commission_rate' => '3,5']);
+        $this->post(route('invoices.rub', $inv), ['fx_source' => 'forecast', 'fx_date' => today()->addDays(5)->toDateString(), 'fx_base_azn' => '2,0005', 'fx_target_azn' => '0,0211']);
+        $doc = $this->inTenant($admin, fn () => \App\Models\SalesDocument::where('kind', 'commercial')->sole());
+
+        // no mailbox: the window asks for one, nothing is sent
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('data-testid="doc-email"', false)->assertSee('data-testid="mail-doc-connect"', false);
+        $this->post(route('sales-documents.email', $doc), ['to' => 'buyer@example.com', 'subject' => 'S', 'body' => 'B'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Poçt qutusu'));
+
+        $account = $this->inTenant($admin, fn () => \App\Models\MailAccount::create(['user_id' => $admin->id, 'email' => 'me@example.com', 'host' => 'imap.gmail.com', 'username' => 'me@example.com', 'password' => 'app-pass']));
+        $this->assertSame(['host' => 'smtp.gmail.com', 'port' => 465, 'encryption' => 'ssl'], $account->smtp());
+        $this->assertSame(['host' => 'mail.example.org', 'port' => 587, 'encryption' => 'tls'], (new \App\Models\MailAccount(['host' => 'mail.example.org', 'smtp_encryption' => 'tls']))->smtp());
+        $this->partialMock(\App\Support\Mail\DocumentMailer::class, fn ($m) => $m->shouldReceive('mailer')->andReturn(\Illuminate\Support\Facades\Mail::mailer('array')));
+
+        $payload = $this->inTenant($admin, fn () => \App\Support\Mail\DocumentMailer::payload($doc->fresh(), $admin));
+        $this->assertSame(['buyer@example.com', 'ru'], [$payload['to'], $payload['lang']], 'the buyer is in Russia');
+        $this->assertStringContainsString('Добрый день', $payload['drafts']['ru']['body']);
+        $this->assertStringContainsString($doc->number, $payload['drafts']['en']['subject']);
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('data-testid="mail-doc-send"', false)->assertSee('me@example.com');
+
+        $this->post(route('sales-documents.email', $doc), ['to' => 'buyer@example.com, not-an-address', 'subject' => 'S', 'body' => 'B'])->assertSessionHasErrors('to_list.1');
+        $this->post(route('sales-documents.email', $doc), ['to' => 'buyer@example.com; boss@example.com', 'cc' => 'me@example.com', 'subject' => 'Commercial Invoice', 'body' => "Добрый день!\nВо вложении."])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error')->assertSessionHas('success');
+
+        $sent = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $sent);
+        $email = $sent[0]->getOriginalMessage();
+        $this->assertSame(['buyer@example.com', 'boss@example.com'], array_map(fn ($a) => $a->getAddress(), $email->getTo()));
+        $this->assertSame('me@example.com', $email->getFrom()[0]->getAddress());
+        $this->assertSame('me@example.com', $email->getCc()[0]->getAddress());
+        $this->assertSame('Commercial Invoice', $email->getSubject());
+        $this->assertSame([\App\Support\Mail\DocumentMailer::fileName($doc)], array_map(fn ($p) => $p->getFilename(), $email->getAttachments()));
+        $this->assertStringStartsWith('%PDF', $email->getAttachments()[0]->getBody());
+        $this->assertNotNull($doc->fresh()->emailed_at);
+        $this->assertSame('sent', \App\Models\MailLog::withoutGlobalScopes()->where('kind', 'document')->sole()->status);
+        $this->get(route('deals.show', $deal))->assertOk()->assertSee('data-testid="doc-emailed"', false);
+    }
+
     /** Several documents uploaded together (an Excel and a PDF): one review, one invoice with the goods of all of them. */
     public function test_several_documents_become_one_invoice(): void
     {
